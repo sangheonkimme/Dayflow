@@ -1,17 +1,36 @@
-/* TxnModal — Phase 4b: migrated from styles.css `.amount-display` */
+/* TxnModal — §3 토큰. 지출은 --ink + "−", 수입은 --income + "+". */
 .amountDisplay {
-  font-family: var(--mono);
-  font-size: 28px;
-  font-weight: 700;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-xl);
+  font-variant-numeric: tabular-nums;
   text-align: right;
-  padding: 14px 16px;
-  background: var(--bg-paper);
+  padding: var(--space-3) var(--space-4);
+  background: var(--sunken);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
+  color: var(--ink);
 }
-.amountDisplay:global(.in) {
-  color: #2d7a3a;
+.amountDisplay.in {
+  color: var(--income);
 }
-.amountDisplay:global(.out) {
-  color: var(--red);
+
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.parsedMemo {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.parsedDate {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
 }

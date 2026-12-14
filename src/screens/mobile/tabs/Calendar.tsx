@@ -2,7 +2,6 @@ import { useState, useMemo } from "react";
 import { DOW, MONTHS } from "@/lib/date";
 import { useEvents, useEventsByDate } from "@/data/events";
 import { Ico } from "@/screens/mobile/shared/Ico";
-import { SectionHeader } from "@/screens/mobile/shared/SectionHeader";
 import { pressable } from "@/lib/a11y";
 import styles from "@/screens/mobile/mobile.module.css";
 
@@ -83,7 +82,7 @@ export const MobileCalendar = ({ onAddEvent }: any) => {
             : "",
         title: ev.title,
         place: ev.place || "",
-        color: ev.color || "#cfe7ff",
+        color: ev.color || "var(--blue)",
         _sort: ev.allDay ? "!" : ev.startTime || "~",
       };
       (map[day] ||= []).push(adapted);
@@ -126,8 +125,7 @@ export const MobileCalendar = ({ onAddEvent }: any) => {
 
   return (
     <div>
-      <SectionHeader title={`${MONTHS[mo]} 일정`} />
-      <div className={styles.dfmCal}>
+            <div className={styles.dfmCal}>
         <div className={styles.dfmCalH}>
           <div className={styles.month}>
             {yr} · {MONTHS[mo]}
@@ -188,9 +186,8 @@ export const MobileCalendar = ({ onAddEvent }: any) => {
       >
         <b
           style={{
-            fontSize: 22,
-            letterSpacing: "-0.02em",
-            fontFamily: "var(--hand)",
+            fontSize: "var(--text-lg)",
+            letterSpacing: "-0.01em",
           }}
         >
           {MONTHS[mo]} {selDay}일
@@ -203,11 +200,10 @@ export const MobileCalendar = ({ onAddEvent }: any) => {
             style={{
               fontSize: 11,
               fontWeight: 700,
-              color: "var(--ink)",
-              background: "var(--yellow)",
+              color: "var(--on-highlight)",
+              background: "var(--highlight)",
               padding: "2px 8px",
-              borderRadius: 999,
-              border: "1px solid var(--yellow-edge)",
+              borderRadius: "var(--radius-sm)",
               marginLeft: "auto",
             }}
           >
@@ -241,7 +237,6 @@ export const MobileCalendar = ({ onAddEvent }: any) => {
             textAlign: "center",
           }}
         >
-          <div style={{ fontSize: 28, opacity: 0.5 }}>○</div>
           <b style={{ fontSize: 14 }}>일정이 없어요</b>
           <small style={{ fontSize: 12, color: "var(--ink-mute)" }}>
             여유로운 하루를 보내세요
@@ -251,11 +246,12 @@ export const MobileCalendar = ({ onAddEvent }: any) => {
             onClick={onAddEvent}
             style={{
               marginTop: 8,
-              fontSize: 12,
+              minHeight: 44,
+              fontSize: "var(--text-sm)",
               fontWeight: 600,
-              padding: "8px 14px",
-              borderRadius: 999,
-              border: "1px solid var(--line)",
+              padding: "0 16px",
+              borderRadius: "var(--radius-pill)",
+              border: "1px solid var(--line-strong)",
               background: "transparent",
               cursor: "pointer",
               color: "var(--ink)",

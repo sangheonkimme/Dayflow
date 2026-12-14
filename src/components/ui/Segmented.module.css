@@ -1,0 +1,78 @@
+/* Segmented — docs/redesign-2026-12.md §4.
+   트랙 안쪽 여백 3px 과 항목 모서리(트랙 모서리 − 3px)는 시안 수치. */
+
+.track {
+  display: inline-flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--sunken);
+}
+.block {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  width: 100%;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  border-radius: calc(var(--radius-md) - 3px);
+  background: transparent;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-snug);
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+.item:hover:not(:disabled) {
+  color: var(--ink);
+}
+.item:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.item:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.selected {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ---- 크기 ---- */
+.lg .item {
+  height: 44px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-base);
+}
+.md .item {
+  height: 38px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-base);
+}
+.sm .item {
+  height: 30px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+}

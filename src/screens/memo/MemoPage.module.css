@@ -1,863 +1,482 @@
-/* ===== MEMO PAGE — paper-desk styled (CSS Module) ===== */
+/* ===== MEMO PAGE — 목록 보기(폴더 · 목록 · 에디터) + 빠른 검색 =====
+   에디터 스타일은 MemoEditor.module.css. */
 
-.memoLayout {
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.layout {
   display: grid;
-  grid-template-columns: 240px 320px 1fr;
-  gap: 18px;
+  grid-template-columns: 232px 320px minmax(0, 1fr);
+  gap: var(--space-5);
   align-items: start;
-  min-height: calc(100vh - 200px);
+  margin-top: var(--space-5);
 }
 
-/* ---------- COLUMN 1 — folders ---------- */
-.memoFolders {
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: 18px 14px;
+/* ---------- 1열 — 폴더 · 태그 ---------- */
+.folders {
   position: sticky;
-  top: 24px;
+  top: var(--space-6);
 }
-.memoSideH {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-mute);
-  padding: 0 6px 8px;
+.sideH {
+  margin: 0;
+  padding: 0 var(--space-2) var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-3);
+}
+.sideHGap {
+  margin-top: var(--space-5);
 }
 .folderList {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .folderItem {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 500;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  text-align: left;
   cursor: pointer;
-  color: var(--ink-soft);
   transition:
-    background 0.12s,
+    background-color 0.12s,
     color 0.12s;
 }
 .folderItem:hover {
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--sunken);
   color: var(--ink);
 }
+.folderItem:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
 .folderItem.on {
-  background: var(--ink);
-  color: var(--yellow);
-}
-.folderItem.on .folderCount {
-  background: rgba(255, 226, 122, 0.2);
-  color: var(--yellow);
-}
-.folderItem.on .folderIco {
-  color: var(--yellow) !important;
+  background: var(--sunken);
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+  box-shadow: inset 3px 0 0 var(--ink);
 }
 .folderIco {
-  width: 18px;
-  height: 18px;
   display: grid;
   place-items: center;
-  flex-shrink: 0;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--ink-3);
 }
 .folderLabel {
   flex: 1;
+  min-width: 0;
 }
 .folderCount {
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 99px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  color: var(--ink-mute);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--ink-3);
 }
 
 .tagCloud {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  padding: 0 6px;
+  gap: var(--space-1);
+  padding: 0 var(--space-1);
 }
 .tagPill {
-  font-size: 11px;
-  padding: 3px 9px;
-  background: var(--card);
+  height: 28px;
+  margin: 0;
+  padding: 0 var(--space-2);
   border: 1px solid var(--line);
-  border-radius: 99px;
-  color: var(--ink-soft);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
   cursor: pointer;
-  transition: all 0.12s;
-  font-family: var(--mono);
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    color 0.12s;
 }
 .tagPill:hover {
-  background: var(--ink);
-  color: var(--yellow);
-  border-color: var(--ink);
-}
-.tagEmpty {
-  font-size: 11px;
-  color: var(--ink-mute);
-  padding: 3px 6px;
-  font-style: italic;
-}
-
-.memoQuote {
-  margin-top: 22px;
-  padding: 14px 14px 14px 18px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  position: relative;
-}
-.memoQuote :global(.hand) {
-  position: absolute;
-  top: -6px;
-  left: 8px;
-  font-family: var(--hand);
-  font-size: 38px;
-  color: var(--line-strong);
-  line-height: 1;
-}
-.memoQuote p {
-  margin: 0;
-  font-family: var(--hand);
-  font-size: 16px;
-  color: var(--ink-soft);
-  line-height: 1.4;
-}
-
-/* ---------- COLUMN 2 — list ---------- */
-.memoListCol {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  position: sticky;
-  top: 24px;
-  max-height: calc(100vh - 200px);
-}
-.memoListHead {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin-bottom: 12px;
-}
-.memoSearch {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg-paper);
-  color: var(--ink-mute);
-}
-.memoSearch input {
-  border: none;
-  outline: none;
-  background: transparent;
-  font-family: inherit;
-  font-size: 12px;
-  flex: 1;
+  border-color: var(--line-strong);
   color: var(--ink);
 }
-.memoSort {
-  display: flex;
-  gap: 2px;
+.tagPill:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
 }
-.memoSort button {
-  height: 32px;
-  padding: 0 10px;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ink-soft);
-  cursor: pointer;
-}
-.memoSort button.on {
-  background: var(--ink);
-  color: var(--yellow);
+.tagPill.on {
+  background: var(--highlight);
   border-color: var(--ink);
+  color: var(--on-highlight);
+  font-weight: var(--weight-semibold);
+}
+.tagEmpty {
+  padding: 0 var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--ink-3);
 }
 
-.memoList {
+/* ---------- 2열 — 메모 목록 ---------- */
+.listCol {
+  position: sticky;
+  top: var(--space-6);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  overflow-y: auto;
-  padding-right: 4px;
-  margin-right: -4px;
+  max-height: calc(100vh - 192px);
+  overflow: hidden;
 }
+.listHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+.search {
+  width: 100%;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  list-style: none;
+  overflow-y: auto;
+}
+
 .memoCard {
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg-paper);
-  cursor: pointer;
-  transition: all 0.12s ease;
   position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  transition:
+    background-color 0.12s,
+    border-color 0.12s;
 }
 .memoCard:hover {
   border-color: var(--line-strong);
-  transform: translateX(2px);
 }
 .memoCard.on {
-  background: var(--card-elev);
+  background: var(--sunken);
   border-color: var(--ink);
-  box-shadow:
-    -3px 0 0 var(--yellow),
-    0 4px 12px rgba(40, 30, 10, 0.06);
-  transform: translateX(2px);
 }
-.memoCardHead {
+.memoMain {
   display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin-bottom: 5px;
-}
-.memoCardHead h4 {
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
   margin: 0;
-  flex: 1;
-  font-size: 13.5px;
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
+  /* 오른쪽 위 별표·삭제 버튼 자리 */
+  padding: var(--space-3) 80px var(--space-3) var(--space-3);
+  border: none;
+  border-radius: inherit;
+  background: transparent;
   color: var(--ink);
-  overflow: hidden;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.memoMain:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.memoTitle {
   display: -webkit-box;
+  overflow: hidden;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
 }
-.memoCardHead svg {
-  color: var(--ink-soft);
-  flex-shrink: 0;
-  margin-top: 2px;
+.pinMark {
+  display: inline-flex;
+  vertical-align: -2px;
+  margin-right: var(--space-1);
+  color: var(--ink-2);
 }
-
-.memoStar {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  padding: 2px;
-  color: var(--ink-mute);
-  position: relative;
-  flex-shrink: 0;
-}
-.memoStar:hover {
-  color: var(--ink);
-}
-.memoTrash {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  padding: 2px;
-  color: var(--ink-mute);
-  flex-shrink: 0;
-  opacity: 0.5;
-  transition:
-    color 0.12s,
-    opacity 0.12s;
-}
-.memoTrash:hover {
-  color: var(--red, #c64a4a);
-  opacity: 1;
-}
-.memoStar .starFill {
-  position: absolute;
-  inset: 2px;
-  background: var(--yellow);
-  -webkit-mask-image: linear-gradient(#000, #000);
-  mask-image: linear-gradient(#000, #000);
-  display: none;
-}
-.memoCard .memoStar:has(.starFill),
-.memoList .memoCard .memoStar {
-  /* no-op fallback */
-}
-
-/* render filled-star color: keep it simple — color the whole star yellow when filled */
-.memoCardHead .memoStar {
-  color: var(--ink-mute);
-}
-
 .memoExcerpt {
-  margin: 0 0 8px;
-  font-size: 12px;
-  color: var(--ink-soft);
-  line-height: 1.45;
-  overflow: hidden;
   display: -webkit-box;
+  overflow: hidden;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--ink-2);
 }
 .memoMeta {
   display: flex;
   align-items: center;
-  gap: 5px;
-  font-size: 10.5px;
-  color: var(--ink-mute);
-  font-family: var(--mono);
-}
-.dotSep {
-  opacity: 0.5;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+  color: var(--ink-3);
 }
 .memoTagRow {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
   margin-left: auto;
-}
-.memoMiniTag {
-  font-family: var(--mono);
-  font-size: 10px;
-  padding: 1px 6px;
-  background: var(--card);
-  border-radius: 99px;
-  border: 1px solid var(--line);
-  color: var(--ink-soft);
-}
-
-/* show filled star when starred */
-.memoCard .memoStar.starred,
-.memoCardHead .memoStar.starred {
-  color: #e8b820;
-}
-
-.memoEmpty {
-  padding: 40px 20px;
-  text-align: center;
-  color: var(--ink-mute);
-  font-size: 13px;
-}
-.memoEmpty.large {
-  padding: 80px 20px;
-}
-
-/* ---------- COLUMN 3 — editor ---------- */
-.memoEditor {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  display: flex;
-  flex-direction: column;
-  min-height: calc(100vh - 200px);
-  position: relative;
+  min-width: 0;
   overflow: hidden;
 }
-.memoEditHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--line);
+.memoMiniTag {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+  color: var(--ink-2);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
 }
-.memoEditMeta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  color: var(--ink-mute);
+.memoCard.on .memoMiniTag {
+  background: var(--surface);
 }
-.folderChip {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 3px 10px;
-  border-radius: 99px;
+
+.memoStar,
+.memoTrash {
+  position: absolute;
+  top: var(--space-1);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    color 0.12s,
+    opacity 0.12s;
+}
+.memoStar {
+  right: 40px;
+}
+.memoTrash {
+  right: var(--space-1);
+  opacity: 0;
+}
+.memoCard:hover .memoTrash,
+.memoCard:focus-within .memoTrash {
+  opacity: 1;
+}
+.memoStar:hover,
+.memoTrash:hover {
+  background: var(--surface);
   color: var(--ink);
-  letter-spacing: 0.02em;
 }
-.memoEditActions {
-  display: flex;
-  gap: 4px;
+.memoCard.on .memoStar:hover,
+.memoCard.on .memoTrash:hover {
+  background: var(--line);
 }
-.memoEditActions :global(.icon-btn) {
-  width: 32px;
-  height: 32px;
+.memoTrash:hover {
+  color: var(--alert);
 }
-/* 별/핀 토글 시각화 — Icon 은 stroke-only 라 fill: currentColor 로 솔리드 처리.
-   aria-pressed 셀렉터는 핀·별 버튼에만 붙어있어 다른 .icon-btn 엔 영향 없음. */
-.memoEditActions :global(.icon-btn[aria-pressed="true"]) {
+.memoStar:focus-visible,
+.memoTrash:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  opacity: 1;
+}
+.memoStar.starred {
   color: var(--ink);
 }
-.memoEditActions :global(.icon-btn[aria-pressed="true"] svg) {
+.memoStar.starred svg {
   fill: currentColor;
 }
 
-.memoToolbar {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 8px 18px;
-  background: var(--bg-paper);
-  border-bottom: 1px dashed var(--line);
-}
-.memoToolbar button {
-  width: 30px;
-  height: 30px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ink-soft);
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  transition:
-    background 0.12s,
-    color 0.12s;
-}
-.memoToolbar button:hover {
-  background: var(--card-elev);
-  color: var(--ink);
-}
-.memoToolbar button.on {
-  background: var(--ink);
-  color: var(--yellow);
-}
-.tbSep {
-  width: 1px;
-  height: 18px;
-  background: var(--line);
-  margin: 0 6px;
-}
-.tbStatus {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--ink-mute);
-  font-family: var(--mono);
-}
-.saveDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #4a8d5a;
-  box-shadow: 0 0 0 3px rgba(74, 141, 90, 0.18);
-}
-
-.memoPaper {
-  flex: 1;
-  padding: 36px 56px 24px;
-  background:
-    repeating-linear-gradient(
-      180deg,
-      transparent 0,
-      transparent 27px,
-      rgba(180, 160, 110, 0.16) 28px
-    ),
-    var(--card);
-  position: relative;
+/* ---------- 3열 — 에디터 ---------- */
+.editorCol {
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  height: calc(100vh - 192px);
+  min-height: 520px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
-.memoPaper::before {
-  content: "";
-  position: absolute;
-  left: 38px;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: rgba(220, 90, 90, 0.3);
-}
-
-.memoTitleIn {
-  width: 100%;
-  background: transparent;
-  border: none;
-  outline: none;
-  font-family: var(--sans);
-  font-size: 28px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  color: var(--ink);
-  padding: 0 0 4px;
-  margin-bottom: 6px;
-  line-height: 1.2;
-}
-.memoTitleIn::placeholder {
-  color: var(--ink-mute);
-  font-weight: 600;
+.editorEmpty {
+  margin: auto;
 }
 
-.memoTagEdit {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-bottom: 14px;
-  padding-bottom: 10px;
-  border-bottom: 1px dashed var(--line);
-}
-.memoTagChip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-family: var(--mono);
-  font-size: 11px;
-  padding: 3px 4px 3px 10px;
-  background: var(--yellow);
-  border: 1px solid var(--yellow-edge);
-  border-radius: 99px;
-  color: var(--ink);
-  font-weight: 600;
-}
-.memoTagChip button {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  font-size: 14px;
-  display: grid;
-  place-items: center;
-  color: var(--ink-soft);
-  padding: 0;
-  line-height: 1;
-}
-.memoTagChip button:hover {
-  background: rgba(0, 0, 0, 0.1);
-  color: var(--ink);
-}
-.memoTagAdd {
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 3px 10px;
-  background: transparent;
-  border: 1px dashed var(--line-strong);
-  border-radius: 99px;
-  color: var(--ink-mute);
-  cursor: pointer;
-}
-.memoTagAdd:hover {
-  border-style: solid;
-  color: var(--ink);
-  border-color: var(--ink);
-}
-.memoTagInput {
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 3px 10px;
-  background: var(--bg-paper);
-  border: 1px solid var(--ink);
-  border-radius: 99px;
-  color: var(--ink);
-  outline: none;
-  width: 120px;
-}
-.memoTagInput::placeholder {
-  color: var(--ink-mute);
-  font-weight: 500;
-}
-
-/* host wrapper for Tiptap EditorContent — Tiptap 은 내부에 .ProseMirror div 를 만든다. */
-.memoBodyHost {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 240px;
-}
-
-/* memoBody 는 EditorContent 의 .ProseMirror 에 직접 적용 (editorProps.attributes.class) */
-.memoBody {
-  flex: 1;
-  background: transparent;
-  border: none;
-  outline: none;
-  font-family: var(--sans);
-  font-size: 14.5px;
-  line-height: 28px; /* line up with paper rule lines */
-  color: var(--ink);
-  letter-spacing: -0.005em;
-  width: 100%;
-  padding: 0;
-  min-height: 240px;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-/* ProseMirror element 단위 스타일 — paper aesthetic 유지 (line-rule 32px 정렬) */
-.memoBody :global(p),
-.memoBody :global(ul),
-.memoBody :global(ol),
-.memoBody :global(blockquote),
-.memoBody :global(pre) {
-  margin: 0;
-  line-height: 28px;
-}
-.memoBody :global(h1),
-.memoBody :global(h2),
-.memoBody :global(h3) {
-  margin: 0;
-  line-height: 28px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-}
-.memoBody :global(h1) {
-  font-size: 22px;
-}
-.memoBody :global(h2) {
-  font-size: 18px;
-}
-.memoBody :global(h3) {
-  font-size: 16px;
-}
-.memoBody :global(ul),
-.memoBody :global(ol) {
-  padding-left: 22px;
-}
-.memoBody :global(blockquote) {
-  border-left: 3px solid var(--line-strong);
-  padding-left: 12px;
-  color: var(--ink-soft);
-  font-style: italic;
-}
-.memoBody :global(code) {
-  font-family: var(--mono);
-  font-size: 0.9em;
-  background: rgba(0, 0, 0, 0.05);
-  padding: 1px 5px;
-  border-radius: 4px;
-}
-.memoBody :global(pre) {
-  font-family: var(--mono);
-  background: rgba(0, 0, 0, 0.05);
-  padding: 8px 12px;
-  border-radius: 6px;
-  overflow-x: auto;
-}
-.memoBody :global(pre code) {
-  background: transparent;
-  padding: 0;
-}
-.memoBody :global(a) {
-  color: #2c6fb1;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.memoBody :global(img) {
-  max-width: 100%;
-  height: auto;
-  border-radius: 6px;
-  margin: 4px 0;
-}
-/* tiptap task list — 체크박스 정렬 */
-.memoBody :global(ul[data-type="taskList"]) {
-  list-style: none;
-  padding-left: 0;
-}
-.memoBody :global(ul[data-type="taskList"] li) {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-.memoBody :global(ul[data-type="taskList"] li > label) {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  height: 28px; /* match memoBody line-height for first-line center alignment */
-  margin: 0;
-}
-.memoBody :global(ul[data-type="taskList"] li > label > input[type="checkbox"]) {
-  margin: 0;
-  width: 14px;
-  height: 14px;
-  cursor: pointer;
-}
-.memoBody :global(ul[data-type="taskList"] li > div) {
-  flex: 1;
-  min-width: 0;
-}
-.memoBody :global(ul[data-type="taskList"] li > div > p) {
-  margin: 0;
-}
-/* Tiptap Placeholder — 빈 노드의 data-placeholder 속성을 ::before 로 노출.
-   첫 노드만 보이도록 .is-editor-empty + :first-child 조합 사용 (showOnlyCurrent: false). */
-.memoBody :global(.is-editor-empty:first-child::before) {
-  content: attr(data-placeholder);
-  color: var(--ink-mute);
-  font-style: italic;
-  float: left;
-  height: 0;
-  pointer-events: none;
-}
-
-.memoFoot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 24px;
-  border-top: 1px solid var(--line);
-  background: var(--bg-paper);
-  font-size: 12px;
-  color: var(--ink-mute);
-}
-.memoFoot :global(.hand) {
-  font-family: var(--hand);
-  font-size: 16px;
-  color: var(--ink-soft);
-}
-.memoFootStats {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  font-family: var(--mono);
-  font-size: 11px;
-}
-.memoFootStats b {
-  color: var(--ink);
-  font-weight: 700;
+@media (hover: none) {
+  .memoTrash {
+    opacity: 1;
+  }
 }
 
 @media (max-width: 1280px) {
-  .memoLayout {
-    grid-template-columns: 200px 280px 1fr;
-  }
-  .memoPaper {
-    padding: 28px 38px 20px;
+  .layout {
+    grid-template-columns: 200px 280px minmax(0, 1fr);
   }
 }
 @media (max-width: 1100px) {
-  .memoLayout {
+  .layout {
     grid-template-columns: 1fr;
   }
-  .memoFolders,
-  .memoListCol,
-  .memoEditor {
+  .folders,
+  .listCol {
     position: static;
     max-height: none;
   }
+  .list {
+    max-height: 420px;
+  }
+  .editorCol {
+    height: auto;
+    min-height: 560px;
+  }
 }
 
-/* ============== Quick Search (⌘K) ============== */
+/* ============== 빠른 검색 (⌘K) ============== */
 .quickBackdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
+  z-index: 200;
   display: flex;
   justify-content: center;
   align-items: flex-start;
   padding-top: 12vh;
-  z-index: 200;
+  background: var(--scrim);
 }
 .quickPanel {
-  width: min(640px, 92vw);
-  background: var(--card-elev);
-  border: 1px solid var(--line-strong);
-  border-radius: 14px;
-  box-shadow: var(--shadow-lg, 0 24px 60px rgba(0, 0, 0, 0.18));
-  overflow: hidden;
   display: flex;
   flex-direction: column;
+  width: min(640px, 92vw);
   max-height: 70vh;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
 }
 .quickInputRow {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 14px 16px;
+  gap: var(--space-3);
+  padding: var(--space-4);
   border-bottom: 1px solid var(--line);
-  color: var(--ink-mute);
+  color: var(--ink-3);
 }
 .quickInput {
   flex: 1;
+  min-width: 0;
   border: none;
   outline: none;
   background: transparent;
-  font-family: inherit;
-  font-size: 15px;
   color: var(--ink);
+  font: inherit;
+  font-size: var(--text-md);
+}
+.quickInput::placeholder {
+  color: var(--ink-3);
 }
 .quickKbd,
 .quickFoot kbd {
-  font-family: var(--mono);
-  font-size: 11px;
-  background: var(--card);
+  padding: 1px var(--space-1);
   border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  padding: 1px 6px;
-  color: var(--ink-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-xs);
 }
 .quickResults {
   flex: 1;
   overflow-y: auto;
-  padding: 6px;
+  padding: var(--space-2);
 }
 .quickEmpty {
-  padding: 28px 16px;
+  margin: 0;
+  padding: var(--space-7) var(--space-4);
   text-align: center;
-  color: var(--ink-mute);
-  font-size: 13px;
+  font-size: var(--text-sm);
+  color: var(--ink-3);
 }
 .quickItem {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 4px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
   width: 100%;
-  text-align: left;
-  padding: 10px 12px;
+  margin: 0;
+  padding: var(--space-3);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
-  cursor: pointer;
   color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 .quickItem.on {
-  background: var(--bg-paper);
+  background: var(--sunken);
+}
+.quickItem:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
 }
 .quickItemTitle {
-  font-weight: 600;
-  font-size: 13.5px;
-  white-space: nowrap;
   overflow: hidden;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
 .quickItemMeta {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  font-size: 11px;
-  color: var(--ink-mute);
   align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+  color: var(--ink-3);
 }
 .quickItemTag {
-  font-family: var(--mono);
-  color: var(--ink-soft);
+  color: var(--ink-2);
 }
 .quickItemExcerpt {
-  font-size: 12px;
-  color: var(--ink-soft);
-  white-space: nowrap;
   overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
 .quickFoot {
   display: flex;
-  gap: 14px;
-  padding: 8px 14px;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
   border-top: 1px solid var(--line);
-  font-size: 11px;
-  color: var(--ink-mute);
-  background: var(--bg-paper);
+  background: var(--sunken);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+  color: var(--ink-3);
 }

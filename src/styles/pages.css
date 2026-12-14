@@ -1,103 +1,110 @@
-/* ===== Detail page styles ===== */
+/* ===== Detail page styles =====
+ * 여러 화면이 같이 쓰는 글로벌 chrome. 클래스 이름은 그대로 두고 값만
+ * docs/redesign-2026-12.md §3 토큰으로 맞춘다. 새 화면은 여기 대신
+ * 공용 컴포넌트(@/components/ui)와 컴포넌트 옆 *.module.css 를 쓴다. */
 
+/* ===== Page head (§4 PageHeader 와 같은 모양) ===== */
 .page-head {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  margin-bottom: 20px;
-  gap: 16px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
 }
+/* 제목 위 작은 보조줄 (예: "메뉴 · 메모") */
 .crumb {
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  font-weight: 700;
-  color: var(--ink-mute);
-  margin-bottom: 6px;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-normal);
+  color: var(--ink-3);
+  margin-bottom: var(--space-1);
 }
 .page-title {
   margin: 0;
-  font-size: 32px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-xl);
+  line-height: var(--leading-snug);
+  color: var(--ink);
 }
+/* 손글씨 부제 — 화면 작업자가 마크업에서 지우는 중. 그 전까지는 제목 옆
+   조용한 본문 글씨로만 보이게 한다 (손글씨 글꼴은 스티커·로고 전용). */
 .page-title .hand-sub {
-  font-family: var(--hand);
-  font-weight: 600;
-  font-size: 22px;
-  color: var(--ink-soft);
-  margin-left: 8px;
+  font-family: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-regular);
+  letter-spacing: normal;
+  color: var(--ink-3);
+  margin-left: var(--space-1);
 }
 .page-sub {
-  margin-top: 6px;
-  font-size: 13px;
-  color: var(--ink-mute);
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--ink-3);
 }
 
 /* ===== Stat grid (ledger) ===== */
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
+  gap: var(--space-5);
 }
 .stat-card {
-  background: var(--card);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  padding: 16px 18px;
+  padding: var(--space-4) var(--space-5);
   position: relative;
 }
 .stat-card .lbl {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-weight: 700;
-  color: var(--ink-mute);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
 }
 .stat-card .val {
-  font-family: var(--mono);
-  font-size: 22px;
-  font-weight: 700;
-  margin-top: 6px;
-  letter-spacing: -0.02em;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-xl);
+  line-height: var(--leading-snug);
+  margin-top: var(--space-1);
 }
 .stat-card .delta {
-  font-size: 11px;
-  color: var(--ink-mute);
-  margin-top: 4px;
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  margin-top: var(--space-1);
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--space-1);
 }
 .stat-card .delta.up {
-  color: #2d7a3a;
+  color: var(--income);
 }
 .stat-card .delta.down {
-  color: var(--red);
+  color: var(--ink-2);
 }
 
 /* ===== Category bar ===== */
 .cat-bar-stack {
   display: flex;
-  height: 14px;
-  border-radius: 99px;
+  height: 12px;
+  border-radius: var(--radius-pill);
   overflow: hidden;
-  margin: 14px 0 16px;
-  background: var(--bg-paper);
+  margin: var(--space-3) 0 var(--space-4);
+  background: var(--sunken);
 }
 .cats {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 .cat-row {
   display: grid;
-  grid-template-columns: 14px 1fr auto auto;
+  grid-template-columns: 12px 1fr auto auto;
   align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  padding: 6px 0;
-  border-bottom: 1px dashed var(--line);
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
 }
 .cat-row:last-child {
   border-bottom: none;
@@ -108,120 +115,128 @@
   border-radius: 50%;
 }
 .cat-name {
-  font-weight: 600;
+  font-weight: var(--weight-medium);
 }
 .cat-pct {
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--ink-mute);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
 }
 .cat-amount {
-  font-family: var(--mono);
-  font-weight: 700;
-  font-size: 13px;
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-sm);
 }
 
-/* ===== Filter tabs ===== */
+/* ===== Filter tabs (§4 Segmented sm 과 같은 모양) ===== */
 .filter-tabs {
   display: flex;
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  background: var(--sunken);
+  border-radius: var(--radius-md);
   padding: 3px;
   gap: 2px;
 }
 .filter-tab {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 5px 12px;
-  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  padding: 0 var(--space-3);
+  border-radius: calc(var(--radius-md) - 3px);
   cursor: pointer;
-  color: var(--ink-mute);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.filter-tab:hover {
+  color: var(--ink);
 }
 .filter-tab.on {
-  background: var(--ink);
-  color: var(--yellow);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--shadow-sm);
+}
+.filter-tab:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
 }
 
 /* ===== Txn groups ===== */
 .txn-groups {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .txn-group {
   display: grid;
   grid-template-columns: 80px 1fr;
-  gap: 18px;
+  gap: var(--space-4);
   align-items: start;
 }
 .txn-date {
-  font-family: var(--hand);
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--ink-soft);
-  padding-top: 8px;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-3);
+  padding-top: var(--space-3);
 }
 
 /* ===== Ledger 월별 추이 (bars) + 거래내역 (.txn) =====
  * Phase 4b 에서 MoneyFlow.module.css 로 격리됐으나 LedgerPage 공용이라 복원.
- * MoneyFlow 는 module 버전을 그대로 유지 (양쪽 공존 OK — 같은 시각 결과). */
+ * MoneyFlow 는 module 버전을 그대로 유지 (양쪽 공존 OK — 같은 시각 결과).
+ * 색: 수입 --income, 지출 --ink (§3.1 — 색만으로 구분하지 않고 범례·기호를 함께 둔다). */
 .bars {
   display: flex;
   align-items: stretch;
-  gap: 4px;
-  padding: 8px 0;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
 }
 .bar {
   flex: none;
   background: var(--ink);
-  border-radius: 3px 3px 0 0;
+  border-radius: calc(var(--radius-sm) / 2) calc(var(--radius-sm) / 2) 0 0;
   position: relative;
-  opacity: 0.85;
 }
 .bar.in {
-  background: #4a8d5a;
-  opacity: 0.85;
+  background: var(--income);
 }
 .bar.out {
-  background: var(--red);
-  opacity: 0.7;
+  background: var(--ink);
 }
 .bars-axis {
   display: flex;
   justify-content: space-between;
-  font-size: 10px;
-  color: var(--ink-mute);
-  font-family: var(--mono);
-  margin-top: 4px;
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  margin-top: var(--space-1);
 }
 
 .txn {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 6px;
-  border-bottom: 1px dashed var(--line);
-  font-size: 13px;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-2);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-base);
 }
 .txn:last-child {
   border-bottom: none;
 }
 .txn:hover {
-  background: var(--bg-paper);
-}
-.txn:hover .txn-edit-btn {
-  opacity: 1;
+  background: var(--sunken);
 }
 .txn-ico {
   width: 28px;
   height: 28px;
-  border-radius: 8px;
-  background: var(--bg-paper);
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+  color: var(--ink-2);
   display: grid;
   place-items: center;
   flex-shrink: 0;
+}
+.txn:hover .txn-ico {
+  background: var(--surface);
 }
 .txn-label {
   flex: 1;
@@ -229,35 +244,70 @@
 }
 .txn-label small {
   display: block;
-  color: var(--ink-mute);
-  font-size: 11px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
 }
 .txn-amount {
-  font-family: var(--mono);
-  font-weight: 700;
-  font-size: 13px;
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-base);
 }
 .txn-amount.in {
-  color: #2d7a3a;
+  color: var(--income);
 }
 .txn-amount.out {
-  color: var(--red);
+  color: var(--ink);
 }
-.txn-edit-btn {
-  opacity: 0;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 4px 6px;
+
+/* ===== 목록 행의 수정 버튼 (마우스를 올리면 나타남) =====
+ * .txn(LedgerPage) / .upc(CalendarPage, MiniCalendar) / MoneyFlow 행이 쓴다.
+ * 예전엔 Modal.css 와 여기 두 곳에 나뉘어 있었는데, Modal.css 는 모달을 쓰는
+ * 화면에서만 로드돼 결과가 로드 순서에 따라 달랐다. 여기 한 곳으로 모은다. */
+.txn-edit-btn,
+.upc-edit-btn,
+.cal-event-edit-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  right: var(--space-2);
+  min-width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: var(--text-xs);
   cursor: pointer;
-  color: var(--ink-mute);
-  transition: opacity 0.12s;
-  margin-left: 4px;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition:
+    opacity 0.12s,
+    background-color 0.12s,
+    border-color 0.12s,
+    color 0.12s;
+  z-index: 4;
+  padding: 0;
 }
-.txn-edit-btn:hover {
-  background: var(--ink);
-  color: var(--yellow);
+.txn:hover .txn-edit-btn,
+.upc:hover .upc-edit-btn,
+.cal-event-row:hover .cal-event-edit-btn,
+.txn-edit-btn:focus-visible,
+.upc-edit-btn:focus-visible,
+.cal-event-edit-btn:focus-visible {
+  opacity: 1;
+}
+.txn-edit-btn:hover,
+.upc-edit-btn:hover,
+.cal-event-edit-btn:hover {
   border-color: var(--ink);
+  color: var(--ink);
+}
+.txn-edit-btn:focus-visible,
+.upc-edit-btn:focus-visible,
+.cal-event-edit-btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 /* ===== Big calendar ===== */
@@ -269,54 +319,54 @@
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   border-bottom: 1px solid var(--line);
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
 }
 .big-dow {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
   text-align: left;
-  padding: 8px 10px;
-  color: var(--ink-mute);
+  padding: var(--space-2) var(--space-2);
+  color: var(--ink-3);
 }
 .big-dow.sun {
-  color: var(--red);
+  color: var(--alert);
 }
 .big-dow.sat {
-  color: #4a7e9a;
+  color: var(--income);
 }
 
 .big-cal-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  grid-auto-rows: minmax(86px, 1fr);
-  gap: 2px;
+  grid-auto-rows: minmax(88px, 1fr);
+  gap: 1px;
   background: var(--line);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 .big-cell {
-  background: var(--card);
-  padding: 6px;
+  background: var(--surface);
+  padding: var(--space-2);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   min-height: 0;
+  min-width: 0;
 }
 .big-cell.muted {
-  background: var(--bg-paper);
+  background: var(--paper);
 }
 .big-cell.muted .big-cell-num {
-  color: var(--ink-mute);
-  opacity: 0.5;
+  color: var(--ink-3);
+  opacity: 0.6;
 }
+/* 오늘·선택: 고정 밝은색 대신 --highlight 를 --surface 에 섞어 다크에서도 어둡게 */
 .big-cell.today {
-  background: #fffbe8;
+  background: color-mix(in srgb, var(--highlight) 22%, var(--surface));
 }
 .big-cell.selected:not(.today) {
-  background: #fff8df;
+  background: color-mix(in srgb, var(--highlight) 10%, var(--surface));
   box-shadow: inset 0 0 0 2px var(--ink);
   z-index: 1;
 }
@@ -325,66 +375,82 @@
 }
 
 .big-cell-num {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
   color: var(--ink);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
 }
 .big-cell-num.sun {
-  color: var(--red);
+  color: var(--alert);
 }
 .big-cell-num.sat {
-  color: #4a7e9a;
+  color: var(--income);
 }
+/* §4 Badge highlight 와 같은 모양 */
 .today-pill {
-  font-family: var(--mono);
-  font-size: 9px;
-  background: var(--ink);
-  color: var(--yellow);
-  padding: 1px 6px;
-  border-radius: 99px;
-  letter-spacing: 0.06em;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-normal);
+  background: var(--highlight);
+  color: var(--on-highlight);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
 }
 .big-cell-events {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
+/* 일정 색(인라인 background)은 데이터마다 밝기가 제각각이라 흰 글자를 얹으면
+   옅은 색에서 읽히지 않는다. 왼쪽 3px 만 원래 색으로 남기고 나머지는 --surface
+   막을 덮어 옅은 바탕 + --ink 글자로 만든다 (라이트·다크 모두 대비 확보). */
 .big-event {
-  font-size: 10px;
-  font-weight: 600;
-  color: white;
-  padding: 2px 6px;
-  border-radius: 4px;
+  position: relative;
+  isolation: isolate;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-snug);
+  color: var(--ink);
+  padding: 1px var(--space-1) 1px calc(3px + var(--space-1));
+  border-radius: calc(var(--radius-sm) / 2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.big-event::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 3px;
+  z-index: -1;
+  background: var(--surface);
+  opacity: 0.78;
+}
 .big-event-time {
-  font-family: var(--mono);
-  font-weight: 700;
-  margin-right: 4px;
-  opacity: 0.8;
+  font-weight: var(--weight-semibold);
+  margin-right: var(--space-1);
+  color: var(--ink-2);
 }
 .big-event-more {
-  font-size: 10px;
-  color: var(--ink-mute);
-  font-weight: 600;
-  padding-left: 4px;
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  font-weight: var(--weight-semibold);
+  padding-left: var(--space-1);
 }
 
 .cal-nav {
-  height: 32px;
+  height: 36px;
   min-width: 36px;
-  padding: 0 10px;
+  padding: 0 var(--space-3);
   white-space: nowrap;
   border: none;
   background: transparent;
+  color: var(--ink);
   font-family: inherit;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
   border-right: 1px solid var(--line);
 }
@@ -392,58 +458,68 @@
   border-right: none;
 }
 .cal-nav:hover {
-  background: var(--bg-paper);
+  background: var(--sunken);
+}
+.cal-nav:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
 }
 
 /* ===== Upcoming ===== */
 .upcoming {
   display: flex;
   flex-direction: column;
-  gap: 4px;
 }
 .upc {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 4px;
-  border-bottom: 1px dashed var(--line);
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-2);
+  margin: 0 calc(var(--space-2) * -1);
+  border-bottom: 1px solid var(--line);
+  transition: background-color 0.12s;
 }
 .upc:last-child {
   border-bottom: none;
 }
+.upc:hover {
+  background: var(--sunken);
+}
 .upc-bar {
   width: 4px;
   height: 36px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   flex-shrink: 0;
 }
 .upc-day {
-  font-size: 11px;
-  color: var(--ink-mute);
-  font-weight: 600;
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  font-weight: var(--weight-semibold);
 }
 .upc-title {
-  font-size: 13px;
-  font-weight: 700;
-  margin-top: 1px;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+  margin-top: 2px;
 }
 .upc-time {
-  font-size: 11px;
-  color: var(--ink-mute);
-  margin-top: 1px;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  margin-top: 2px;
 }
 
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--space-2) var(--space-3);
 }
 .legend-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink-soft);
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
 }
 .legend-dot {
   width: 10px;
@@ -452,16 +528,15 @@
 }
 
 /* 위험 버튼 — 전역 timer-btn 베이스의 modifier. settings(Data/Security/탈퇴
-   모달)에서 쓰지만 공유 timer-btn 에 종속돼 전역 유지. */
+   모달)에서 쓰지만 공유 timer-btn 에 종속돼 전역 유지.
+   §4 Button danger 와 같은 모양: 보조 버튼 + --alert 글자. */
 .timer-btn.danger-btn {
-  background: #fff;
-  border-color: rgba(226, 92, 77, 0.4);
-  color: var(--red);
+  background: var(--surface);
+  border-color: var(--line-strong);
+  color: var(--alert);
 }
 .timer-btn.danger-btn:hover {
-  background: var(--red);
-  color: white;
-  border-color: var(--red);
+  border-color: var(--alert);
 }
 
 @media (max-width: 1100px) {

@@ -1,108 +1,90 @@
-/* ============== TIMERS ============== */
-.timerCard {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: 20px;
+/* ===== 타이머 3종 (집중 타이머 팝오버 안) — docs/redesign-2026-12.md §5.2 ===== */
+
+.panel {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  position: relative;
-  overflow: hidden;
+  align-items: center;
+  gap: var(--space-3);
 }
-.timerCard.pomodoro {
-  background: linear-gradient(180deg, #fff5f0 0%, #fde7dc 100%);
-}
-.timerCard.stopwatch {
-  background: linear-gradient(180deg, #f0f6ff 0%, #e1ecf9 100%);
+.panel[hidden] {
+  display: none;
 }
 
-.timerDisplay {
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  align-self: stretch;
+}
+.meta {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.presetRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.dial {
+  position: relative;
   display: grid;
   place-items: center;
-  margin: 8px 0 14px;
-  position: relative;
+  width: 160px;
+  height: 160px;
 }
-.timerCircle {
-  width: 170px;
-  height: 170px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  position: relative;
-}
-.timerCircle svg {
+.ring {
   position: absolute;
   inset: 0;
   transform: rotate(-90deg);
 }
-.timerTime {
-  font-family: var(--mono);
-  font-size: 30px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  text-align: center;
-  line-height: 1;
+.track,
+.progress {
+  fill: none;
+  stroke-width: 4;
 }
-.timerTime small {
+.track {
+  stroke: var(--line);
+}
+.progress {
+  stroke: var(--ink);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.3s;
+}
+
+.time {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-2xl);
+  line-height: var(--leading-tight);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  text-align: center;
+}
+.time.compact {
+  font-size: var(--text-xl);
+  letter-spacing: var(--tracking-xl);
+}
+.time small {
   display: block;
-  font-family: var(--sans);
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--ink-mute);
-  margin-top: 4px;
-  letter-spacing: 0.06em;
-}
-.timerCard.pomodoro .timerTime {
-  color: var(--red);
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: normal;
+  color: var(--ink-3);
 }
 
-.timerControls {
+.controls {
   display: flex;
-  gap: 8px;
   justify-content: center;
-}
-/* .timer-btn 기본 정의는 styles.css 의 글로벌. 여기서는 timer 카드 종류별
-   primary 색상 오버라이드만 로컬 결합으로 둠. */
-.timerCard.pomodoro :global(.timer-btn.primary) {
-  background: var(--red);
-  border-color: var(--red);
-  color: white;
-}
-.timerCard.stopwatch :global(.timer-btn.primary) {
-  background: #2c5e8b;
-  border-color: #2c5e8b;
-  color: white;
+  gap: var(--space-2);
 }
 
-.timerFoot {
-  margin-top: 12px;
-  font-size: 11px;
-  color: var(--ink-mute);
-  text-align: center;
-}
-.presetRow {
-  display: flex;
-  gap: 6px;
-  margin-top: 10px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-.preset {
-  font-family: var(--mono);
-  font-size: 11px;
-  padding: 4px 10px;
-  background: rgba(255, 255, 255, 0.7);
-  border: 1px solid var(--line);
-  border-radius: 99px;
-  cursor: pointer;
-}
-.preset:hover {
-  background: #fff;
-  border-color: var(--ink);
-}
-.preset.on {
-  background: var(--ink);
-  color: var(--yellow);
-  border-color: var(--ink);
+.foot {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-3);
 }

@@ -1,0 +1,40 @@
+/* EmptyState — docs/redesign-2026-12.md §4. */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  padding: var(--space-7) var(--space-5);
+  text-align: center;
+  color: var(--ink-2);
+}
+.compact {
+  padding: var(--space-5) var(--space-4);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+  color: var(--ink);
+}
+
+.description {
+  margin: 0;
+  max-width: 32em;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--ink-2);
+}
+
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}

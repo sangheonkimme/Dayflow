@@ -1,0 +1,64 @@
+/* ===== 집중 타이머 알약 + 팝오버 — docs/redesign-2026-12.md §5.2 상단 줄 ===== */
+
+.root {
+  position: relative;
+  display: inline-flex;
+}
+
+.pill {
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+.clock {
+  font-variant-numeric: tabular-nums;
+}
+
+.liveDot {
+  width: 8px;
+  height: 8px;
+  margin: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--alert);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .liveDot {
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 40;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 340px;
+  max-width: calc(100vw - var(--space-7));
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  color: var(--ink);
+}
+.panel[hidden],
+.pane[hidden] {
+  display: none;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -134,7 +134,7 @@ export interface Subscription {
 // 모달 (App-level)
 // ─────────────────────────────────────────────
 export type ModalState =
-  | { type: "txn"; editing?: TxnDraft }
+  | { type: "txn"; editing?: TxnDraft; quickText?: string }
   | { type: "event"; editing?: EventDraft }
   | null;
 

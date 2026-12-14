@@ -1,112 +1,126 @@
-/* ============== CALENDAR ============== */
+/* ===== 미니 달력 — docs/redesign-2026-12.md §5.2 (책상 줄) ===== */
+
 .calCard {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: 20px;
+  min-width: 0;
 }
+
+.count {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
 .calGrid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
-  margin-top: 12px;
+  gap: 2px;
 }
-.calGrid :global(.dow) {
-  font-size: 10px;
-  color: var(--ink-mute);
+.dow {
+  padding: var(--space-1) 0;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-3);
   text-align: center;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 4px 0;
 }
+
 .calDay {
-  aspect-ratio: 1;
+  position: relative;
   display: grid;
   place-items: center;
-  font-size: 12px;
-  border-radius: 8px;
-  position: relative;
+  height: 36px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+button.calDay {
   cursor: pointer;
 }
-.calDay:global(.muted) {
-  color: var(--ink-mute);
-  opacity: 0.4;
+button.calDay:hover {
+  background: var(--sunken);
 }
-.calDay:hover {
-  background: var(--bg-paper);
+button.calDay:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
 }
-.calDay:global(.today) {
-  background: var(--ink);
-  color: var(--yellow);
-  font-weight: 700;
+.calDay.muted {
+  color: var(--ink-3);
+  opacity: 0.5;
 }
-.calDay :global(.has-dot)::after {
+.calDay.today,
+button.calDay.today:hover {
+  background: var(--highlight);
+  color: var(--on-highlight);
+  font-weight: var(--weight-bold);
+}
+.calDay.has::after {
   content: "";
   position: absolute;
   bottom: 4px;
   left: 50%;
-  transform: translateX(-50%);
   width: 4px;
   height: 4px;
-  border-radius: 50%;
-  background: var(--red);
-}
-.calDay:global(.has)::after {
-  content: "";
-  position: absolute;
-  bottom: 3px;
-  left: 50%;
+  border-radius: var(--radius-pill);
+  background: var(--ink-2);
   transform: translateX(-50%);
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--red);
 }
-.calDay:global(.today.has)::after {
-  background: var(--yellow);
+.calDay.today.has::after {
+  background: var(--on-highlight);
 }
-.calDay:global(.selected) {
-  outline: 2px solid var(--yellow);
-  outline-offset: -2px;
-  background: var(--bg-paper);
-}
-.calDay:global(.today.selected) {
-  outline-color: var(--yellow);
+.calDay.selected {
+  box-shadow: inset 0 0 0 2px var(--ink);
 }
 
-/* Quick memo footer — Phase 4b: migrated from styles.css `.quick-memo` */
-.quickMemo {
-  margin-top: 12px;
-  padding: 10px 12px;
-  background: var(--bg-paper);
-  border: 1px dashed var(--line-strong);
-  border-radius: 10px;
+.events {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.selHead {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
 }
-.quickMemo .hand {
-  font-family: var(--hand);
-  font-size: 16px;
-  color: var(--ink-mute);
+.selActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
-.quickMemo input {
+
+.empty {
+  margin: 0;
+  padding: var(--space-2) 0;
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+}
+
+.evBody {
   flex: 1;
-  border: none;
-  outline: none;
-  background: transparent;
-  font-family: inherit;
-  font-size: 13px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
-.quickMemo button {
-  height: 28px;
-  padding: 0 10px;
-  background: var(--ink);
-  color: var(--yellow);
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 700;
+.evTitle {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.evTime {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+  color: var(--ink-3);
 }

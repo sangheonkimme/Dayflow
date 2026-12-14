@@ -1,9 +1,11 @@
 import { useState, useRef, useEffect, useMemo } from "react";
+import type { DragEvent } from "react";
 import { Icon } from "@/components/Icon";
 import { Modal } from "@/components/Modal";
 import { useTransactions } from "@/data/transactions";
 import { recent as selectRecent } from "@/data/transactions";
 import { pressable } from "@/lib/a11y";
+import { formatAmount } from "@/components/ui";
 import styles from "./ReceiptUploadModal.module.css";
 
 // ============================================================
@@ -16,7 +18,21 @@ interface ReceiptFile {
   type: string;
   url: string | null;
 }
-function ReceiptUploadModal({ open, onClose, onAttach }: any) {
+interface ReceiptAttachment {
+  files: ReceiptFile[];
+  txn: string | number | "new" | null;
+  ocr: unknown;
+}
+interface ReceiptUploadModalProps {
+  open: boolean;
+  onClose: () => void;
+  onAttach?: (data: ReceiptAttachment) => void;
+}
+function ReceiptUploadModal({
+  open,
+  onClose,
+  onAttach,
+}: ReceiptUploadModalProps) {
   const [stage, setStage] = useState("pick"); // pick / preview / scanning / done
   const [files, setFiles] = useState<ReceiptFile[]>([]);
   const [scanProgress, setScanProgress] = useState(0);
@@ -79,7 +95,7 @@ function ReceiptUploadModal({ open, onClose, onAttach }: any) {
     setStage("preview");
   };
 
-  const onDrop = (e) => {
+  const onDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDragging(false);
     if (e.dataTransfer.files?.length) handleFiles(e.dataTransfer.files);
@@ -109,12 +125,15 @@ function ReceiptUploadModal({ open, onClose, onAttach }: any) {
     >
       <div className="modal-head">
         <div>
-          <div className={styles.modalEyebrow}>거래내역 · 가계부</div>
-          <h3 className="modal-title">
-            영수증 첨부 <span className="hand-sub">— 사진으로 자동 입력</span>
-          </h3>
+          <div className={styles.modalEyebrow}>거래</div>
+          <h3 className="modal-title">영수증 첨부</h3>
         </div>
-        <button className="modal-close" onClick={onClose}>
+        <button
+          type="button"
+          className="modal-close"
+          onClick={onClose}
+          aria-label="닫기"
+        >
           <Icon name="x" size={16} />
         </button>
       </div>
@@ -155,7 +174,9 @@ function ReceiptUploadModal({ open, onClose, onAttach }: any) {
               {...pressable(() => inputRef.current?.click())}
               ref={dragRef}
             >
-              <div className={styles.receiptDropIco}>📄</div>
+              <div className={styles.receiptDropIco}>
+                <Icon name="upload" size={32} />
+              </div>
               <b>여기로 드래그 또는 클릭해서 업로드</b>
               <small>JPG · PNG · HEIC · PDF · 최대 5장 · 파일당 10MB</small>
               <input
@@ -175,7 +196,9 @@ function ReceiptUploadModal({ open, onClose, onAttach }: any) {
                 className={styles.rcptMethod}
                 onClick={() => inputRef.current?.click()}
               >
-                <span className={`${styles.rmIco} ${styles.bgYellow}`}>📷</span>
+                <span className={`${styles.rmIco} ${styles.bgYellow}`}>
+                  <Icon name="receipt" />
+                </span>
                 <div>
                   <b>카메라로 촬영</b>
                   <small>지금 영수증을 찍어요</small>
@@ -185,21 +208,27 @@ function ReceiptUploadModal({ open, onClose, onAttach }: any) {
                 className={styles.rcptMethod}
                 onClick={() => inputRef.current?.click()}
               >
-                <span className={`${styles.rmIco} ${styles.bgMint}`}>🖼️</span>
+                <span className={`${styles.rmIco} ${styles.bgMint}`}>
+                  <Icon name="image" />
+                </span>
                 <div>
                   <b>갤러리에서 선택</b>
                   <small>저장된 사진 불러오기</small>
                 </div>
               </button>
               <button className={styles.rcptMethod}>
-                <span className={`${styles.rmIco} ${styles.bgPink}`}>📧</span>
+                <span className={`${styles.rmIco} ${styles.bgPink}`}>
+                  <Icon name="link" />
+                </span>
                 <div>
                   <b>이메일에서 가져오기</b>
                   <small>영수증 메일 자동 수집</small>
                 </div>
               </button>
               <button className={styles.rcptMethod}>
-                <span className={`${styles.rmIco} ${styles.bgBlue}`}>☁️</span>
+                <span className={`${styles.rmIco} ${styles.bgBlue}`}>
+                  <Icon name="folder" />
+                </span>
                 <div>
                   <b>드라이브 연결</b>
                   <small>구글 · 드롭박스</small>
@@ -208,7 +237,7 @@ function ReceiptUploadModal({ open, onClose, onAttach }: any) {
             </div>
 
             <div className={styles.receiptTip}>
-              <span>💡</span>
+              <Icon name="sparkle" />
               <div>
                 <b>스캔 팁</b>
                 <small>
@@ -230,7 +259,8 @@ function ReceiptUploadModal({ open, onClose, onAttach }: any) {
                     <img src={f.url} alt={f.name} />
                   ) : (
                     <div className={styles.rcptThumbPdf}>
-                      📄<span>PDF</span>
+                      <Icon name="pdf" size={28} />
+                      <span>PDF</span>
                     </div>
                   )}
                   <button
@@ -288,7 +318,9 @@ function ReceiptUploadModal({ open, onClose, onAttach }: any) {
               {files[0]?.url ? (
                 <img src={files[0].url} alt="scanning" />
               ) : (
-                <div className={styles.rcptScanPlaceholder}>📄</div>
+                <div className={styles.rcptScanPlaceholder}>
+                  <Icon name="receipt" size={64} />
+                </div>
               )}
               <div className={styles.rcptScanLine} />
             </div>
@@ -379,7 +411,9 @@ function ReceiptUploadModal({ open, onClose, onAttach }: any) {
                       </small>
                     </div>
                     <span className={styles.rcptLinkAmt}>
-                      -₩{Math.abs(t.amount).toLocaleString()}
+                      {formatAmount(t.amount, {
+                        type: t.amount < 0 ? "out" : "in",
+                      })}
                     </span>
                     {t.label.includes("스타벅스") && (
                       <span className={styles.rcptMatchTag}>자동 매칭</span>

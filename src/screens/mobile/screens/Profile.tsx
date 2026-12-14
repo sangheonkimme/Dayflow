@@ -87,7 +87,7 @@ export const ProfileScreen = ({
           style={{
             fontSize: 13,
             display: "block",
-            color: danger ? "#c44a3a" : "var(--ink)",
+            color: danger ? "var(--alert)" : "var(--ink)",
           }}
         >
           {title}
@@ -242,12 +242,12 @@ export const ProfileScreen = ({
           display: "flex",
           alignItems: "center",
           gap: 12,
-          background: "linear-gradient(135deg, #fff5d6 0%, #ffe8b8 100%)",
-          borderColor: "var(--yellow-edge)",
+          background: "var(--highlight)",
+          borderColor: "var(--line-strong)",
           width: "100%",
           textAlign: "left",
           cursor: "pointer",
-          color: "var(--ink)",
+          color: "var(--on-highlight)",
         }}
       >
         <div
@@ -255,8 +255,8 @@ export const ProfileScreen = ({
             width: 40,
             height: 40,
             borderRadius: 12,
-            background: "var(--ink)",
-            color: "#ffd84d",
+            background: "var(--on-highlight)",
+            color: "var(--highlight)",
             display: "grid",
             placeItems: "center",
             flexShrink: 0,
@@ -266,7 +266,7 @@ export const ProfileScreen = ({
         </div>
         <div style={{ flex: 1 }}>
           <b style={{ fontSize: 13, display: "block" }}>Pro로 업그레이드</b>
-          <small style={{ fontSize: 11, color: "var(--ink-mute)" }}>
+          <small style={{ fontSize: 12, color: "var(--on-highlight)" }}>
             광고 제거 · 무제한 기록 · ₩3,900 / 월
           </small>
         </div>

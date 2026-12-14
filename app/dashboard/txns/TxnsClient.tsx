@@ -9,7 +9,7 @@ export default function Page() {
   return (
     <TxnsPage
       onAdd={(prefill?: TxnDraft) => openTxn(prefill)}
-      onEditTxn={openTxn}
+      onEditTxn={(txn) => openTxn(txn)}
     />
   );
 }

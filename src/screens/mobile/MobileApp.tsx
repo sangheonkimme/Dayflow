@@ -1,23 +1,31 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import styles from "@/screens/mobile/mobile.module.css";
 import { useAuth } from "@/data/auth";
+import { useTransactions } from "@/data/transactions";
+import type { MemoDoc } from "@/types";
+import { Icon } from "@/components/Icon";
+import { IconButton } from "@/components/ui";
 
-// 추출된 헬퍼/탭 (Phase 6c-1)
-import { Ico } from "@/screens/mobile/shared/Ico";
 import { MobileHome } from "@/screens/mobile/tabs/Home";
 import { MobileLedger } from "@/screens/mobile/tabs/Ledger";
 import { MobileCalendar } from "@/screens/mobile/tabs/Calendar";
+import { MobileMemo } from "@/screens/mobile/tabs/Memo";
 import { MobileMenu } from "@/screens/mobile/tabs/Menu";
 
-// 추출된 화면/시트 (Phase 6c-2)
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
 import { setOpenTxnRef } from "@/screens/mobile/shared/TxnDetailBridge";
+import {
+  BUDGET_HEADLINE,
+  useMonthBudget,
+} from "@/screens/mobile/shared/budget";
 import { SubscriptionsScreen } from "@/screens/mobile/screens/Subscriptions";
 import { NotificationsScreen } from "@/screens/mobile/screens/Notifications";
 import { ProfileScreen } from "@/screens/mobile/screens/Profile";
 import { ThemeScreen } from "@/screens/mobile/screens/Theme";
+import { MemoDetailScreen } from "@/screens/mobile/screens/MemoDetail";
+import { useSheetPresence } from "@/screens/mobile/sheets/useSheet";
 import { ReceiptSheet } from "@/screens/mobile/sheets/ReceiptSheet";
 import { TimerSettingsSheet } from "@/screens/mobile/sheets/TimerSettingsSheet";
 import { AddTxnSheet } from "@/screens/mobile/sheets/AddTxnSheet";
@@ -27,28 +35,63 @@ import { SearchSheet } from "@/screens/mobile/sheets/SearchSheet";
 import { UpgradeSheet } from "@/screens/mobile/sheets/UpgradeSheet";
 
 // ============================================================
-// Dayflow Mobile · Adaptive layout
-// 메인 홈은 완성도 높게, 그 외 탭은 placeholder
+// Dayflow Mobile 셸 — 탭: 홈 / 거래 / ＋ / 캘린더 / 메모 (명세 §5.6)
+// 메뉴(구독·알림·프로필·테마·도구)는 상단 오른쪽 프로필 버튼으로 연다.
 // ============================================================
 
-type MobileTab = "home" | "ledger" | "calendar" | "menu";
-/** 메뉴 스택으로 진입하는 하위 화면 라우트. */
-type MenuRoute = "subs" | "notif" | "profile" | "theme" | "calendar";
-type MobileRoute = MobileTab | MenuRoute;
+type MobileTab = "home" | "ledger" | "calendar" | "memo";
+/** 프로필 버튼으로 들어가는 스택 화면. "menu" 가 스택의 뿌리. */
+type StackRoute = "menu" | "subs" | "notif" | "profile" | "theme";
+type MobileRoute = MobileTab | StackRoute;
 
-/** 시간대별 홈 인사말 — 하드코딩 "안녕하세요" 대체. */
-function greetingByHour(hour: number): string {
-  if (hour < 6) return "늦은 밤이에요 🌙";
-  if (hour < 12) return "좋은 아침이에요 ☀️";
-  if (hour < 18) return "좋은 오후예요 🌤️";
-  return "편안한 저녁이에요 🌆";
-}
+const TABS: readonly MobileTab[] = ["home", "ledger", "calendar", "memo"];
+const isTab = (r: string): r is MobileTab =>
+  (TABS as readonly string[]).includes(r);
+
+/**
+ * 시트는 열릴 때만 마운트한다(닫힌 시트로 Tab 포커스가 새던 문제 A3).
+ * children 에는 진입/퇴장 트랜지션용 shown 이 넘어가며, 시트의 open prop 에 그대로 쓴다.
+ */
+const SheetSlot = ({
+  open,
+  children,
+}: {
+  open: boolean;
+  children: (shown: boolean) => ReactNode;
+}) => {
+  const { mounted, shown } = useSheetPresence(open);
+  return mounted ? <>{children(shown)}</> : null;
+};
+
+const TAB_ITEMS: { key: MobileTab; label: string; icon: string }[] = [
+  { key: "home", label: "홈", icon: "home" },
+  { key: "ledger", label: "거래", icon: "receipt" },
+  { key: "calendar", label: "캘린더", icon: "cal" },
+  { key: "memo", label: "메모", icon: "note" },
+];
+
+const TAB_TITLE: Record<Exclude<MobileTab, "home">, string> = {
+  ledger: "거래",
+  calendar: "캘린더",
+  memo: "메모",
+};
+
+const todayLabel = () =>
+  new Date().toLocaleDateString("ko-KR", {
+    month: "long",
+    day: "numeric",
+    weekday: "long",
+  });
 
 const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
   const { user } = useAuth();
-  const userName =
-    user?.displayName ?? user?.email?.split("@")[0] ?? "나비";
-  const [tab, setTab] = useState(initialTab);
+  const userName = user?.displayName ?? user?.email?.split("@")[0] ?? "나비";
+  const avatarChar = (userName[0] ?? "나").toUpperCase();
+  const { all: txnsAll } = useTransactions();
+  const budget = useMonthBudget(txnsAll);
+
+  const [tab, setTab] = useState<MobileTab>(initialTab);
+  const [stack, setStack] = useState<StackRoute[]>([]);
   const [openTxn, setOpenTxn] = useState<unknown>(null);
   const [addTxnOpen, setAddTxnOpen] = useState(false);
   const [addEventOpen, setAddEventOpen] = useState(false);
@@ -65,200 +108,230 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
     autoStart: false,
     vibrate: true,
   });
-  const [menuStack, setMenuStack] = useState<MenuRoute[]>([]); // ["subs"], ["notif"]
-  setOpenTxnRef(setOpenTxn);
+  // 메모 편집 화면. MemoDoc = 기존 메모 열기, "new" = 새 메모, null = 닫힘.
+  const [memoTarget, setMemoTarget] = useState<MemoDoc | "new" | null>(null);
 
-  const onFab = () => {
-    // contextual:
-    //   menu → calendar → 일정 추가  ·  menu → subs → 구독 추가
-    //   ledger / home / community → 거래 추가
-    const top = menuStack[menuStack.length - 1];
-    if (tab === "calendar") setAddEventOpen(true);
-    else if (tab === "menu" && top === "calendar") setAddEventOpen(true);
-    else if (tab === "menu" && top === "subs") setAddSubOpen(true);
-    else setAddTxnOpen(true);
-  };
+  useEffect(() => {
+    setOpenTxnRef(setOpenTxn);
+    return () => setOpenTxnRef(null);
+  }, []);
 
-  // when leaving menu tab, reset stack
+  const stackTop = stack[stack.length - 1];
+
   const goTab = (t: MobileTab) => {
     setTab(t);
-    if (t !== "menu") setMenuStack([]);
+    setStack([]);
   };
-  const pushMenu = (route: MenuRoute) => setMenuStack((s) => [...s, route]);
-  const popMenu = () => setMenuStack((s) => s.slice(0, -1));
+  const pushStack = (route: StackRoute) => setStack((s) => [...s, route]);
+  const popStack = () => setStack((s) => s.slice(0, -1));
 
-  // unified navigate — main tabs go to tabs, sub-routes (subs/notif/calendar 등) push menu stack
+  // 탭 경로는 탭으로, 그 밖(subs/notif/…)은 메뉴 스택 위에 쌓는다.
   const navigate = (route: MobileRoute) => {
-    const tabs: MobileTab[] = ["home", "ledger", "calendar", "menu"];
-    if ((tabs as string[]).includes(route)) {
-      goTab(route as MobileTab);
+    if (isTab(route)) {
+      goTab(route);
       return;
     }
-    // calendar opens as a sub-route inside menu (since it's no longer a bottom tab)
-    setTab("menu");
-    setMenuStack([route as MenuRoute]);
+    setStack(route === "menu" ? ["menu"] : ["menu", route]);
   };
 
-  const menuTop = menuStack[menuStack.length - 1];
-  const MenuPage =
-    menuTop === "subs" ? (
-      <SubscriptionsScreen onBack={popMenu} onAdd={() => setAddSubOpen(true)} />
-    ) : menuTop === "notif" ? (
-      <NotificationsScreen onBack={popMenu} />
-    ) : menuTop === "profile" ? (
-      <ProfileScreen onBack={popMenu} onUpgrade={() => setUpgradeOpen(true)} />
-    ) : menuTop === "theme" ? (
-      <ThemeScreen onBack={popMenu} />
-    ) : menuTop === "calendar" ? (
-      <div>
-        <SubHeader
-          title="캘린더"
-          onBack={popMenu}
-          action={
-            <button
-              className={styles.dfmIconBtn}
-              onClick={() => setAddEventOpen(true)}
-              aria-label="추가"
-            >
-              <Ico name="plus" size={18} />
-            </button>
-          }
-        />
-        <MobileCalendar onAddEvent={() => setAddEventOpen(true)} />
-      </div>
-    ) : (
-      <MobileMenu onNavigate={navigate} onProfile={() => pushMenu("profile")} />
+  // FAB(＋) — 보고 있는 화면에 맞는 추가 시트.
+  const fabAction: { label: string; run: () => void } =
+    !stackTop && tab === "calendar"
+      ? { label: "일정 추가", run: () => setAddEventOpen(true) }
+      : stackTop === "subs"
+        ? { label: "구독 추가", run: () => setAddSubOpen(true) }
+        : { label: "거래 기록하기", run: () => setAddTxnOpen(true) };
+
+  let page: ReactNode;
+  if (stackTop === "subs") {
+    page = (
+      <SubscriptionsScreen onBack={popStack} onAdd={() => setAddSubOpen(true)} />
     );
-
-  const Page =
-    tab === "home" ? (
+  } else if (stackTop === "notif") {
+    page = <NotificationsScreen onBack={popStack} />;
+  } else if (stackTop === "profile") {
+    page = (
+      <ProfileScreen onBack={popStack} onUpgrade={() => setUpgradeOpen(true)} />
+    );
+  } else if (stackTop === "theme") {
+    page = <ThemeScreen onBack={popStack} />;
+  } else if (stackTop === "menu") {
+    page = (
+      <>
+        <SubHeader title="내 메뉴" onBack={popStack} />
+        <MobileMenu
+          onNavigate={navigate}
+          onProfile={() => pushStack("profile")}
+        />
+      </>
+    );
+  } else if (tab === "home") {
+    page = (
       <MobileHome
+        budget={budget}
         onNavigate={navigate}
-        onAddTxn={() => setAddTxnOpen(true)}
-        onAddEvent={() => setAddEventOpen(true)}
+        onOpenTxn={setOpenTxn}
       />
-    ) : tab === "ledger" ? (
-      <MobileLedger />
-    ) : tab === "calendar" ? (
-      <MobileCalendar onAddEvent={() => setAddEventOpen(true)} />
-    ) : tab === "menu" ? (
-      MenuPage
-    ) : null;
+    );
+  } else if (tab === "ledger") {
+    page = <MobileLedger budget={budget} />;
+  } else if (tab === "calendar") {
+    page = <MobileCalendar onAddEvent={() => setAddEventOpen(true)} />;
+  } else {
+    page = (
+      <MobileMemo
+        onOpenMemo={(memo) => setMemoTarget(memo)}
+        onNewMemo={() => setMemoTarget("new")}
+      />
+    );
+  }
 
-  // top greeting differs per tab (월/시간대는 실시간 반영)
-  const now = new Date();
-  const titleByTab: Record<MobileTab, { greet: string; name: string }> = {
-    home: { greet: greetingByHour(now.getHours()), name: `${userName}님` },
-    ledger: { greet: `${now.getMonth() + 1}월의 흐름`, name: "가계부" },
-    calendar: { greet: "이번 달 일정", name: "캘린더" },
-    menu: { greet: "내 정보", name: "메뉴" },
-  };
-  const subTitleByRoute: Record<MenuRoute, { greet: string; name: string }> = {
-    subs: { greet: "매월 빠져나가는", name: "구독" },
-    notif: { greet: "언제 알릴까요?", name: "알림" },
-    profile: { greet: "내 정보 ·", name: "프로필" },
-    theme: { greet: "내 취향대로", name: "테마" },
-    calendar: { greet: "이번 달 일정", name: "캘린더" },
-  };
-  const tt =
-    tab === "menu" && menuTop && subTitleByRoute[menuTop]
-      ? subTitleByRoute[menuTop]
-      : titleByTab[tab] || titleByTab.home;
+  const title =
+    tab === "home"
+      ? `${userName}님, ${BUDGET_HEADLINE[budget.tone]}`
+      : TAB_TITLE[tab];
+  const viewKey = stackTop ? `stack-${stackTop}` : `tab-${tab}`;
 
   return (
     <div className={styles.dfm}>
-      <div className={styles.dfmTop}>
-        <div className={styles.dfmGreeting}>
-          {tt.greet}
-          <b>{tt.name}</b>
-        </div>
-        <div className={styles.dfmTopActions}>
+      {!stackTop && (
+        <header className={styles.dfmTop}>
+          <div className={styles.dfmTitleBlock}>
+            <p className={styles.dfmDate}>{todayLabel()}</p>
+            <h1 className={styles.dfmTitle}>{title}</h1>
+          </div>
+          <div className={styles.dfmTopActions}>
+            <IconButton aria-label="검색" onClick={() => setSearchOpen(true)}>
+              <Icon name="search" />
+            </IconButton>
+            <button
+              type="button"
+              className={styles.dfmAvatarBtn}
+              onClick={() => navigate("menu")}
+              aria-label="내 메뉴 (구독·알림·프로필·테마·도구)"
+            >
+              <span aria-hidden="true">{avatarChar}</span>
+            </button>
+          </div>
+        </header>
+      )}
+
+      <main
+        key={viewKey}
+        className={`${styles.dfmBody} ${stackTop ? styles.dfmBodyStack : ""}`}
+      >
+        {page}
+      </main>
+
+      <nav className={styles.dfmTabbar} aria-label="탭">
+        {TAB_ITEMS.slice(0, 2).map((t) => (
+          <TabButton
+            key={t.key}
+            item={t}
+            active={!stackTop && tab === t.key}
+            onSelect={goTab}
+          />
+        ))}
+        <div className={styles.dfmFabCell}>
           <button
-            className={styles.dfmIconBtn}
-            onClick={() => setSearchOpen(true)}
-            aria-label="검색"
+            type="button"
+            className={styles.dfmFab}
+            onClick={fabAction.run}
+            aria-label={fabAction.label}
           >
-            <Ico name="search" size={18} />
-          </button>
-          <button
-            className={styles.dfmIconBtn}
-            onClick={() => navigate("notif")}
-            aria-label="알림 설정"
-          >
-            <Ico name="bell" size={18} />
-            <span className={styles.dotBadge}></span>
+            <Icon name="plus" size={24} />
           </button>
         </div>
-      </div>
+        {TAB_ITEMS.slice(2).map((t) => (
+          <TabButton
+            key={t.key}
+            item={t}
+            active={!stackTop && tab === t.key}
+            onSelect={goTab}
+          />
+        ))}
+      </nav>
 
-      <div className={styles.dfmBody}>{Page}</div>
+      <SheetSlot open={openTxn != null}>
+        {(shown) => (
+          <ReceiptSheet
+            txn={shown ? openTxn : null}
+            onClose={() => setOpenTxn(null)}
+          />
+        )}
+      </SheetSlot>
+      <SheetSlot open={addTxnOpen}>
+        {(shown) => (
+          <AddTxnSheet open={shown} onClose={() => setAddTxnOpen(false)} />
+        )}
+      </SheetSlot>
+      <SheetSlot open={addEventOpen}>
+        {(shown) => (
+          <AddEventSheet open={shown} onClose={() => setAddEventOpen(false)} />
+        )}
+      </SheetSlot>
+      <SheetSlot open={addSubOpen}>
+        {(shown) => (
+          <AddSubSheet open={shown} onClose={() => setAddSubOpen(false)} />
+        )}
+      </SheetSlot>
+      <SheetSlot open={searchOpen}>
+        {(shown) => (
+          <SearchSheet
+            open={shown}
+            onClose={() => setSearchOpen(false)}
+            onJump={(target: MobileRoute) => {
+              setSearchOpen(false);
+              navigate(target);
+            }}
+          />
+        )}
+      </SheetSlot>
+      <SheetSlot open={upgradeOpen}>
+        {(shown) => (
+          <UpgradeSheet open={shown} onClose={() => setUpgradeOpen(false)} />
+        )}
+      </SheetSlot>
+      <SheetSlot open={timerSetOpen}>
+        {(shown) => (
+          <TimerSettingsSheet
+            open={shown}
+            onClose={() => setTimerSetOpen(false)}
+            settings={timerSettings}
+            onChange={setTimerSettings}
+          />
+        )}
+      </SheetSlot>
 
-      <div className={styles.dfmTabbar}>
-        <button
-          className={`${styles.dfmTab} ${tab === "home" ? styles.active : ""}`}
-          onClick={() => goTab("home")}
-        >
-          <Ico name="home" />
-          <span className={styles.label}>홈</span>
-        </button>
-        <button
-          className={`${styles.dfmTab} ${tab === "ledger" ? styles.active : ""}`}
-          onClick={() => goTab("ledger")}
-        >
-          <Ico name="wallet" />
-          <span className={styles.label}>가계부</span>
-        </button>
-        <button className={`${styles.dfmTab} ${styles.fab}`} onClick={onFab}>
-          <span className={styles.fabBtn}>
-            <Ico name="plus" size={24} />
-          </span>
-          <span className={styles.label}>
-            {tab === "calendar" ||
-            (tab === "menu" && menuStack[menuStack.length - 1] === "calendar")
-              ? "일정"
-              : "거래"}
-          </span>
-        </button>
-        <button
-          className={`${styles.dfmTab} ${tab === "calendar" ? styles.active : ""}`}
-          onClick={() => goTab("calendar")}
-        >
-          <Ico name="cal" />
-          <span className={styles.label}>캘린더</span>
-        </button>
-        <button
-          className={`${styles.dfmTab} ${tab === "menu" ? styles.active : ""}`}
-          onClick={() => goTab("menu")}
-        >
-          <Ico name="menu" />
-          <span className={styles.label}>메뉴</span>
-        </button>
-      </div>
-
-      <ReceiptSheet txn={openTxn} onClose={() => setOpenTxn(null)} />
-      <AddTxnSheet open={addTxnOpen} onClose={() => setAddTxnOpen(false)} />
-      <AddEventSheet
-        open={addEventOpen}
-        onClose={() => setAddEventOpen(false)}
-      />
-      <AddSubSheet open={addSubOpen} onClose={() => setAddSubOpen(false)} />
-      <SearchSheet
-        open={searchOpen}
-        onClose={() => setSearchOpen(false)}
-        onJump={(target: MobileRoute) => {
-          setSearchOpen(false);
-          navigate(target);
-        }}
-      />
-      <UpgradeSheet open={upgradeOpen} onClose={() => setUpgradeOpen(false)} />
-      <TimerSettingsSheet
-        open={timerSetOpen}
-        onClose={() => setTimerSetOpen(false)}
-        settings={timerSettings}
-        onChange={setTimerSettings}
-      />
+      {memoTarget && (
+        <MemoDetailScreen
+          key={memoTarget === "new" ? "new" : memoTarget.id}
+          target={memoTarget}
+          onClose={() => setMemoTarget(null)}
+        />
+      )}
     </div>
   );
 };
+
+const TabButton = ({
+  item,
+  active,
+  onSelect,
+}: {
+  item: { key: MobileTab; label: string; icon: string };
+  active: boolean;
+  onSelect: (t: MobileTab) => void;
+}) => (
+  <button
+    type="button"
+    className={`${styles.dfmTab} ${active ? styles.active : ""}`}
+    onClick={() => onSelect(item.key)}
+    aria-current={active ? "page" : undefined}
+  >
+    <Icon name={item.icon} size={22} />
+    <span className={styles.label}>{item.label}</span>
+  </button>
+);
 
 export { MobileApp };

@@ -1,18 +1,24 @@
-import { useState, useMemo } from "react";
+"use client";
+
+import { useMemo, useState, type FormEvent } from "react";
 import { Icon } from "@/components/Icon";
+import { Card, EmptyState, Field, IconButton } from "@/components/ui";
 import { useChecklist } from "@/data/checklist";
+import type { ChecklistTask } from "@/types";
 import styles from "./Checklist.module.css";
 
 const MAX_TASKS = 7;
 
-export function Checklist() {
-  const { data: tasks, upsert, remove: removeTask } = useChecklist();
+export interface ChecklistProps {
+  /** 바깥 Card 에 합쳐지는 className (그리드 배치용) */
+  className?: string;
+}
+
+/** 홈 "오늘 할 일" 압축 카드 — 추가(최대 7개)·완료 토글·삭제. */
+export function Checklist({ className }: ChecklistProps) {
+  const { data: tasks, upsert, remove } = useChecklist();
   const [input, setInput] = useState("");
 
-  const done = tasks.filter((t) => t.done).length;
-  const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
-  const r = 24,
-    c = 2 * Math.PI * r;
   const isFull = tasks.length >= MAX_TASKS;
 
   // 미완료 → 완료 순서로 분리.
@@ -26,9 +32,7 @@ export function Checklist() {
     return { pending, completed };
   }, [tasks]);
 
-  const toggle = (id: number) => {
-    const t = tasks.find((x) => x.id === id);
-    if (!t) return;
+  const toggle = (t: ChecklistTask) => {
     const nextDone = !t.done;
     upsert({
       ...t,
@@ -36,130 +40,94 @@ export function Checklist() {
       completedAt: nextDone ? new Date().toISOString() : undefined,
     });
   };
-  const remove = (id: number) => removeTask(id);
-  const add = () => {
-    if (!input.trim()) return;
-    if (isFull) return;
-    upsert({ id: Date.now(), text: input, done: false, time: "지금" });
+
+  const add = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const text = input.trim();
+    if (!text || isFull) return;
+    upsert({ id: Date.now(), text, done: false, time: "지금" });
     setInput("");
   };
 
-  return (
-    <div className={`${styles.checklistCard} col-3`}>
-      <div className="card-head">
-        <div>
-          <div className="card-title">
-            <span className="dot" />
-            오늘 체크리스트
-          </div>
-          <div className="card-sub">
-            완료 {done}/{tasks.length}개{" "}
-            <span style={{ color: "var(--ink-mute)" }}>
-              (최대 {MAX_TASKS}개)
-            </span>
-          </div>
-        </div>
-        <div className={styles.progressRing}>
-          <svg width="60" height="60">
-            <circle
-              cx="30"
-              cy="30"
-              r={r}
-              stroke="var(--line)"
-              strokeWidth="5"
-              fill="none"
-            />
-            <circle
-              cx="30"
-              cy="30"
-              r={r}
-              stroke="var(--ink)"
-              strokeWidth="5"
-              fill="none"
-              strokeDasharray={c}
-              strokeDashoffset={c - (c * pct) / 100}
-              strokeLinecap="round"
-              style={{ transition: "stroke-dashoffset 0.4s" }}
-            />
-          </svg>
-          <div className={styles.pct}>{pct}%</div>
-        </div>
-      </div>
-
-      <div className={styles.addTask}>
+  const renderTask = (t: ChecklistTask) => (
+    <li key={t.id} className={t.done ? `${styles.task} ${styles.done}` : styles.task}>
+      <label className={styles.taskMain}>
         <input
-          placeholder={
-            isFull
-              ? `최대 ${MAX_TASKS}개 — 기존 항목을 완료/삭제하세요`
-              : "할 일을 입력하고 Enter"
-          }
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && add()}
-          disabled={isFull}
+          type="checkbox"
+          className={styles.check}
+          checked={t.done}
+          onChange={() => toggle(t)}
         />
-        <button onClick={add} disabled={isFull}>
-          <Icon name="plus" size={14} />
-        </button>
-      </div>
+        <span className={styles.taskLabel}>{t.text}</span>
+        {t.time && <span className={styles.taskMeta}>{t.time}</span>}
+      </label>
+      <IconButton
+        size="sm"
+        variant="ghost"
+        className={styles.taskDel}
+        aria-label={`"${t.text}" 삭제`}
+        onClick={() => remove(t.id)}
+      >
+        <Icon name="trash" size={16} />
+      </IconButton>
+    </li>
+  );
 
-      <ul className={styles.tasks}>
-        {pending.map((t) => (
-          // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- 행 클릭은 포인터 편의용 보조 토글. li 에 role/tabIndex 를 주면 no-noninteractive-element-to-interactive-role 에러가 나서 시맨틱 리스트를 유지한 채 예외 처리.
-          <li
-            key={t.id}
-            className={styles.task}
-            onClick={() => toggle(t.id)}
-          >
-            <span className={styles.check}>
-              <Icon name="check" size={12} />
-            </span>
-            <div style={{ flex: 1 }}>
-              <div className={styles.taskLabel}>{t.text}</div>
-              <div className={styles.taskMeta}>{t.time}</div>
-            </div>
-            <button
-              className={styles.taskDel}
-              onClick={(e) => {
-                e.stopPropagation();
-                remove(t.id);
-              }}
-            >
-              <Icon name="trash" size={14} />
-            </button>
-          </li>
-        ))}
-        {completed.length > 0 && pending.length > 0 && (
-          <li className={styles.divider} aria-hidden="true">
-            <span>완료</span>
-          </li>
-        )}
-        {completed.map((t) => (
-          // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- 위 pending 행과 동일 사유 (시맨틱 li 유지).
-          <li
-            key={t.id}
-            className={`${styles.task} ${styles.done}`}
-            onClick={() => toggle(t.id)}
-          >
-            <span className={styles.check}>
-              <Icon name="check" size={12} />
-            </span>
-            <div style={{ flex: 1 }}>
-              <div className={styles.taskLabel}>{t.text}</div>
-              <div className={styles.taskMeta}>{t.time}</div>
-            </div>
-            <button
-              className={styles.taskDel}
-              onClick={(e) => {
-                e.stopPropagation();
-                remove(t.id);
-              }}
-            >
-              <Icon name="trash" size={14} />
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
+  return (
+    <Card
+      as="section"
+      padding="sm"
+      className={className ? `${styles.card} ${className}` : styles.card}
+      heading="오늘 할 일"
+      actions={
+        <span className={styles.count}>
+          {tasks.length === 0
+            ? `최대 ${MAX_TASKS}개`
+            : pending.length === 0
+              ? "모두 끝냈어요"
+              : `${pending.length}개 남음`}
+        </span>
+      }
+    >
+      <form className={styles.addTask} onSubmit={add}>
+        <Field label="새 할 일" hideLabel className={styles.addField}>
+          <input
+            placeholder={
+              isFull
+                ? `최대 ${MAX_TASKS}개예요. 완료하거나 지워 주세요`
+                : "할 일을 입력하고 Enter"
+            }
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            disabled={isFull}
+          />
+        </Field>
+        <IconButton
+          type="submit"
+          aria-label="할 일 추가"
+          disabled={isFull || !input.trim()}
+        >
+          <Icon name="plus" size={18} />
+        </IconButton>
+      </form>
+
+      {tasks.length === 0 ? (
+        <EmptyState
+          compact
+          title="오늘 할 일이 비어 있어요"
+          description="위 칸에 적고 Enter 를 눌러 추가해요."
+        />
+      ) : (
+        <ul className={styles.tasks}>
+          {pending.map(renderTask)}
+          {completed.length > 0 && pending.length > 0 && (
+            <li className={styles.divider} aria-hidden="true">
+              완료 {completed.length}
+            </li>
+          )}
+          {completed.map(renderTask)}
+        </ul>
+      )}
+    </Card>
   );
 }

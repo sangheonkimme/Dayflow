@@ -1,144 +1,89 @@
-import { useState } from "react";
-import { Topbar } from "@/components/Shell";
-import { StickyNotes } from "@/screens/home/StickyNotes";
-import { Checklist } from "@/screens/home/Checklist";
-import { GeneralTimer } from "@/screens/home/timers/GeneralTimer";
-import { Pomodoro } from "@/screens/home/timers/Pomodoro";
-import { Stopwatch } from "@/screens/home/timers/Stopwatch";
-import { MoneyFlow } from "@/screens/home/MoneyFlow";
-import { MiniCalendar } from "@/screens/home/MiniCalendar";
-import { ToolCard } from "@/screens/home/ToolCard";
-import { IMAGE_TOOLS_PUBLIC } from "@/lib/feature-flags";
-import { pressable } from "@/lib/a11y";
-import type { Tweaks, EventDraft } from "@/types";
-import type { SetPreference } from "@/data/preferences";
+"use client";
 
-interface HomePageProps {
+import { useMemo } from "react";
+import { Topbar } from "@/components/Shell";
+import { useTransactions } from "@/data/transactions";
+import { useSubscriptions } from "@/data/subscriptions";
+import type { SetPreference } from "@/data/preferences";
+import type { EventDraft, Tweaks, Txn } from "@/types";
+import { BudgetHero, budgetHeadline, computeHomeBudget } from "./BudgetHero";
+import { Upcoming } from "./Upcoming";
+import { RecentTxns } from "./RecentTxns";
+import { Checklist } from "./Checklist";
+import { StickyNotes, DailyLogCard, PinnedInfoCard } from "./StickyNotes";
+import { MiniCalendar } from "./MiniCalendar";
+import { FocusTimer } from "./FocusTimer";
+import styles from "./HomePage.module.css";
+
+// docs/redesign-2026-12.md §5.2 — 홈. 위에서부터
+// 상단 줄(Topbar) → 1행 BudgetHero + Upcoming → 2행 (RecentTxns · 스티커) + 오늘 할 일 → 3행 "책상".
+
+export interface HomePageProps {
   tweaks: Tweaks;
   setTweak: SetPreference;
-  setActive: (key: string) => void;
-  setSearchOpen: (open: boolean) => void;
-  openTxn: () => void;
-  openEvent: (editing?: EventDraft) => void;
-  onEditTxn: (editing: any) => void;
+  /** 상단 빠른 기록에서 Enter → 빠른 기록 모달에 text 전달 */
+  onQuickEntry: (text: string) => void;
+  onSearch: () => void;
+  /** 거래 추가 모달 */
+  onAddTxn: () => void;
+  onEditTxn: (txn: Txn) => void;
+  /** 일정 모달 (draft 가 없으면 새 일정) */
+  onEditEvent: (draft?: EventDraft) => void;
+  /** 캘린더 화면으로 이동 */
+  onOpenCalendar: () => void;
 }
 
 export function HomePage({
   tweaks,
   setTweak,
-  setActive,
-  setSearchOpen,
-  openTxn,
-  openEvent,
+  onQuickEntry,
+  onSearch,
+  onAddTxn,
   onEditTxn,
+  onEditEvent,
+  onOpenCalendar,
 }: HomePageProps) {
-  const [quickMemo, setQuickMemo] = useState("");
-  const [memos, setMemos] = useState<string[]>([
-    "운동 30분",
-    "이메일 답장",
-    "저녁 약속 7시",
-  ]);
-  const addQuickMemo = () => {
-    if (!quickMemo.trim()) return;
-    if (memos.length >= 3) return; // 정원 초과 시 무시 — 입력창도 disabled
-    setMemos([quickMemo, ...memos]);
-    setQuickMemo("");
-  };
-  const removeMemo = (idx: number) => {
-    setMemos(memos.filter((_, i) => i !== idx));
-  };
+  const { all: txns } = useTransactions();
+  const { all: subs } = useSubscriptions();
+  const budget = useMemo(() => computeHomeBudget(txns, subs), [txns, subs]);
 
   return (
     <>
       <Topbar
+        headline={budgetHeadline(budget)}
+        onQuickEntry={onQuickEntry}
+        onSearch={onSearch}
         dark={tweaks.dark}
         onToggleDark={() => setTweak("dark", !tweaks.dark)}
-        onSearch={() => setSearchOpen(true)}
+        timerSlot={<FocusTimer />}
       />
 
-      <div className="grid">
-        <StickyNotes />
-        <Checklist />
-      </div>
-
-      <div className="section-h" style={{ marginTop: 26 }}>
-        <h2>도구 모음</h2>
-        <span className="more">전체 보기 →</span>
-      </div>
-      <div className="grid">
-        <ToolCard
-          icon="coin"
-          title="연봉 계산기"
-          desc="실수령액을 간편하게 계산해보세요"
-          items={["2026년 기준 세율 적용", "4대 보험 · 소득세 자동 계산"]}
-          onClick={() => setActive("salary")}
-        />
-        {IMAGE_TOOLS_PUBLIC && (
-          <>
-            <ToolCard
-              icon="crop"
-              title="이미지 자르기"
-              desc="업로드한 이미지를 빠르게 자르고 내보내세요"
-              items={["원하는 크기와 포맷 설정", "전체 화면 도구에서 사용 가능"]}
-              onClick={() => setActive("crop")}
-            />
-            <ToolCard
-              icon="pdf"
-              title="이미지 → PDF"
-              desc="여러 이미지를 하나의 PDF로 깔끔하게 합쳐요"
-              items={["품질 유지와 순서 편집", "전체 화면 도구에서 진행"]}
-              onClick={() => setActive("pdf")}
-            />
-          </>
-        )}
-      </div>
-
-      <div className="section-h" style={{ marginTop: 26 }}>
-        <h2>타이머</h2>
-        <span className="more" {...pressable(() => setActive("settings"))}>
-          설정 →
-        </span>
-      </div>
-      <div className="grid">
-        <GeneralTimer />
-        <Pomodoro />
-        <Stopwatch />
-      </div>
-
-      <div className="section-h" style={{ marginTop: 26 }}>
-        <h2>한눈에 보기</h2>
-        <span className="more" {...pressable(() => setActive("ledger"))}>
-          자세히 →
-        </span>
-      </div>
-      <div className="grid">
-        <MoneyFlow onAdd={() => openTxn()} onEditTxn={onEditTxn} />
-        {tweaks.showCalendar && (
-          <MiniCalendar
-            onOpen={() => setActive("calendar")}
-            memos={memos}
-            quickMemo={quickMemo}
-            setQuickMemo={setQuickMemo}
-            addQuickMemo={addQuickMemo}
-            onRemoveMemo={removeMemo}
-            onEditEvent={openEvent}
+      <div className={styles.page}>
+        <div className={`${styles.row} ${styles.rowStretch}`}>
+          <BudgetHero budget={budget} onAdd={onAddTxn} />
+          <Upcoming
+            nextPayday={budget.paydayKnown ? budget.nextPayday : null}
+            payAmount={budget.lastPayAmount}
+            onEditEvent={onEditEvent}
           />
-        )}
-      </div>
+        </div>
 
-      <div
-        style={{
-          marginTop: 32,
-          paddingTop: 18,
-          borderTop: "1px dashed var(--line)",
-          fontSize: 12,
-          color: "var(--ink-mute)",
-          display: "flex",
-          justifyContent: "space-between",
-        }}
-      >
-        <span>© 2026 Dayflow Dashboard · Made with ☕ in Seoul</span>
-        <span>v2.0 · 패치노트</span>
+        {/* 스티커는 넓은 왼쪽 열에서 3장이 한 줄로 놓여 높이가 가장 낮다 → 최근 거래 아래에 둔다 */}
+        <div className={styles.row}>
+          <div className={styles.side}>
+            <RecentTxns onEditTxn={onEditTxn} onAdd={onAddTxn} />
+            <StickyNotes />
+          </div>
+          <Checklist />
+        </div>
+
+        <div className={styles.desk}>
+          <DailyLogCard />
+          <PinnedInfoCard />
+          {tweaks.showCalendar && (
+            <MiniCalendar onOpen={onOpenCalendar} onEditEvent={onEditEvent} />
+          )}
+        </div>
       </div>
     </>
   );

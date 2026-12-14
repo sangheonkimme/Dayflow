@@ -62,14 +62,15 @@ export const ThemeScreen = ({ onBack }: { onBack: () => void }) => {
   ];
 
   // ── PREVIEW ──
-  const previewBg = mode === "dark" ? "#1f1d18" : "var(--bg-paper)";
-  const previewInk = mode === "dark" ? "#ede8d8" : "var(--ink)";
+  // 다크 모드는 body.dark 에 즉시 반영되므로 토큰이 알아서 따라간다.
+  const previewBg = "var(--paper)";
+  const previewInk = "var(--ink)";
   const accentColor = accents.find((a) => a.id === accent)?.color;
   const fontFamily =
     font === "hand"
       ? "var(--hand)"
       : font === "serif"
-        ? "var(--serif, Georgia, serif)"
+        ? "Georgia, 'Times New Roman', serif"
         : "var(--sans, system-ui)";
   const fontPx = [12, 14, 16, 18][size - 1];
 
@@ -84,12 +85,11 @@ export const ThemeScreen = ({ onBack }: { onBack: () => void }) => {
           background: previewBg,
           color: previewInk,
           border:
-            "1px solid " +
-            (mode === "dark" ? "rgba(255,255,255,0.08)" : "var(--line)"),
+"1px solid var(--line)",
           marginBottom: 18,
           padding: 16,
           backgroundImage: paper
-            ? "radial-gradient(circle at 1px 1px, rgba(0,0,0,0.04) 1px, transparent 0)"
+            ? "radial-gradient(circle at 1px 1px, var(--line) 1px, transparent 0)"
             : "none",
           backgroundSize: "10px 10px",
         }}
@@ -97,7 +97,7 @@ export const ThemeScreen = ({ onBack }: { onBack: () => void }) => {
         <small
           style={{
             fontSize: 10,
-            color: mode === "dark" ? "#9b9484" : "var(--ink-mute)",
+            color: "var(--ink-3)",
             letterSpacing: "0.06em",
             textTransform: "uppercase",
             fontWeight: 700,
@@ -121,7 +121,7 @@ export const ThemeScreen = ({ onBack }: { onBack: () => void }) => {
             marginTop: 4,
             fontFamily,
             fontSize: fontPx,
-            color: mode === "dark" ? "#bdb7a6" : "var(--ink-mute)",
+            color: "var(--ink-3)",
           }}
         >
           11월 14일 토요일 · 좋은 아침이에요
@@ -132,7 +132,7 @@ export const ThemeScreen = ({ onBack }: { onBack: () => void }) => {
               padding: "5px 10px",
               borderRadius: 999,
               background: accentColor,
-              color: "#3a3528",
+              color: "var(--on-highlight)",
               fontSize: 11,
               fontWeight: 600,
             }}
@@ -144,10 +144,9 @@ export const ThemeScreen = ({ onBack }: { onBack: () => void }) => {
               padding: "5px 10px",
               borderRadius: 999,
               border:
-                "1px dashed " +
-                (mode === "dark" ? "rgba(255,255,255,0.15)" : "var(--line)"),
+"1px dashed var(--line-strong)",
               fontSize: 11,
-              color: mode === "dark" ? "#bdb7a6" : "var(--ink-mute)",
+              color: "var(--ink-3)",
             }}
           >
             보조
@@ -177,7 +176,7 @@ export const ThemeScreen = ({ onBack }: { onBack: () => void }) => {
                 borderRadius: 10,
                 border: "none",
                 background: mode === m.id ? "var(--ink)" : "transparent",
-                color: mode === m.id ? "var(--bg-paper)" : "var(--ink)",
+                color: mode === m.id ? "var(--on-ink)" : "var(--ink)",
                 cursor: "pointer",
                 fontSize: 12,
                 fontWeight: 600,
@@ -218,7 +217,7 @@ export const ThemeScreen = ({ onBack }: { onBack: () => void }) => {
                 border:
                   accent === a.id
                     ? "2.5px solid var(--ink)"
-                    : "1px solid rgba(0,0,0,0.12)",
+                    : "1px solid var(--line-strong)",
                 cursor: "pointer",
                 padding: 0,
                 position: "relative",
@@ -236,7 +235,7 @@ export const ThemeScreen = ({ onBack }: { onBack: () => void }) => {
                 >
                   <path
                     d="M3 7l3 3 5-6"
-                    stroke="#3a3528"
+                    stroke="var(--on-highlight)"
                     strokeWidth="1.8"
                     fill="none"
                     strokeLinecap="round"

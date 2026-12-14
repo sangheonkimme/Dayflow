@@ -11,14 +11,16 @@ import type { ModalState, TxnDraft, EventDraft } from "@/types";
 
 interface ModalStoreState {
   modal: ModalState;
-  openTxn: (editing?: TxnDraft) => void;
+  /** quickText — 상단 빠른 기록 입력에서 넘어온 한 줄. 빠른 기록 모드의 초기값이 된다. */
+  openTxn: (editing?: TxnDraft, quickText?: string) => void;
   openEvent: (editing?: EventDraft) => void;
   close: () => void;
 }
 
 export const useModalStore = create<ModalStoreState>((set) => ({
   modal: null,
-  openTxn: (editing) => set({ modal: { type: "txn", editing } }),
+  openTxn: (editing, quickText) =>
+    set({ modal: { type: "txn", editing, quickText } }),
   openEvent: (editing) => set({ modal: { type: "event", editing } }),
   close: () => set({ modal: null }),
 }));

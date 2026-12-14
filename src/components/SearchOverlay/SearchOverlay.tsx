@@ -9,10 +9,12 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { Icon } from "@/components/Icon";
+import { EmptyState, formatAmount } from "@/components/ui";
 import { useTransactions } from "@/data/transactions";
 import { useEvents } from "@/data/events";
 import { useMemos, memoExcerpt } from "@/data/memos";
 import { IMAGE_TOOLS_PUBLIC } from "@/lib/feature-flags";
+import type { TxnType } from "@/types";
 import styles from "./SearchOverlay.module.css";
 
 // ============================================================
@@ -23,7 +25,7 @@ export type SearchEntryType = "page" | "txn" | "event" | "memo";
 
 export interface SearchEntry {
   type: SearchEntryType;
-  /** 라우팅 키 — 사이드바 active key 와 동일 (home/ledger/calendar/...) */
+  /** 라우팅 키 — 사이드바 active key 와 동일 (home/txns/calendar/...). src/lib/nav.ts navKeyToHref 로 경로가 된다. */
   id: string;
   label: string;
   sub: string;
@@ -38,10 +40,18 @@ export interface SearchOverlayProps {
   onNavigate: (entry: SearchEntry) => void;
 }
 
+// 페이지 목록은 사이드바 정보 구조(docs/redesign-2026-12.md §5.1)와 같은 이름을 쓴다.
+// 가계부는 거래로 합쳐졌으므로 따로 두지 않고, 예전 이름("대시보드", "가계부",
+// "거래내역")으로 찾아도 걸리도록 sub 에 남긴다.
 const PAGE_INDEX: SearchEntry[] = [
-  { type: "page", id: "home", label: "대시보드", sub: "오늘의 한눈에", icon: "home" },
-  { type: "page", id: "ledger", label: "가계부", sub: "수입 · 지출 · 통계", icon: "wallet" },
-  { type: "page", id: "txns", label: "거래내역", sub: "전체 검색 · 상세", icon: "cash" },
+  { type: "page", id: "home", label: "홈", sub: "대시보드 · 오늘 한눈에", icon: "home" },
+  {
+    type: "page",
+    id: "txns",
+    label: "거래",
+    sub: "가계부 · 거래내역 · 수입 · 지출 · 분석",
+    icon: "cash",
+  },
   { type: "page", id: "subs", label: "정기구독", sub: "구독 관리", icon: "repeat" },
   { type: "page", id: "calendar", label: "캘린더", sub: "일정 · 이벤트", icon: "cal" },
   { type: "page", id: "memo", label: "메모", sub: "장문 메모", icon: "note" },
@@ -59,15 +69,14 @@ const PAGE_INDEX: SearchEntry[] = [
 const GROUP_ORDER: SearchEntryType[] = ["page", "txn", "event", "memo"];
 const GROUP_LABELS: Record<SearchEntryType, string> = {
   page: "페이지",
-  txn: "거래내역",
+  txn: "거래",
   event: "일정",
   memo: "메모",
 };
 
-function formatTxnSub(amount: number, cat?: string): string {
-  const sign = amount < 0 ? "-" : "";
-  const abs = Math.abs(amount).toLocaleString();
-  return cat ? `${sign}₩${abs} · ${cat}` : `${sign}₩${abs}`;
+function formatTxnSub(amount: number, type: TxnType, cat?: string): string {
+  const money = formatAmount(amount, { type });
+  return cat ? `${money} · ${cat}` : money;
 }
 
 function formatEventSub(date: string, startTime?: string, allDay?: boolean): string {
@@ -90,9 +99,9 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
     () =>
       txnsAll.map((t) => ({
         type: "txn",
-        id: "ledger",
+        id: "txns",
         label: t.label || t.note || t.cat || "(이름 없음)",
-        sub: formatTxnSub(t.amount, t.cat),
+        sub: formatTxnSub(t.amount, t.type, t.cat),
         icon: t.icon || "cash",
         params: { focus: String(t.id) },
       })),
@@ -228,13 +237,11 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
 
         <div className={styles.searchResults}>
           {flatResults.length === 0 && (
-            <div className={styles.searchEmpty}>
-              <div className={styles.searchEmptyMark}>
-                <Icon name="search" size={28} />
-              </div>
-              <b>검색 결과가 없어요</b>
-              <small>다른 키워드로 시도해보세요</small>
-            </div>
+            <EmptyState
+              compact
+              title="검색 결과가 없어요"
+              description="다른 키워드로 시도해보세요"
+            />
           )}
 
           {GROUP_ORDER.map((g) => {
@@ -264,7 +271,9 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
                     <span className={styles.searchItemType}>
                       {GROUP_LABELS[entry.type]}
                     </span>
-                    <span className={styles.searchItemArrow}>↵</span>
+                    <span className={styles.searchItemArrow} aria-hidden="true">
+                      ↵
+                    </span>
                   </button>
                 ))}
               </div>

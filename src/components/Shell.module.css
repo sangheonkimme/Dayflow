@@ -1,104 +1,108 @@
-/* Sidebar + Topbar — Phase 4b CSS Module 이전. styles.css 의 .sidebar/.brand/
-   .nav-* / .side-foot-* / .topbar / .icon-btn / .search 글로벌 → 여기로 격리. */
+/* PC 셸 — 사이드바 · 상단 줄 · 로딩 화면.
+   docs/redesign-2026-12.md §5.1, §5.2-1. 색·글자·모서리·간격은 §3 토큰만 쓴다. */
+
+/* ============== 2단 틀 ============== */
+/* 사이드바 칸 폭은 여기서 정한다. styles.css 의 .app(248px)과 mobile.css 의
+   ≤900px 1단 전환(사이드바가 화면 하나를 통째로 차지하던 상태)을 덮는다.
+   ≤768px 는 layout 이 MobileApp 으로 바꾸므로 이 틀은 PC·태블릿 폭에서만 쓰인다.
+   :global(.app) 을 붙여 전역 CSS 로딩 순서와 무관하게 이기도록 우선순위를 올린다. */
+:global(.app).frame {
+  grid-template-columns: 232px minmax(0, 1fr);
+  padding-bottom: 0;
+}
+/* 본문 칸 — 데모 배너 같은 띠를 여기 위에 얹어서, 사이드바(100dvh)는 항상 화면 맨 위부터
+   시작한다. 배너가 틀 바깥(위)에 있으면 사이드바 하단이 배너 높이만큼 화면 밖으로 밀린다. */
+.column {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* 본문(<main>)은 예전처럼 칸 높이를 끝까지 채운다 */
+.column > main {
+  flex: 1 0 auto;
+}
 
 /* ============== SIDEBAR ============== */
+/* 브랜드와 하단은 고정, 가운데 내비만 스크롤 → 높이 700px 에서도 잘리지 않는다. */
 .sidebar {
   position: sticky;
   top: 0;
   height: 100vh;
-  background: var(--bg-paper);
-  border-right: 1px solid var(--line);
-  padding: 22px 18px;
+  height: 100dvh;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  min-height: 0;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-3);
+  border-right: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
 }
 
 .brand {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 4px 6px 14px;
-  border-bottom: 1px dashed var(--line-strong);
-  flex-shrink: 0;
+  gap: var(--space-3);
+  height: 44px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  text-decoration: none;
+}
+.brand:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .brandMark {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: var(--ink);
-  color: var(--yellow);
+  position: relative;
+  flex: none;
   display: grid;
   place-items: center;
-  font-family: var(--hand);
-  font-weight: 700;
-  font-size: 22px;
-  transform: rotate(-4deg);
-  box-shadow: var(--shadow-sm);
-  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  line-height: 1;
 }
+/* 포인트 컬러 점 — 설정의 포인트 컬러를 따라간다 */
 .brandMark::after {
   content: "";
   position: absolute;
-  inset: auto -6px -4px auto;
-  width: 14px;
-  height: 14px;
-  background: var(--yellow);
-  border-radius: 50%;
-  border: 2px solid var(--ink);
+  right: -3px;
+  bottom: -3px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--paper);
+  border-radius: var(--radius-pill);
+  background: var(--highlight);
 }
 .brandName {
   font-family: var(--hand);
-  font-size: 26px;
-  font-weight: 700;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
   line-height: 1;
-  letter-spacing: -0.01em;
-}
-.brandTag {
-  font-size: 11px;
-  color: var(--ink-mute);
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
-.sectionLabel {
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-weight: 800;
-  color: var(--ink-mute);
-  padding: 0 8px 6px;
-  margin-bottom: 2px;
-  border-bottom: 1px dashed var(--line);
-  position: relative;
-}
-.sectionLabel::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -1px;
-  width: 22px;
-  height: 2px;
-  background: var(--ink);
-  border-radius: 99px;
-}
-
+/* ---- 내비 ---- */
 .nav {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
   flex: 1 1 auto;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   overscroll-behavior: contain;
-  margin-right: -18px;
-  padding-right: 12px;
+  /* 스크롤바가 항목 위에 겹치지 않게 사이드바 안쪽 여백까지 넓힌다 */
+  margin: 0 calc(var(--space-3) * -1);
+  padding: 0 var(--space-3);
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
-  transition: scrollbar-color 0.2s ease;
 }
 .sidebar:hover .nav,
 .nav:focus-within {
@@ -107,225 +111,347 @@
 .nav::-webkit-scrollbar {
   width: 6px;
 }
-.nav::-webkit-scrollbar-track {
-  background: transparent;
-}
 .nav::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-pill);
   background: transparent;
-  border-radius: 3px;
-  transition: background 0.2s ease;
 }
 .sidebar:hover .nav::-webkit-scrollbar-thumb,
 .nav:focus-within::-webkit-scrollbar-thumb {
   background: var(--line-strong);
 }
-.nav::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-soft);
-}
 
 .navGroup {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding-top: 14px;
 }
-.navGroup.first {
-  padding-top: 0;
+
+.groupLabel {
+  margin: 0;
+  padding: var(--space-4) var(--space-3) var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-normal);
+  color: var(--ink-3);
 }
+
+.navList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .navItem {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  cursor: pointer;
+  gap: var(--space-3);
+  height: 44px;
+  padding: 0 var(--space-3);
   border: 1px solid transparent;
-  color: var(--ink-soft);
-  font-size: 14px;
-  font-weight: 500;
-  user-select: none;
-  transition: all 0.12s ease;
+  border-radius: var(--radius-md);
+  color: var(--ink-2);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-snug);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    color 0.12s;
+}
+.navItem > svg {
+  flex: none;
 }
 .navItem:hover {
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--sunken);
   color: var(--ink);
 }
-.navItem.active {
-  background: var(--ink);
-  color: var(--yellow);
-  border-color: var(--ink);
+.navItem:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
 }
-.navItem small {
-  display: block;
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--ink-mute);
-  margin-top: 1px;
+.navItem[aria-current="page"] {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
 }
-.navItem.active small {
-  color: rgba(255, 226, 122, 0.65);
-}
-.labelWrap {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.2;
+.navLabel {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.footWrap {
-  flex-shrink: 0;
+/* ---- 하단: Pro 안내 + 사용자 행 ---- */
+.foot {
+  flex: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  border-top: 1px dashed var(--line-strong);
-  padding-top: 10px;
+  gap: var(--space-3);
 }
-.foot {
-  display: flex;
+
+.proCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  padding: 4px 8px;
-}
-.logout {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  padding: 9px 10px;
-  border-radius: 10px;
+  column-gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--line);
-  background: var(--bg-paper);
-  color: var(--ink-mute);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 0.12s;
 }
-.logout:hover {
-  color: var(--red);
-  border-color: var(--red);
-  background: var(--bg);
+.proCard:hover {
+  border-color: var(--line-strong);
 }
+.proCard:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.proTitle {
+  grid-column: 1;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+}
+.proSub {
+  grid-column: 1;
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+  color: var(--ink-2);
+}
+.proChevron {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--ink-3);
+  transition: color 0.12s;
+}
+.proCard:hover .proChevron {
+  color: var(--ink);
+}
+
+.user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-1);
+}
+
 .avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--pink);
+  flex: none;
   display: grid;
   place-items: center;
-  font-weight: 700;
-  font-size: 13px;
-  color: var(--ink);
-  border: 2px solid #fff;
-  box-shadow: var(--shadow-sm);
+  width: 36px;
+  height: 36px;
   overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--highlight);
+  color: var(--on-highlight);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  line-height: 1;
 }
 .avatar img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: block;
 }
-.footMeta {
-  font-size: 12px;
-  line-height: 1.3;
+
+.userMeta {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: var(--leading-snug);
 }
-.footMeta b {
-  display: block;
-  font-weight: 600;
+.userName {
+  overflow: hidden;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.footMeta span {
-  color: var(--ink-mute);
+.userPlan {
+  overflow: hidden;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.footSettings {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--bg-paper);
-  color: var(--ink-mute);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition: transform 0.15s ease, color 0.15s ease, border-color 0.15s ease,
-    background 0.15s ease;
-  flex-shrink: 0;
-}
-.footSettings:hover {
+
+/* 설정 화면에 있을 때 환경설정 버튼을 눌린 모양으로 */
+.footButton[aria-current="page"] {
+  background: var(--sunken);
   color: var(--ink);
-  border-color: var(--ink);
-  background: var(--bg);
-}
-.foot.active .footSettings {
-  background: var(--ink);
-  color: var(--yellow);
-  border-color: var(--ink);
 }
 
 /* ============== TOPBAR ============== */
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 18px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
 }
-.topbar h1 {
+
+.topbarTitle {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.topbarDate {
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--ink-3);
+}
+.topbarHeadline {
   margin: 0;
-  font-size: 28px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-.topbar h1 .hand {
-  font-family: var(--hand);
-  font-weight: 700;
-  color: var(--ink-soft);
-  font-size: 22px;
-  margin-left: 6px;
-  font-style: italic;
-}
-.topbarSub {
-  margin-top: 3px;
-  font-size: 13px;
-  color: var(--ink-mute);
-}
-.topbarActions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 14px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  color: var(--ink-mute);
-  font-size: 13px;
-  min-width: 220px;
-  cursor: pointer;
-}
-.search input {
-  border: none;
-  outline: none;
-  background: transparent;
-  font-family: inherit;
-  font-size: 13px;
-  flex: 1;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+  letter-spacing: var(--tracking-xl);
   color: var(--ink);
 }
-.search kbd {
-  font-family: var(--mono);
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: var(--bg-paper);
+
+.topbarActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.quickEntry {
+  width: 320px;
+  max-width: 100%;
+}
+
+.kbd {
+  padding: 0 var(--space-1);
   border: 1px solid var(--line);
-  color: var(--ink-mute);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-normal);
+}
+
+/* ============== LOADING ============== */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 잠깐 뜨고 사라질 때 깜빡이지 않도록 살짝 늦게 나타난다 */
+.splash,
+.pageSkeleton {
+  animation: appear 0.2s ease-out 0.15s both;
+}
+
+.splash {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  padding: var(--space-6);
+  background: var(--paper);
+  color: var(--ink);
+}
+.splashBrand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.splashBones {
+  width: 240px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pageSkeleton {
+  position: relative;
+}
+.pageSkeletonBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.bone {
+  display: block;
+  height: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+  animation: pulse 1.2s ease-in-out infinite alternate;
+}
+.boneShort {
+  width: 60%;
+}
+.boneTitle {
+  width: 280px;
+  max-width: 60%;
+  height: 32px;
+}
+.boneRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+}
+.boneCard {
+  flex: 1 1 320px;
+  height: 220px;
+  border-radius: var(--radius-lg);
+}
+.boneWide {
+  flex-grow: 2;
+}
+.bonePanel {
+  height: 160px;
+  border-radius: var(--radius-lg);
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash,
+  .pageSkeleton,
+  .bone {
+    animation: none;
+  }
 }

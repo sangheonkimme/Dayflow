@@ -1,16 +1,6 @@
-import { HydrationBoundary } from "@tanstack/react-query";
-import { prefetch } from "@/server/prefetch";
-import { queryKeys } from "@/server/keys";
-import { fetchTransactions } from "@/server/transactions";
-import LedgerClient from "./LedgerClient";
+import { redirect } from "next/navigation";
 
-export default async function Page() {
-  const dehydrated = await prefetch([
-    { key: queryKeys.transactions, fn: fetchTransactions },
-  ]);
-  return (
-    <HydrationBoundary state={dehydrated}>
-      <LedgerClient />
-    </HydrationBoundary>
-  );
+// 가계부는 거래 화면으로 합쳐졌다 (docs/redesign-2026-12.md §5.1 · §5.3).
+export default function Page() {
+  redirect("/dashboard/txns");
 }

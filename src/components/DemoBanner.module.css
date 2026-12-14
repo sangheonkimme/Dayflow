@@ -1,0 +1,55 @@
+/* 데모 모드 배너 — --highlight 단색 바탕 + --on-highlight 글자.
+   바탕이 늘 밝은 형광색이라 다크에서도 글자·버튼은 어두운 쪽으로 고정한다. */
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-5);
+  background: var(--highlight);
+  color: var(--on-highlight);
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--on-highlight) 12%, var(--highlight));
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.text {
+  margin: 0;
+  min-width: 0;
+}
+
+.title {
+  font-weight: var(--weight-semibold);
+}
+
+/* 공용 Button primary 는 --ink 바탕이라 다크에서 밝아진다. 형광 바탕 위에서는
+   모드와 상관없이 어두운 버튼이어야 하므로 여기서만 색을 고정한다. */
+.banner .cta {
+  flex: none;
+  background: var(--on-highlight);
+  border-color: var(--on-highlight);
+  color: var(--highlight);
+}
+.banner .cta:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--on-highlight) 82%, var(--highlight));
+  border-color: color-mix(in srgb, var(--on-highlight) 82%, var(--highlight));
+}
+.banner .cta:focus-visible {
+  outline-color: var(--on-highlight);
+}
+
+@media (max-width: 640px) {
+  .banner {
+    padding: var(--space-2) var(--space-4);
+    gap: var(--space-3);
+  }
+}
+
+/* 터치 기기에서는 44px 타깃 */
+@media (pointer: coarse) {
+  .banner .cta {
+    min-height: 44px;
+  }
+}

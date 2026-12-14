@@ -14,8 +14,9 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     orientation: "portrait",
     lang: "ko",
-    theme_color: "#f7f1e3",
-    background_color: "#efe9dc",
+    // styles.css 의 --paper (라이트) 와 맞춘다.
+    theme_color: "#f6f3ec",
+    background_color: "#f6f3ec",
     icons: [
       {
         src: "/icons/192.png",

@@ -1,118 +1,123 @@
-import { useState } from "react";
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
+import { Button, Card, Chip, EmptyState, Field, IconButton } from "@/components/ui";
 import { useDraftField } from "@/lib/useDraftField";
-import { pressable } from "@/lib/a11y";
-import type { StickyColor } from "@/types";
+import type { StickyColor, StickyNote } from "@/types";
 import {
   useStickyNotes,
   stickyDateLabel,
   stickyAuthorLabel,
 } from "@/data/sticky-notes";
 import { useDailyLog } from "@/data/daily-log";
-import { usePinnedInfo } from "@/data/pinned-info";
-import { MOODS, emojiToMood, moodToEmoji } from "@/data/lookups";
+import { usePinnedInfo, type PinnedInfo } from "@/data/pinned-info";
+import { MOODS } from "@/data/lookups";
 import styles from "./StickyNotes.module.css";
 
+const MAX_STICKIES = 3;
+const MAX_ONE_LINE = 80;
+
+const COLORS: ReadonlyArray<{ value: StickyColor; label: string }> = [
+  { value: "yellow", label: "노랑" },
+  { value: "pink", label: "분홍" },
+  { value: "blue", label: "파랑" },
+];
+
+interface ClassNameProps {
+  /** 바깥 Card 에 합쳐지는 className (그리드 배치용) */
+  className?: string;
+}
+
+const join = (...names: Array<string | undefined | false>) =>
+  names.filter(Boolean).join(" ");
+
 // ============================================================
-// STICKY NOTES — hero feature (with DeskPile beneath)
+// 스티커 메모 — 압축형, 최대 3장
 // ============================================================
-export function StickyNotes() {
+export type StickyNotesProps = ClassNameProps;
+
+export function StickyNotes({ className }: StickyNotesProps) {
   const { data: notes, upsert, remove } = useStickyNotes();
   const [activeColor, setActiveColor] = useState<StickyColor>("yellow");
+  const isFull = notes.length >= MAX_STICKIES;
 
   const addNote = () => {
+    if (isFull) return;
     upsert({
       id: Date.now(),
       color: activeColor,
       title: "새 메모",
-      emoji: "📝",
       text: "",
       date: new Date().toISOString(),
       author: "나",
     });
   };
 
-  const patchNote = (id, patch) => {
+  const patchNote = (id: number, patch: Partial<StickyNote>) => {
     const n = notes.find((x) => x.id === id);
     if (!n) return;
-    const hasChange = Object.entries(patch).some(([k, v]) => n[k] !== v);
+    const hasChange = (Object.keys(patch) as Array<keyof StickyNote>).some(
+      (k) => n[k] !== patch[k],
+    );
     if (hasChange) upsert({ ...n, ...patch });
   };
 
-  const removeNote = (id) => {
-    remove(id);
-  };
-
   return (
-    <div className={`${styles.notesCard} col-9`}>
-      <div className={styles.notesHead}>
-        <div className={styles.notesTitle}>
-          <h2>스티커 메모</h2>
-          <span className="hand">붙여두면 잊지 않아요</span>
-        </div>
-        <div className={styles.notesControls}>
-          <div className={styles.colorPick} title="새 메모 색상">
-            {(["yellow", "pink", "blue"] as const).map((c) => (
-              <div
-                key={c}
-                className={
-                  styles.swatch + (activeColor === c ? ` ${styles.active}` : "")
-                }
-                style={{
-                  background:
-                    c === "yellow"
-                      ? "var(--yellow)"
-                      : c === "pink"
-                        ? "var(--pink)"
-                        : "var(--blue)",
-                }}
-                {...pressable(() => setActiveColor(c))}
+    <Card
+      as="section"
+      padding="sm"
+      className={join(styles.notesCard, className)}
+      heading="스티커 메모"
+      actions={
+        <>
+          <span className={styles.count}>
+            {notes.length} / {MAX_STICKIES}
+          </span>
+          <div className={styles.colorPick} role="group" aria-label="새 메모 색">
+            {COLORS.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                className={join(styles.swatch, styles[c.value])}
+                aria-pressed={activeColor === c.value}
+                aria-label={c.label}
+                title={c.label}
+                onClick={() => setActiveColor(c.value)}
               />
             ))}
           </div>
-          <button
-            className={styles.addNote}
-            onClick={addNote}
-            disabled={notes.length >= 3}
-          >
-            <Icon name="plus" size={14} />
-            메모 추가
-          </button>
-        </div>
-      </div>
-
-      <div className={styles.notesBoard}>
-        {notes.map((n) => (
-          <StickyCard
-            key={n.id}
-            note={n}
-            onRemove={removeNote}
-            onPatch={patchNote}
-          />
-        ))}
-        {notes.length < 3 && (
-          <div
-            className={`${styles.sticky} ${styles.empty}`}
-            {...pressable(addNote)}
-            style={{ width: 220, minHeight: 200 }}
-          >
-            + 새 메모
-          </div>
-        )}
-      </div>
-
-      <div className={styles.notesFoot}>
-        <span>스티커 메모는 최대 3개까지 추가할 수 있어요.</span>
-        <span className="hand">{notes.length} / 3</span>
-      </div>
-
-      <DeskPile />
-    </div>
+          <Button size="sm" onClick={addNote} disabled={isFull}>
+            <Icon name="plus" size={16} />
+            추가
+          </Button>
+        </>
+      }
+    >
+      {notes.length === 0 ? (
+        <button type="button" className={styles.emptySlot} onClick={addNote}>
+          <Icon name="plus" size={16} />
+          스티커 메모 붙이기
+        </button>
+      ) : (
+        <ul className={styles.board}>
+          {notes.map((n) => (
+            <StickyCard key={n.id} note={n} onRemove={remove} onPatch={patchNote} />
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 
+interface StickyCardProps {
+  note: StickyNote;
+  onRemove: (id: number) => void;
+  onPatch: (id: number, patch: Partial<StickyNote>) => void;
+}
+
 // 입력 중에는 로컬 draft만 갱신하고 blur 시점에 1회 commit. (IME 안전)
-function StickyCard({ note, onRemove, onPatch }) {
+function StickyCard({ note, onRemove, onPatch }: StickyCardProps) {
   const titleField = useDraftField<string>({
     value: note.title ?? "",
     onCommit: (next) => onPatch(note.id, { title: next }),
@@ -123,128 +128,165 @@ function StickyCard({ note, onRemove, onPatch }) {
   });
 
   return (
-    <div className={`${styles.sticky} ${styles[note.color]}`}>
-      <button className={styles.stickyClose} onClick={() => onRemove(note.id)}>
-        <Icon name="x" size={12} />
-      </button>
-      <div className={styles.stickyTitle}>
-        <span className={styles.stickyTitleEmoji}>{note.emoji}</span>
+    <li className={join(styles.sticky, styles[note.color])}>
+      <div className={styles.stickyHead}>
         <input
-          className={styles.stickyTitleInput}
+          className={styles.stickyTitle}
           value={titleField.value}
           onChange={(e) => titleField.setDraft(e.target.value)}
           onBlur={titleField.commit}
           placeholder="제목"
+          aria-label="스티커 제목"
         />
+        <button
+          type="button"
+          className={styles.stickyClose}
+          onClick={() => onRemove(note.id)}
+          aria-label={`"${note.title || "제목 없음"}" 스티커 떼기`}
+        >
+          <Icon name="x" size={16} />
+        </button>
       </div>
       <textarea
+        className={styles.stickyText}
         value={textField.value}
         onChange={(e) => textField.setDraft(e.target.value)}
         onBlur={textField.commit}
-        placeholder="메모를 입력하세요..."
+        placeholder="메모를 적어 주세요"
+        aria-label="스티커 내용"
+        rows={3}
       />
       <div className={styles.stickyFoot}>
-        <span>— {stickyAuthorLabel(note)}</span>
+        <span>{stickyAuthorLabel(note)}</span>
         <span>{stickyDateLabel(note)}</span>
       </div>
-    </div>
+    </li>
   );
 }
 
 // ============================================================
-// DESK PILE — under sticky-note board
-// 1) 오늘의 한 줄 (lined-paper journal)
-// 2) 자주 쓰는 정보 (index-card chips)
+// 오늘의 한 줄 (daily-log)
 // ============================================================
-function DeskPile() {
-  const { entry, setOneLine, setMood: setMoodHook } = useDailyLog();
-  const mood = moodToEmoji(entry?.mood ?? "fire");
-  const journal = entry?.oneLine ?? "";
-  const setMood = (emoji) => setMoodHook(emojiToMood(emoji));
-  const {
-    value: journalDraft,
-    setDraft: setJournalDraft,
-    commit: commitJournal,
-  } = useDraftField<string>({ value: journal, onCommit: setOneLine });
+export type DailyLogCardProps = ClassNameProps;
 
+export function DailyLogCard({ className }: DailyLogCardProps) {
+  const { entry, setOneLine, setMood } = useDailyLog();
+  const mood = entry?.mood ?? "fire";
   const {
-    data: pins,
-    upsert: upsertPin,
-    remove: removePinById,
-  } = usePinnedInfo();
-  const removePin = (id: string | number) => removePinById(id);
-  const addPin = () => {
-    upsertPin({ id: Date.now(), label: "새 메모", value: "내용 입력…" });
-  };
-  const updatePin = (np: { id: string | number }) => upsertPin(np);
+    value: draft,
+    setDraft,
+    commit,
+  } = useDraftField<string>({ value: entry?.oneLine ?? "", onCommit: setOneLine });
+
+  const now = new Date();
 
   return (
-    <div className={styles.deskPile}>
-      <div className={styles.deskPileRow}>
-        <div className={styles.journalPaper}>
-          <div className={styles.journalHead}>
-            <div className={styles.journalTab}>오늘의 한 줄</div>
-            <div className={styles.moodPick}>
-              {MOODS.map((m) => (
-                <button
-                  key={m.emoji}
-                  className={
-                    styles.moodBtn + (mood === m.emoji ? ` ${styles.on}` : "")
-                  }
-                  onClick={() => setMood(m.emoji)}
-                  title={m.label}
-                >
-                  {m.emoji}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className={styles.journalBody}>
-            <span className={styles.journalMood}>{mood}</span>
-            <textarea
-              className={styles.journalInput}
-              value={journalDraft}
-              onChange={(e) => setJournalDraft(e.target.value)}
-              onBlur={commitJournal}
-              placeholder="오늘 어땠어요? 한 줄로 남겨보세요…"
-              rows={2}
-            />
-          </div>
-          <div className={styles.journalFoot}>
-            <span className="hand">
-              {new Date().getMonth() + 1}월 {new Date().getDate()}일
-            </span>
-            <span className={styles.journalCount}>{journalDraft.length} / 80</span>
-          </div>
-        </div>
-
-        <div className={styles.pinBoard}>
-          <div className={styles.pinBoardHead}>
-            <h3>자주 쓰는 정보</h3>
-            <button className={styles.pinAdd} onClick={addPin}>
-              <Icon name="plus" size={11} />핀 추가
-            </button>
-          </div>
-          <div className={styles.pinCards}>
-            {pins.map((p) => (
-              <PinCard
-                key={p.id}
-                pin={p}
-                onRemove={() => removePin(p.id)}
-                onUpdate={updatePin}
-              />
-            ))}
-          </div>
-        </div>
+    <Card
+      as="section"
+      padding="sm"
+      className={join(styles.deskCard, className)}
+      heading="오늘의 한 줄"
+      actions={
+        <time className={styles.count} dateTime={now.toISOString().slice(0, 10)}>
+          {now.getMonth() + 1}월 {now.getDate()}일
+        </time>
+      }
+    >
+      <div className={styles.moodPick} role="group" aria-label="오늘 기분">
+        {MOODS.map((m) => (
+          <Chip
+            key={m.value}
+            size="sm"
+            selected={mood === m.value}
+            onClick={() => setMood(m.value)}
+          >
+            {m.label}
+          </Chip>
+        ))}
       </div>
-    </div>
+      <Field
+        label="오늘의 한 줄"
+        hideLabel
+        hint={`${draft.length} / ${MAX_ONE_LINE}`}
+      >
+        <textarea
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          placeholder="오늘 어땠어요? 한 줄로 남겨 보세요"
+          maxLength={MAX_ONE_LINE}
+          rows={2}
+        />
+      </Field>
+    </Card>
   );
 }
 
-function PinCard({ pin, onRemove, onUpdate }: any) {
+// ============================================================
+// 자주 쓰는 정보 (pinned-info)
+// ============================================================
+export type PinnedInfoCardProps = ClassNameProps;
+
+type Pin = PinnedInfo;
+
+export function PinnedInfoCard({ className }: PinnedInfoCardProps) {
+  const { data: pins, upsert, remove } = usePinnedInfo();
+  const addPin = () => {
+    upsert({ id: Date.now(), label: "새 항목", value: "내용을 적어 주세요" });
+  };
+
+  return (
+    <Card
+      as="section"
+      padding="sm"
+      className={join(styles.deskCard, className)}
+      heading="자주 쓰는 정보"
+      actions={
+        <Button size="sm" variant="ghost" onClick={addPin}>
+          <Icon name="plus" size={16} />
+          추가
+        </Button>
+      }
+    >
+      {pins.length === 0 ? (
+        <EmptyState
+          compact
+          title="꽂아 둔 정보가 없어요"
+          description="계좌번호나 주소처럼 자주 꺼내 쓰는 걸 적어 두세요."
+        />
+      ) : (
+        <ul className={styles.pinList}>
+          {pins.map((p) => (
+            <PinRow
+              key={p.id}
+              pin={p}
+              onRemove={() => remove(p.id)}
+              onUpdate={(next) => upsert(next)}
+            />
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+interface PinRowProps {
+  pin: Pin;
+  onRemove: () => void;
+  onUpdate: (next: Pin) => void;
+}
+
+function PinRow({ pin, onRemove, onUpdate }: PinRowProps) {
   // editing: null(보기) | "label"(라벨 편집) | "value"(내용 편집)
   const [editing, setEditing] = useState<null | "label" | "value">(null);
   const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    },
+    [],
+  );
 
   const labelField = useDraftField<string>({
     value: pin.label,
@@ -259,11 +301,11 @@ function PinCard({ pin, onRemove, onUpdate }: any) {
     },
   });
 
-  const copy = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    navigator.clipboard?.writeText(pin.value);
+  const copy = () => {
+    void navigator.clipboard?.writeText(pin.value);
     setCopied(true);
-    setTimeout(() => setCopied(false), 1100);
+    if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    copiedTimer.current = setTimeout(() => setCopied(false), 1100);
   };
 
   const close = () => {
@@ -272,91 +314,80 @@ function PinCard({ pin, onRemove, onUpdate }: any) {
     setEditing(null);
   };
 
+  const onEditKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+  };
+
   return (
-    <div className={styles.pinCard}>
-      <button
-        className={styles.pinClose}
-        onClick={(e) => {
-          e.stopPropagation();
-          onRemove();
-        }}
-      >
-        <Icon name="x" size={10} />
-      </button>
-
-      {/* 라벨 — 보기/편집 모두 같은 자리에 렌더해 클릭 영역 분리 */}
-      {editing === "label" ? (
-        <input
-          className={styles.pinLabelIn}
-          value={labelField.value}
-          onChange={(e) => labelField.setDraft(e.target.value)}
-          onBlur={close}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === "Escape") {
-              (e.target as HTMLInputElement).blur();
-            }
-          }}
-          placeholder="라벨"
-          autoFocus
-        />
-      ) : (
-        <div
-          className={styles.pinLabel}
-          onClick={() => setEditing("label")}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") setEditing("label");
-          }}
-          title="클릭하여 라벨 편집"
-        >
-          {pin.label}
-        </div>
-      )}
-
-      {/* 값 — 동일 패턴 */}
-      {editing === "value" ? (
-        <input
-          className={styles.pinValueIn}
-          value={valueField.value}
-          onChange={(e) => valueField.setDraft(e.target.value)}
-          onBlur={close}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === "Escape") {
-              (e.target as HTMLInputElement).blur();
-            }
-          }}
-          placeholder="내용"
-          autoFocus
-        />
-      ) : (
-        <div
-          className={styles.pinValue}
-          onClick={() => setEditing("value")}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") setEditing("value");
-          }}
-          title="클릭하여 내용 편집"
-        >
-          {pin.value}
-        </div>
-      )}
-
+    <li className={styles.pin}>
+      <div className={styles.pinBody}>
+        {editing === "label" ? (
+          <input
+            className={join(styles.pinInput, styles.pinLabel)}
+            value={labelField.value}
+            onChange={(e) => labelField.setDraft(e.target.value)}
+            onBlur={close}
+            onKeyDown={onEditKey}
+            placeholder="라벨"
+            aria-label="라벨"
+            autoFocus
+          />
+        ) : (
+          <button
+            type="button"
+            className={join(styles.pinText, styles.pinLabel)}
+            onClick={() => setEditing("label")}
+            title="눌러서 라벨 고치기"
+          >
+            {pin.label || "라벨 없음"}
+          </button>
+        )}
+        {editing === "value" ? (
+          <input
+            className={join(styles.pinInput, styles.pinValue)}
+            value={valueField.value}
+            onChange={(e) => valueField.setDraft(e.target.value)}
+            onBlur={close}
+            onKeyDown={onEditKey}
+            placeholder="내용"
+            aria-label={`${pin.label} 내용`}
+            autoFocus
+          />
+        ) : (
+          <button
+            type="button"
+            className={join(styles.pinText, styles.pinValue)}
+            onClick={() => setEditing("value")}
+            title="눌러서 내용 고치기"
+          >
+            {pin.value || "내용 없음"}
+          </button>
+        )}
+      </div>
       {editing == null && (
-        <button className={styles.pinCopy} onClick={copy}>
-          {copied ? (
-            <>
-              <Icon name="check" size={10} /> 복사됨
-            </>
-          ) : (
-            <>
-              <Icon name="copy" size={10} /> 복사
-            </>
-          )}
-        </button>
+        <div className={styles.pinActions}>
+          <IconButton
+            size="sm"
+            variant="ghost"
+            onClick={copy}
+            aria-label={copied ? "복사했어요" : `${pin.label} 복사`}
+          >
+            <Icon name={copied ? "check" : "copy"} size={16} />
+          </IconButton>
+          <IconButton
+            size="sm"
+            variant="ghost"
+            className={styles.pinDel}
+            onClick={onRemove}
+            aria-label={`${pin.label} 삭제`}
+          >
+            <Icon name="trash" size={16} />
+          </IconButton>
+        </div>
       )}
-    </div>
+      <span className={styles.srOnly} aria-live="polite">
+        {copied ? "복사했어요" : ""}
+      </span>
+    </li>
   );
 }

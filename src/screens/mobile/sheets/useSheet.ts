@@ -66,6 +66,21 @@ export function useSheet({ open, onClose, snaps }: UseSheetOptions) {
     }
   }, [open]);
 
+  // 닫힌 동안 시트와 스크림을 inert 로 만든다. MobileApp 은 열린 시트만 마운트하지만
+  // (useSheetPresence), 진입 직전·퇴장 애니메이션 동안에도 Tab 포커스가 화면 밖
+  // 시트로 들어가 .dfm 을 스크롤시키지 않도록 이중으로 막는다.
+  // focus trap effect 보다 먼저 선언해야 열릴 때 inert 해제 → focus 순서가 맞다.
+  useEffect(() => {
+    const el = sheetRef.current;
+    if (!el) return;
+    const scrim = el.previousElementSibling as HTMLElement | null;
+    const targets = scrim ? [el, scrim] : [el];
+    targets.forEach((node) => {
+      if (open) node.removeAttribute("inert");
+      else node.setAttribute("inert", "");
+    });
+  }, [open]);
+
   // ESC 닫기. onClose 는 ref 로 참조 → open 변화에만 재구독(드래그 중 churn 없음).
   useEffect(() => {
     if (!open) return undefined;
@@ -199,4 +214,38 @@ export function useSheet({ open, onClose, snaps }: UseSheetOptions) {
   };
 
   return { sheetRef, gripHandlers, sheetStyle, snap };
+}
+
+// 시트 퇴장 트랜지션(.dfmSheet transform 0.28s)보다 조금 길게.
+const EXIT_MS = 320;
+
+/**
+ * 시트 마운트 수명 관리. 닫힌 시트를 DOM 에 두지 않는다.
+ * - open 이 true 가 되면 먼저 닫힌 상태(shown=false)로 마운트하고, 다음 프레임에
+ *   shown=true 로 바꿔 진입 트랜지션을 살린다.
+ * - open 이 false 가 되면 shown=false 로 퇴장 트랜지션을 돌린 뒤 EXIT_MS 후 언마운트.
+ * 시트 컴포넌트에는 open={shown} 을 넘긴다.
+ */
+export function useSheetPresence(open: boolean, exitMs = EXIT_MS) {
+  const [mounted, setMounted] = useState(open);
+  const [shown, setShown] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setShown(true));
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+      };
+    }
+    setShown(false);
+    const t = window.setTimeout(() => setMounted(false), exitMs);
+    return () => window.clearTimeout(t);
+  }, [open, exitMs]);
+
+  return { mounted, shown };
 }

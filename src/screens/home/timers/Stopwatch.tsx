@@ -1,6 +1,12 @@
-import { useState, useEffect } from "react";
+"use client";
+
+import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
-import styles from "@/screens/home/timers/timers.module.css";
+import { Badge, Button, IconButton } from "@/components/ui";
+import { TimerDial } from "./TimerDial";
+import styles from "./timers.module.css";
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
 
 export function Stopwatch() {
   const [ms, setMs] = useState(0);
@@ -8,7 +14,7 @@ export function Stopwatch() {
   const [laps, setLaps] = useState<number[]>([]);
 
   useEffect(() => {
-    if (!running) return;
+    if (!running) return undefined;
     const id = setInterval(() => setMs((m) => m + 10), 10);
     return () => clearInterval(id);
   }, [running]);
@@ -18,60 +24,36 @@ export function Stopwatch() {
   const cs = Math.floor((ms % 1000) / 10);
 
   return (
-    <div className={`${styles.timerCard} ${styles.stopwatch} col-4`}>
-      <div className="card-head">
-        <div className="card-title" style={{ color: "#2c5e8b" }}>
-          <Icon name="zap" size={16} />
-          스톱워치
-        </div>
-        {running && <span className="tag live">REC</span>}
+    <div className={styles.panel}>
+      <div className={styles.head}>
+        <span className={styles.meta}>랩 {laps.length}개</span>
+        {running && <Badge tone="highlight">측정 중</Badge>}
       </div>
-      <div className={styles.timerDisplay}>
-        <div className={styles.timerCircle}>
-          <svg width="170" height="170">
-            <circle
-              cx="85"
-              cy="85"
-              r="75"
-              stroke="rgba(44,94,139,0.18)"
-              strokeWidth="4"
-              fill="none"
-            />
-          </svg>
-          <div className={styles.timerTime} style={{ fontSize: 28 }}>
-            {String(m).padStart(2, "0")}:{String(s).padStart(2, "0")}.
-            {String(cs).padStart(2, "0")}
-            <small>{running ? "측정중" : "정지"}</small>
-          </div>
-        </div>
-      </div>
-      <div className={styles.timerControls}>
-        <button
-          className="timer-btn primary"
-          onClick={() => setRunning(!running)}
-        >
-          <Icon name={running ? "pause" : "play"} size={12} />
+      <TimerDial
+        compact
+        time={`${pad2(m)}:${pad2(s)}.${pad2(cs)}`}
+        caption={running ? "측정 중" : "정지"}
+      />
+      <div className={styles.controls}>
+        <Button variant="primary" size="sm" onClick={() => setRunning(!running)}>
+          <Icon name={running ? "pause" : "play"} size={16} />
           {running ? "정지" : "시작"}
-        </button>
-        <button
-          className="timer-btn"
-          onClick={() => setLaps([...laps, ms])}
-          disabled={!running}
-        >
+        </Button>
+        <Button size="sm" onClick={() => setLaps([...laps, ms])} disabled={!running}>
           기록
-        </button>
-        <button
-          className="timer-btn"
+        </Button>
+        <IconButton
+          size="sm"
+          aria-label="스톱워치 초기화"
           onClick={() => {
             setMs(0);
             setLaps([]);
             setRunning(false);
           }}
         >
-          <Icon name="reset" size={12} />
-        </button>
+          <Icon name="reset" size={16} />
+        </IconButton>
       </div>
-      <div className={styles.timerFoot}>랩 {laps.length}개</div>
     </div>
   );
 }

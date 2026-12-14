@@ -1,0 +1,33 @@
+/* Badge — docs/redesign-2026-12.md §4. */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-normal);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.neutral {
+  background: var(--sunken);
+  color: var(--ink);
+}
+.highlight {
+  background: var(--highlight);
+  color: var(--on-highlight);
+}
+.income {
+  background: var(--income);
+  color: var(--on-ink);
+}
+.alert {
+  background: var(--alert);
+  color: var(--on-ink);
+}

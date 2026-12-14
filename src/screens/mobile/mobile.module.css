@@ -1,414 +1,255 @@
 /* ============================================================
-   Dayflow Mobile — adaptive mobile layout (CSS Module 변환본)
+   Dayflow Mobile — 셸 · 공용 조각 · 시트 (CSS Module)
 
-   Phase 4b 1단계: src/styles/mobile-app.css 1750줄을 그대로
-   카멜케이스 + 로컬 스코프로 옮긴 발판 파일.
-
-   - 이 파일은 아직 어떤 컴포넌트에도 import 되지 않습니다.
-   - 원본 src/styles/mobile-app.css 는 그대로 살아있고, 25개 모바일
-     컴포넌트는 여전히 글로벌 클래스명을 사용합니다.
-   - 다음 PR 에서 컴포넌트별로 점진적으로 이 모듈을 import 하며 교체.
-
-   네이밍 규칙
-   - `.dfm-foo-bar` → `.dfmFooBar`  (BEM 베이스 → 카멜)
-   - 단순 modifier(`.on`, `.active`, `.done`, `.today`, `.add`,
-     `.fab`, `.primary`, `.danger`, `.income`, `.expense`,
-     `.in`, `.out`, `.now`, `.selected`, `.removing`, `.anim`,
-     `.muted`, `.empty`, `.clickable`, `.yellow`, `.pink`,
-     `.blue`, `.mint`, `.has-event`→`.hasEvent`) 는 단순 로컬 이름.
-   - helper(`.val`, `.lbl`, `.tag`, `.amount`, `.swatch`, `.pct`,
-     `.time`, `.delta`, `.muted`, `.add`, `.amt`, `.name`,
-     `.meta`, `.label`, `.month`, `.who`, `.ico`, `.count`,
-     `.pill`, `.row`, `.qty`, `.close`, `.ttl`, `.won`,
-     `.more`, `.date`, `.total`) 는 모듈 안에서도 그대로
-     단순 이름 유지 — 모듈 해시로 글로벌 styles.css 와 격리됨.
-   - `.dark .dfm-foo` → `:global(.dark) .dfmFoo` (body.dark 토글
-     은 글로벌이므로 :global 로 받음).
-   - 자손 결합자, hover/active 가상클래스, 미디어쿼리 그대로 보존.
+   색·크기·모서리·간격은 docs/redesign-2026-12.md §3 토큰만 쓴다.
+   토큰이 body.dark 에서 다시 정의되므로 다크 전용 덮어쓰기는 두지 않는다.
+   탭 화면 고유 스타일은 tabs/*.module.css 에 있다.
 ============================================================ */
 
 /* 앱 셸 — 부모(dashboard layout)가 height:100dvh flex 컬럼을 제공.
-   flex:1 + min-height:0 으로 남은 뷰포트를 채우며 내부 .dfmBody 만 스크롤,
-   .dfmTabbar(absolute bottom:0) 는 셸 하단(=화면 하단)에 고정된다. */
+   내부 .dfmBody 만 스크롤, .dfmTabbar(absolute bottom:0) 는 화면 하단 고정.
+   overflow: clip — hidden 과 달리 스크롤 컨테이너가 아니라서 포커스 이동으로
+   셸 자체가 밀려 올라가지 않는다(문제 A3). */
 .dfm {
-  /* iOS 노치/홈 인디케이터/랜드스케이프 노치 인셋. viewport-fit=cover 와
-     짝. env() 미지원/미적용 환경은 0 폴백 → 데스크톱·구형 안전. 하위 셸
-     클래스(.dfmTop/.dfmBody/.dfmTabbar/.dfmSheetBody)가 여기서 참조. */
   --dfm-safe-top: env(safe-area-inset-top, 0px);
   --dfm-safe-bottom: env(safe-area-inset-bottom, 0px);
   --dfm-safe-left: env(safe-area-inset-left, 0px);
   --dfm-safe-right: env(safe-area-inset-right, 0px);
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  background: var(--bg-paper);
-  color: var(--ink);
-  display: flex;
-  flex-direction: column;
-  font-family: var(--sans);
+  --dfm-tabbar-h: 64px;
   position: relative;
-  overflow: hidden;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  overflow: clip;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
 }
 
-/* ---------- top app bar ---------- */
+/* ---------- 상단 머리줄 ---------- */
 .dfmTop {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
-  /* top = 노치 인셋(env) + 헤더 기본 여백 16px. 불투명 상태바(default)나
-     브라우저처럼 인셋 0 인 환경에선 16px 만, 풀-블리드 환경에선 노치만큼 더. */
-  padding: calc(var(--dfm-safe-top) + 16px) calc(var(--dfm-safe-right) + 18px)
-    10px calc(var(--dfm-safe-left) + 18px);
-  border-bottom: 1px solid var(--line);
-  background: var(--bg-paper);
-  flex-shrink: 0;
+  gap: var(--space-3);
+  padding: calc(var(--dfm-safe-top) + var(--space-4))
+    calc(var(--dfm-safe-right) + var(--space-5)) var(--space-3)
+    calc(var(--dfm-safe-left) + var(--space-5));
+  background: var(--paper);
 }
-.dfmGreeting {
-  font-size: 11px;
-  color: var(--ink-mute);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  line-height: 1.3;
+.dfmTitleBlock {
   flex: 1;
   min-width: 0;
 }
-.dfmGreeting b {
-  display: block;
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--ink);
-  margin-top: 1px;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
+.dfmDate {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+}
+.dfmTitle {
+  margin: 0;
   overflow: hidden;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+  letter-spacing: var(--tracking-xl);
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
 .dfmTopActions {
   display: flex;
-  gap: 8px;
+  flex-shrink: 0;
+  gap: var(--space-2);
 }
-.dfmIconBtn {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: var(--card);
-  border: 1px solid var(--line);
+.dfmAvatarBtn {
   display: grid;
   place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--highlight);
+  color: var(--on-highlight);
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
   cursor: pointer;
-  color: var(--ink-soft);
-  position: relative;
-}
-.dfmIconBtn .dotBadge {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--yellow);
-  border: 1.5px solid var(--bg-paper);
 }
 
-/* ---------- scrollable body ---------- */
+/* 공용 아이콘 버튼 (SubHeader 뒤로, 구독 추가 등) */
+.dfmIconBtn {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* ---------- 스크롤 본문 ---------- */
 .dfmBody {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  /* bottom = 탭바 높이 클리어런스 100px + 홈 인디케이터 인셋. 좌우도 랜드스케이프
-     노치 인셋 반영. */
-  padding: 16px calc(var(--dfm-safe-right) + 16px)
-    calc(100px + var(--dfm-safe-bottom)) calc(var(--dfm-safe-left) + 16px);
+  padding: var(--space-1) calc(var(--dfm-safe-right) + var(--space-4))
+    calc(var(--dfm-tabbar-h) + var(--dfm-safe-bottom) + var(--space-7))
+    calc(var(--dfm-safe-left) + var(--space-4));
   -webkit-overflow-scrolling: touch;
 }
+/* 스택 화면(메뉴·구독·알림·프로필·테마)은 상단 머리줄 없이 SubHeader 가 머리 */
+.dfmBodyStack {
+  padding-top: calc(var(--dfm-safe-top) + var(--space-4));
+}
 
-/* ---------- section header ---------- */
+/* ---------- 스택 화면 머리 ---------- */
+.dfmSubHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.dfmSubTitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+}
+
+/* ---------- 섹션 머리 ---------- */
 .dfmSectionH {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 22px 4px 12px;
+  min-height: 44px;
+  margin: var(--space-5) var(--space-1) var(--space-2);
 }
 .dfmSectionH:first-child {
-  margin-top: 4px;
+  margin-top: 0;
 }
+.dfmSectionH h2,
 .dfmSectionH h3 {
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink);
   margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.dfmSectionH h3::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  color: var(--ink);
 }
 .dfmSectionH .more {
-  font-size: 11px;
-  color: var(--ink-mute);
-  font-weight: 600;
+  min-height: 44px;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.dfmSectionH button.more {
   cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-/* ---------- sticky notes (horizontal) ---------- */
-.dfmNotesRailWrap {
-  position: relative;
-  margin: 0 -16px;
-}
-.dfmNotesRailWrap::after {
-  /* fade hint at right edge so users know to swipe */
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 12px;
-  width: 28px;
-  background: linear-gradient(to right, transparent, var(--bg-paper));
-  pointer-events: none;
-}
-:global(.dark) .dfmNotesRailWrap::after {
-  background: linear-gradient(to right, transparent, #1a1812);
-}
-.dfmNotesRail {
-  display: flex;
-  gap: 12px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  padding: 6px 0 12px;
-  padding-left: 16px;
-  padding-right: 16px;
-  scrollbar-width: none;
-}
-.dfmNotesRail::-webkit-scrollbar {
-  display: none;
-}
-.dfmNote {
-  flex: 0 0 168px;
-  height: 188px;
-  scroll-snap-align: start;
-  border-radius: 14px;
-  padding: 16px 14px;
-  position: relative;
-  scroll-snap-align: start;
-  display: flex;
-  flex-direction: column;
-  box-shadow:
-    0 4px 14px rgba(40, 30, 10, 0.08),
-    0 1px 2px rgba(40, 30, 10, 0.06);
-  border: 1px solid rgba(0, 0, 0, 0.04);
-  font-family: var(--sans);
-}
-.dfmNote.yellow {
-  background: linear-gradient(170deg, #fff0a8 0%, var(--yellow) 100%);
-}
-.dfmNote.pink {
-  background: linear-gradient(170deg, #ffd2dc 0%, var(--pink) 100%);
-}
-.dfmNote.blue {
-  background: linear-gradient(170deg, #d3ecf6 0%, #bbe1ee 100%);
-}
-.dfmNote.mint {
-  background: linear-gradient(170deg, #d4efdb 0%, #b9e7c9 100%);
-}
-.dfmNote::before {
-  content: "";
-  position: absolute;
-  top: -6px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 28px;
-  height: 12px;
-  background: rgba(255, 255, 255, 0.55);
-  border-radius: 2px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-}
-.dfmNoteTitle {
-  font-family: var(--hand);
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--ink);
-  margin-bottom: 6px;
-  line-height: 1.1;
-}
-.dfmNoteBody {
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.45;
-  color: var(--ink);
-  flex: 1;
-  overflow: hidden;
-  /* 본문의 개행(\n)을 그대로 표시하되 나머지 공백은 접는다 */
-  white-space: pre-line;
-  display: -webkit-box;
-  -webkit-line-clamp: 5;
-  -webkit-box-orient: vertical;
-}
-.dfmNoteFoot {
-  font-family: var(--hand);
-  font-size: 13px;
-  color: rgba(0, 0, 0, 0.45);
-  margin-top: 8px;
-  display: flex;
-  justify-content: space-between;
-}
-.dfmNote.add {
-  background: transparent;
-  border: 2px dashed var(--line-strong);
-  box-shadow: none;
-  display: grid;
-  place-items: center;
-  color: var(--ink-mute);
-  font-family: var(--hand);
-  font-size: 18px;
-}
-.dfmNote.add::before {
-  display: none;
-}
-
-/* ---------- checklist ---------- */
+/* ---------- 카드 ---------- */
 .dfmCard {
-  background: var(--card);
-  border-radius: 14px;
+  padding: var(--space-4);
   border: 1px solid var(--line);
-  padding: 16px;
-  box-shadow: 0 1px 2px rgba(40, 30, 10, 0.04);
-}
-.dfmChecklist {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 4px;
-}
-.dfmCheckRow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px dashed var(--line);
-}
-.dfmCheckRow:last-child {
-  border-bottom: none;
-}
-.dfmCheckBox {
-  width: 22px;
-  height: 22px;
-  border: 1.5px solid var(--ink-soft);
-  border-radius: 6px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  cursor: pointer;
-  background: var(--bg-paper);
-}
-.dfmCheckBox.on {
-  background: var(--ink);
-  border-color: var(--ink);
-}
-.dfmCheckText {
-  flex: 1;
-  font-size: 14px;
-  font-weight: 500;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
   color: var(--ink);
-  line-height: 1.3;
 }
-.dfmCheckText.done {
-  color: var(--ink-mute);
-  text-decoration: line-through;
-}
-.dfmCheckTag {
-  font-size: 11px;
-  color: var(--ink-mute);
-  background: var(--bg-paper);
-  padding: 3px 8px;
-  border-radius: 99px;
-  font-weight: 600;
+
+/* 작은 아이콘 타일 (메뉴·구독·알림 행) */
+.dfmToolIco {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
   border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+  color: var(--ink);
+  font-size: var(--text-base);
 }
 
-/* ── todo add row ── */
-.dfmTodoAdd {
-  border-bottom: none !important;
-  padding-top: 4px !important;
-}
-
-/* ── swipe-to-delete row (iOS pattern) ── */
+/* ---------- 스와이프 행 (iOS 패턴) ---------- */
 .dfmSwipe {
   position: relative;
+  max-height: 120px;
   overflow: hidden;
-  border-bottom: 1px dashed var(--line);
   transition:
     max-height 0.22s ease,
-    opacity 0.22s ease,
-    padding 0.22s ease;
-  max-height: 80px;
+    opacity 0.22s ease;
 }
 .dfmSwipe.removing {
   max-height: 0;
   opacity: 0;
-  padding: 0;
 }
-.dfmSwipe + .dfmSwipe {
-  /* avoid double border */
-}
-.dfmSwipe:last-of-type {
-  border-bottom: none;
-}
-
 .dfmSwipeActions {
   position: absolute;
   inset: 0 0 0 auto;
   display: flex;
 }
+/* 키보드로 숨은 동작 버튼에 들어오면 내용 위로 올려 보이게 한다. */
+.dfmSwipeActions:focus-within {
+  z-index: 2;
+}
 .dfmSwipeAction {
-  flex: 1;
   display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  border: none;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
+  gap: 2px;
   min-width: 0;
+  border: none;
+  color: var(--on-ink);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
 }
-.dfmSwipeAction.actDelete {
-  background: linear-gradient(90deg, #c44a3a 0%, #d4574a 100%);
+.dfmSwipeAction.actDelete,
+.dfmSwipeAction.actRed {
+  background: var(--alert);
 }
 .dfmSwipeAction.actEdit {
-  background: linear-gradient(90deg, #6b6052 0%, #8a7d6c 100%);
+  background: var(--ink-2);
 }
 .dfmSwipeAction.actNeutral {
-  background: #6b6052;
-}
-/* dynamic lookup 대비 색상 토큰 (다음 PR 에서 styles[`act${color}`] 형태로 참조)
-   원본 act-* 외 추가 가능 색상 슬롯을 미리 열어둠. */
-.dfmSwipeAction.actYellow {
-  background: linear-gradient(90deg, #d8b454 0%, #e6c45e 100%);
-  color: var(--ink);
-}
-.dfmSwipeAction.actPink {
-  background: linear-gradient(90deg, #c47089 0%, #d4849c 100%);
-}
-.dfmSwipeAction.actBlue {
-  background: linear-gradient(90deg, #5b8aa8 0%, #6e9cb8 100%);
+  background: var(--ink-3);
 }
 .dfmSwipeAction.actMint {
-  background: linear-gradient(90deg, #5a9b72 0%, #6cae84 100%);
+  background: var(--income);
 }
-.dfmSwipeAction.actRed {
-  background: linear-gradient(90deg, #c44a3a 0%, #d4574a 100%);
+.dfmSwipeAction.actYellow {
+  background: var(--highlight);
+  color: var(--on-highlight);
+}
+.dfmSwipeAction.actPink {
+  background: var(--pink);
+  color: var(--on-highlight);
+}
+.dfmSwipeAction.actBlue {
+  background: var(--blue);
+  color: var(--on-highlight);
 }
 .dfmSwipeContent {
   position: relative;
-  background: var(--bg-paper);
+  background: var(--surface);
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -416,413 +257,39 @@
 .dfmSwipeContent.anim {
   transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-:global(.dark) .dfmSwipeContent {
-  background: #1f1d18;
-}
-:global(.dark) .dfmSwipe {
-  border-bottom-color: rgba(255, 255, 255, 0.06);
-}
 
-/* swipe row contains its own .dfmCheckRow → kill the inner border so .dfmSwipe owns it */
-.dfmSwipe .dfmCheckRow {
-  border-bottom: none;
-  padding: 10px 0;
-}
-
-/* SwipeRow content 는 기본적으로 --bg-paper 를 칠하는데, 카드(--card) 안에
-   들어가면 카드보다 어두운 탄색 블록으로 보인다. 카드 안 체크리스트/머니
-   행은 카드색과 블렌드시켜 배경이 튀지 않게 한다. (다크는 카드와 동일 톤) */
-.dfmChecklist .dfmSwipeContent,
-.dfmMoneyList .dfmSwipeContent {
-  background: var(--card);
-}
-:global(.dark) .dfmChecklist .dfmSwipeContent,
-:global(.dark) .dfmMoneyList .dfmSwipeContent {
-  background: #1f1d18;
-}
-
-/* money rows wrapped in SwipeRow: drop the swipe-row's border (parent list handles spacing) */
-.dfmMoneyList > .dfmSwipe {
-  border-bottom: none;
-  max-height: 60px;
-}
-.dfmMoneyList > .dfmSwipe .dfmMoneyRow {
-  padding: 4px 0;
-}
-
-/* ledger day rows: SwipeRow now owns the dashed separator */
-.dfmDayRows .dfmSwipe {
-  border-bottom: 1px dashed var(--line);
-  max-height: 60px;
-}
-.dfmDayRows .dfmSwipe:last-of-type {
-  border-bottom: none;
-}
-.dfmDayRows .dfmSwipe .dfmMoneyRow {
-  padding: 11px 14px;
-}
-:global(.dark) .dfmDayRows .dfmSwipe {
-  border-bottom-color: rgba(255, 255, 255, 0.06);
-}
-.dfmCheckRow {
-  position: relative;
-}
-.dfmTodoDel {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: none;
-  background: transparent;
-  color: var(--ink-mute);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  opacity: 0;
-  transition:
-    opacity 0.15s,
-    color 0.15s,
-    background 0.15s;
-  flex-shrink: 0;
-}
-.dfmCheckRow:hover .dfmTodoDel {
-  opacity: 1;
-}
-.dfmTodoDel:hover {
-  color: #c44a3a;
-  background: rgba(196, 74, 58, 0.1);
-}
-/* always visible on touch */
-@media (hover: none) {
-  .dfmTodoDel {
-    opacity: 0.6;
-  }
-}
-.dfmCheckBox.add {
-  border-style: dashed;
-  color: var(--ink-mute);
-  cursor: pointer;
-  background: transparent;
-  transition:
-    color 0.15s,
-    border-color 0.15s,
-    background 0.15s;
-}
-.dfmCheckBox.add:hover {
-  color: var(--ink);
-  border-color: var(--ink);
-  background: var(--yellow);
-}
-.dfmTodoInput {
-  flex: 1;
-  font-size: 14px;
-  border: none;
-  background: transparent;
-  outline: none;
-  font-family: inherit;
-  color: var(--ink);
-  padding: 0;
-}
-.dfmTodoInput::placeholder {
-  color: var(--ink-mute);
-}
-:global(.dark) .dfmTodoInput {
-  color: #ede8d8;
-}
-
-/* ── clickable section "more" link ── */
-.dfmSectionH .more.clickable {
-  transition:
-    color 0.15s,
-    transform 0.15s;
-  user-select: none;
-}
-.dfmSectionH .more.clickable:hover {
-  color: var(--ink);
-  transform: translateX(2px);
-}
-:global(.dark) .dfmSectionH .more.clickable:hover {
-  color: #ede8d8;
-}
-
-/* ---------- tools (2-up grid) ---------- */
-.dfmTools {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.dfmTool {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  cursor: pointer;
-  transition: transform 0.12s;
-}
-.dfmTool:active {
-  transform: scale(0.97);
-}
-.dfmTool {
-  cursor: pointer;
-}
-.dfmTool:hover {
-  border-color: var(--ink-soft);
-}
-.dfmToolIco {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: var(--yellow);
-  display: grid;
-  place-items: center;
-  font-size: 20px;
-  border: 1px solid var(--yellow-edge);
-}
-.dfmTool b {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ink);
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-}
-.dfmTool small {
-  font-size: 11px;
-  color: var(--ink-mute);
-  line-height: 1.3;
-  font-weight: 500;
-}
-
-/* ---------- timer (single card with tabs) ---------- */
-.dfmTimer {
-  background: var(--ink);
-  color: #fff;
-  border-radius: 18px;
-  padding: 18px;
-  position: relative;
-  overflow: hidden;
-}
-.dfmTimerTabs {
-  display: flex;
-  gap: 4px;
-  background: rgba(255, 255, 255, 0.06);
-  border-radius: 99px;
-  padding: 3px;
-  margin-bottom: 16px;
-}
-.dfmTimerTab {
-  flex: 1;
-  padding: 7px 10px;
-  background: transparent;
-  border: none;
-  color: rgba(255, 255, 255, 0.55);
-  border-radius: 99px;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.dfmTimerTab.on {
-  background: var(--yellow);
-  color: var(--ink);
-}
-.dfmTimerDisplay {
-  font-family: var(--mono);
-  font-size: 56px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  text-align: center;
-  line-height: 1;
-  margin: 8px 0 14px;
-  color: var(--yellow);
-}
-.dfmTimerMeta {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.6);
-  text-align: center;
-  margin-bottom: 14px;
-}
-.dfmTimerActions {
-  display: flex;
-  gap: 8px;
-}
-.dfmTimerBtn {
-  flex: 1;
-  padding: 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.06);
-  color: #fff;
-  font-family: inherit;
-  font-weight: 700;
-  font-size: 13px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-.dfmTimerBtn.primary {
-  background: var(--yellow);
-  color: var(--ink);
-  border-color: var(--yellow);
-}
-
-/* ---------- money flow card ---------- */
-.dfmMoney {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 16px;
-}
-.dfmMoneyH {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  margin-bottom: 12px;
-}
-.dfmMoneyH .label {
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-mute);
-  font-weight: 700;
-}
-.dfmMoneyH .amount {
-  font-family: var(--mono);
-  font-size: 28px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-  line-height: 1;
-  margin-top: 4px;
-}
-.dfmMoneyH .delta {
-  font-size: 11px;
-  color: #4a8d5a;
-  font-weight: 700;
-  background: rgba(74, 141, 90, 0.12);
-  padding: 4px 8px;
-  border-radius: 99px;
-}
-.dfmMoneyBar {
-  display: flex;
-  height: 10px;
-  border-radius: 99px;
-  overflow: hidden;
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  margin-bottom: 10px;
-}
-.dfmMoneyBar > span {
-  display: block;
-  height: 100%;
-}
-.dfmMoneyLegend {
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
-  font-size: 11px;
-  color: var(--ink-mute);
-  font-weight: 600;
-}
-.dfmMoneyLegend .lgDot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin-right: 5px;
-  vertical-align: middle;
-}
-.dfmMoneyList {
-  margin-top: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--line);
-}
-.dfmMoneyRow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  transition: opacity 0.12s;
-}
-.dfmMoneyRow:hover {
-  opacity: 0.78;
-}
-.dfmMoneyRow .ico {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  display: grid;
-  place-items: center;
-  font-size: 14px;
-}
-.dfmMoneyRow .who {
-  flex: 1;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
-}
-.dfmMoneyRow .who small {
-  display: block;
-  font-size: 10px;
-  color: var(--ink-mute);
-  font-weight: 500;
-  margin-top: 2px;
-}
-.dfmMoneyRow .val {
-  font-family: var(--mono);
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ink);
-}
-.dfmMoneyRow .val.expense {
-  color: #c44a3a;
-}
-.dfmMoneyRow .val.income {
-  color: #4a8d5a;
-}
-
-/* ---------- mini calendar ---------- */
+/* ---------- 캘린더 탭 ---------- */
 .dfmCal {
-  background: var(--card);
+  padding: var(--space-4);
   border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 16px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
 .dfmCalH {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
 }
 .dfmCalH .month {
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
 }
 .dfmCalNav {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .dfmCalNav button {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  cursor: pointer;
-  font-family: inherit;
   display: grid;
   place-items: center;
-  color: var(--ink-soft);
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
 }
 .dfmCalGrid {
   display: grid;
@@ -830,515 +297,160 @@
   gap: 2px;
 }
 .dfmCalDow {
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--ink-mute);
+  padding: var(--space-2) 0;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
   text-align: center;
-  padding: 6px 0;
-  letter-spacing: 0.06em;
+  color: var(--ink-3);
 }
 .dfmCalDay {
-  aspect-ratio: 1;
+  position: relative;
   display: grid;
   place-items: center;
-  font-size: 12px;
-  font-weight: 600;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
   color: var(--ink);
-  border-radius: 8px;
-  position: relative;
   cursor: pointer;
 }
 .dfmCalDay.muted {
-  color: var(--ink-mute);
+  color: var(--ink-3);
+  opacity: 0.6;
 }
 .dfmCalDay.today {
   background: var(--ink);
-  color: var(--yellow);
+  color: var(--on-ink);
 }
 .dfmCalDay.hasEvent::after {
   content: "";
   position: absolute;
-  bottom: 4px;
+  bottom: 5px;
   left: 50%;
-  transform: translateX(-50%);
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: var(--yellow-edge);
+  background: var(--ink-2);
+  transform: translateX(-50%);
 }
 .dfmCalDay.today.hasEvent::after {
-  background: var(--yellow);
+  background: var(--highlight);
 }
 .dfmCalDay.selected:not(.today) {
-  background: var(--yellow);
-  color: var(--ink);
-  border: 1px solid var(--yellow-edge);
+  border: 1px solid var(--ink);
+  background: var(--highlight);
+  color: var(--on-highlight);
 }
 .dfmCalDay.selected.hasEvent:not(.today)::after {
-  background: var(--ink);
+  background: var(--on-highlight);
 }
 .dfmCalEvents {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--line);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
 }
 .dfmCalEvent {
   display: flex;
-  gap: 10px;
   align-items: center;
+  gap: var(--space-3);
 }
 .dfmCalEvent .time {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--ink-mute);
-  width: 44px;
   flex-shrink: 0;
+  width: 44px;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-3);
 }
 .dfmCalEvent .pill {
   flex: 1;
-  background: var(--bg-paper);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line);
-  border-left: 3px solid var(--yellow-edge);
-  padding: 8px 10px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
+  border-left: 3px solid var(--ink-2);
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 .dfmCalEvent .pill small {
   display: block;
-  font-size: 10px;
-  font-weight: 500;
-  color: var(--ink-mute);
   margin-top: 2px;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+  color: var(--ink-3);
 }
 
-/* ---------- bottom tab bar ---------- */
+/* ---------- 하단 탭 바 ---------- */
 .dfmTabbar {
   position: absolute;
-  left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(247, 241, 227, 0.95);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border-top: 1px solid var(--line);
-  /* bottom = 홈 인디케이터 인셋(env) + 기본 10px. 인셋 0 인 기기/브라우저에선
-     10px. 좌우도 랜드스케이프 노치 반영. */
-  padding: 6px calc(var(--dfm-safe-right) + 6px) calc(var(--dfm-safe-bottom) + 10px)
-    calc(var(--dfm-safe-left) + 6px);
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 0;
-  flex-shrink: 0;
+  left: 0;
   z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  min-height: var(--dfm-tabbar-h);
+  padding: var(--space-2) calc(var(--dfm-safe-right) + var(--space-2))
+    calc(var(--dfm-safe-bottom) + var(--space-2))
+    calc(var(--dfm-safe-left) + var(--space-2));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
 }
 .dfmTab {
-  background: none;
-  border: none;
-  padding: 6px 4px;
-  cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  color: var(--ink-mute);
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink-3);
   font-family: inherit;
-  position: relative;
+  cursor: pointer;
 }
 .dfmTab.active {
   color: var(--ink);
 }
-.dfmTab .ico {
-  width: 22px;
-  height: 22px;
-}
 .dfmTab .label {
-  font-size: 10px;
-  font-weight: 600;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
 }
-
-/* center FAB tab */
-.dfmTab.fab {
-  position: relative;
+.dfmTab.active .label {
+  font-weight: var(--weight-bold);
 }
-.dfmTab.fab .fabBtn {
+.dfmFabCell {
+  display: grid;
+  place-items: center;
+}
+.dfmFab {
+  display: grid;
+  place-items: center;
   width: 52px;
   height: 52px;
+  padding: 0;
+  border: none;
   border-radius: 50%;
   background: var(--ink);
-  color: var(--yellow);
-  display: grid;
-  place-items: center;
-  margin-top: -22px;
-  border: 4px solid var(--bg-paper);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
-}
-.dfmTab.fab .label {
-  color: var(--ink);
-  font-weight: 700;
-  margin-top: -2px;
-}
-
-/* ---------- ledger / wallet page ---------- */
-.dfmLedHero {
-  background: var(--ink);
-  color: #fff;
-  border-radius: 18px;
-  padding: 18px 18px 16px;
-  position: relative;
-  overflow: hidden;
-}
-.dfmLedHero::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(
-      circle at 90% 10%,
-      rgba(255, 226, 122, 0.18),
-      transparent 50%
-    ),
-    radial-gradient(
-      circle at 10% 90%,
-      rgba(255, 193, 206, 0.1),
-      transparent 50%
-    );
-  pointer-events: none;
-}
-.dfmLedHero > * {
-  position: relative;
-  z-index: 1;
-}
-.dfmLedMonth {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.55);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  margin-bottom: 4px;
-}
-.dfmLedMonth b {
-  color: var(--yellow);
-  font-weight: 700;
-}
-.dfmLedBalance {
-  font-family: var(--mono);
-  font-size: 36px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  color: #fff;
-  line-height: 1;
-  margin: 6px 0 4px;
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-}
-.dfmLedBalance .won {
-  font-size: 20px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.55);
-}
-.dfmLedSub {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.55);
-  font-weight: 500;
-}
-.dfmLedSub b {
-  color: #b9e7c9;
-  font-weight: 700;
-}
-.dfmLedStats {
-  display: grid;
-  grid-template-columns: 1fr 1px 1fr;
-  gap: 0;
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px dashed rgba(255, 255, 255, 0.12);
-}
-.dfmLedStat .lbl {
-  font-size: 10px;
-  color: rgba(255, 255, 255, 0.45);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  font-weight: 700;
-  margin-bottom: 4px;
-}
-.dfmLedStat .val {
-  font-family: var(--mono);
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-.dfmLedStat.in .val {
-  color: #b9e7c9;
-}
-.dfmLedStat.out .val {
-  color: #ffb38a;
-}
-.dfmLedStat .delta {
-  font-size: 10px;
-  font-weight: 600;
-  margin-top: 2px;
-  color: rgba(255, 255, 255, 0.5);
-}
-.dfmLedDivider {
-  background: rgba(255, 255, 255, 0.1);
-  width: 1px;
-  height: 36px;
-  align-self: center;
-}
-
-/* monthly trend chart */
-.dfmTrend {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px dashed rgba(255, 255, 255, 0.12);
-}
-.dfmTrendHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.55);
-  margin-bottom: 10px;
-  font-weight: 600;
-}
-.dfmTrendLegend {
-  display: flex;
-  gap: 10px;
-}
-.dfmTrendLegend span {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.dfmTrendLegend i {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-}
-.dfmTrendBars {
-  display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  height: 72px;
-}
-.dfmTrendCol {
-  flex: 1;
-  height: 100%;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 2px;
-  position: relative;
-}
-.dfmTrendCol .bIn,
-.dfmTrendCol .bOut {
-  width: 4px;
-  border-radius: 2px 2px 0 0;
-  min-height: 2px;
-}
-.dfmTrendCol .bIn {
-  background: #b9e7c9;
-}
-.dfmTrendCol .bOut {
-  background: #ffb38a;
-}
-.dfmTrendCol.now .bIn,
-.dfmTrendCol.now .bOut {
-  outline: 1.5px solid var(--yellow);
-  outline-offset: 1px;
-}
-.dfmTrendLabels {
-  display: flex;
-  margin-top: 6px;
-}
-.dfmTrendLabels span {
-  flex: 1;
-  text-align: center;
-  font-size: 9px;
-  font-family: var(--mono);
-  color: rgba(255, 255, 255, 0.4);
-  font-weight: 600;
-}
-.dfmTrendLabels span.now {
-  color: var(--yellow);
-}
-
-/* category donut + list */
-.dfmCatsCard {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 16px;
-  display: grid;
-  grid-template-columns: 110px 1fr;
-  gap: 14px;
-  align-items: center;
-}
-.dfmDonutWrap {
-  position: relative;
-  width: 110px;
-  height: 110px;
-}
-.dfmDonutCenter {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  text-align: center;
-  pointer-events: none;
-}
-.dfmDonutCenter .lbl {
-  font-size: 9px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-mute);
-  font-weight: 700;
-  margin-bottom: 2px;
-}
-.dfmDonutCenter .val {
-  font-family: var(--mono);
-  font-size: 14px;
-  font-weight: 800;
-  color: var(--ink);
-  letter-spacing: -0.02em;
-}
-.dfmCatList {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-.dfmCatRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-}
-.dfmCatRow .swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  flex-shrink: 0;
-}
-.dfmCatRow .name {
-  flex: 1;
-  color: var(--ink);
-  font-weight: 600;
-}
-.dfmCatRow .pct {
-  font-family: var(--mono);
-  font-size: 11px;
-  color: var(--ink-mute);
-  font-weight: 700;
-}
-.dfmCatRow .amt {
-  font-family: var(--mono);
-  font-size: 11px;
-  color: var(--ink);
-  font-weight: 700;
-  width: 60px;
-  text-align: right;
-}
-
-/* daily groups */
-.dfmDay {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  margin-bottom: 10px;
-  overflow: hidden;
-}
-.dfmDayHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 14px 10px;
-  border-bottom: 1px dashed var(--line);
-  background: var(--bg-paper);
-}
-.dfmDayHead .date {
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--ink);
-}
-.dfmDayHead .date small {
-  font-weight: 500;
-  color: var(--ink-mute);
-  margin-left: 6px;
-  font-size: 11px;
-}
-.dfmDayHead .total {
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink);
-}
-.dfmDayHead .total.expense {
-  color: #c44a3a;
-}
-.dfmDayRows .dfmMoneyRow {
-  padding: 11px 14px;
-  border-bottom: 1px dashed var(--line);
-}
-.dfmDayRows .dfmMoneyRow:last-child {
-  border-bottom: none;
-}
-
-/* filter chips */
-.dfmChips {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  margin: 0 -16px 12px;
-  padding: 2px 16px 6px;
-  scrollbar-width: none;
-}
-.dfmChips::-webkit-scrollbar {
-  display: none;
-}
-.dfmChip {
-  flex-shrink: 0;
-  /* 최소 44px 터치 타깃 (시트 폼 칩과 접근성 통일). 세로 여백은 이미
-     align-items:center 로 흡수되어 텍스트 정렬 회귀 없음. */
-  min-height: 44px;
-  padding: 7px 12px;
-  border-radius: 99px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-soft);
+  box-shadow: var(--shadow-md);
+  color: var(--highlight);
   cursor: pointer;
-  font-family: inherit;
-  display: flex;
-  align-items: center;
-  gap: 5px;
 }
-.dfmChip.on {
-  background: var(--ink);
-  color: var(--yellow);
-  border-color: var(--ink);
-}
-.dfmChip .count {
-  font-size: 10px;
-  font-family: var(--mono);
-  opacity: 0.7;
+/* 다크에서는 --ink 가 밝아지므로 노란 글리프 대신 --on-ink 로 대비를 확보한다. */
+:global(.dark) .dfmFab {
+  color: var(--on-ink);
 }
 
-/* ---------- bottom sheet (receipt detail) ---------- */
+/* ---------- 바텀시트 ---------- */
 .dfmSheetScrim {
   position: absolute;
   inset: 0;
-  background: rgba(20, 18, 12, 0.45);
   z-index: 50;
+  background: var(--scrim);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s;
@@ -1347,272 +459,246 @@
   opacity: 1;
   pointer-events: auto;
 }
+/* 닫힌 시트는 visibility:hidden 으로 포커스·낭독에서 뺀다. 퇴장 트랜지션이 끝난
+   뒤에 숨기도록 visibility 전환만 지연시킨다. */
 .dfmSheet {
   position: absolute;
-  left: 0;
   right: 0;
   bottom: 0;
-  background: #f5ecd2;
-  border-radius: 22px 22px 0 0;
+  left: 0;
   z-index: 51;
-  transform: translateY(100%);
-  transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
-  max-height: 88%;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.18);
-  /* 시트는 뷰포트 하단에 붙는다 → 홈 인디케이터 인셋만큼 바닥 여백 확보.
-     모든 시트(receipt/form/upgrade/search) 공통 처리. 인셋 0 이면 영향 없음. */
+  max-height: 88%;
   padding-bottom: var(--dfm-safe-bottom);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
+  color: var(--ink);
+  visibility: hidden;
+  transform: translateY(100%);
+  transition:
+    transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
+    visibility 0s linear 0.28s;
 }
 .dfmSheet.on {
+  visibility: visible;
   transform: translateY(0%);
+  transition:
+    transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
+    visibility 0s;
 }
-/* 짧은 폼/안내 전용 — 콘텐츠만큼만 차지하고 최대 60%(프레임 기준)까지.
-   base 의 88% 와 같은 기준(.dfm 프레임)이라 실기기/데스크톱 프리뷰 동작 동일. */
+.dfmSheet:focus {
+  outline: none;
+}
+/* 짧은 폼/안내 전용 — 콘텐츠만큼, 최대 60% */
 .dfmSheetCompact {
   max-height: 60%;
 }
-/* 의도적 풀시트 (검색/업그레이드) — 인라인 92vh/92dvh 오버라이드 대체 */
+/* 의도적 풀시트 (검색/업그레이드) */
 .dfmSheetXL {
   height: 92%;
   max-height: 92%;
 }
 .dfmSheetGrip {
-  width: 38px;
-  height: 4px;
-  border-radius: 99px;
-  background: rgba(0, 0, 0, 0.18);
-  margin: 8px auto 4px;
   flex-shrink: 0;
+  width: 40px;
+  height: 4px;
+  margin: var(--space-2) auto var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
 }
 .dfmSheetHead {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 18px 14px;
-  flex-shrink: 0;
+  padding: var(--space-2) var(--space-5) var(--space-3);
 }
 .dfmSheetHead .ttl {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-mute);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  color: var(--ink);
 }
 .dfmSheetHead .close {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: var(--card);
-  border: 1px solid var(--line);
   display: grid;
   place-items: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-2);
   cursor: pointer;
-  color: var(--ink-soft);
 }
 .dfmSheetBody {
   flex: 1;
   overflow-y: auto;
-  padding: 0 18px 30px;
+  padding: 0 var(--space-5) var(--space-7);
   -webkit-overflow-scrolling: touch;
 }
 
-/* receipt card — paper, jagged top/bottom edges */
+/* ---------- 영수증 상세 (ReceiptSheet) ---------- */
 .dfmReceipt {
-  background: #fffdf6;
   position: relative;
-  padding: 22px 22px 18px;
-  font-family: var(--mono);
+  margin: 0 var(--space-1);
+  padding: var(--space-6) var(--space-5) var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
   color: var(--ink);
-  margin: 0 4px;
-  box-shadow:
-    0 1px 0 rgba(0, 0, 0, 0.04),
-    0 8px 18px rgba(0, 0, 0, 0.08);
-  /* zigzag bottom edge */
-  -webkit-mask:
-    linear-gradient(#000, #000),
-    radial-gradient(circle at 6px 100%, #000 4px, transparent 4.5px) repeat-x
-      bottom / 12px 8px;
-  -webkit-mask-composite: source-out;
-  mask:
-    linear-gradient(#000, #000),
-    radial-gradient(circle at 6px 100%, #000 4px, transparent 4.5px) repeat-x
-      bottom / 12px 8px;
-  mask-composite: exclude;
-}
-.dfmReceipt::before {
-  /* perforated top edge */
-  content: "";
-  position: absolute;
-  top: -1px;
-  left: 0;
-  right: 0;
-  height: 8px;
-  background: radial-gradient(circle at 6px 0, transparent 4px, #fffdf6 4.5px)
-    repeat-x top / 12px 8px;
+  font-family: var(--code);
 }
 .dfmReceiptStore {
-  text-align: center;
   font-family: var(--sans);
+  text-align: center;
 }
 .dfmReceiptStore .name {
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
   color: var(--ink);
 }
 .dfmReceiptStore .meta {
-  font-size: 11px;
-  color: var(--ink-mute);
-  margin-top: 4px;
-  font-weight: 500;
-  font-family: var(--mono);
-  letter-spacing: 0.02em;
+  margin-top: var(--space-1);
+  font-family: var(--code);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--ink-3);
 }
 .dfmReceipt hr {
+  margin: var(--space-3) 0;
   border: none;
-  border-top: 1px dashed rgba(0, 0, 0, 0.25);
-  margin: 14px 0;
+  border-top: 1px dashed var(--line-strong);
 }
 .dfmReceiptRows {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 500;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
 }
 .dfmReceiptRow {
   display: flex;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-3);
 }
 .dfmReceiptRow .lbl {
-  color: var(--ink-soft);
+  color: var(--ink-2);
 }
 .dfmReceiptRow .val {
+  font-weight: var(--weight-bold);
   color: var(--ink);
-  font-weight: 700;
 }
 .dfmReceiptRow .qty {
-  color: var(--ink-mute);
-  font-size: 10px;
-  margin-left: 4px;
+  margin-left: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
 }
 .dfmReceiptTotal {
   display: flex;
   justify-content: space-between;
-  font-size: 14px;
-  font-weight: 800;
-  font-family: var(--mono);
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(0, 0, 0, 0.5);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.5);
-  padding-bottom: 10px;
-  letter-spacing: -0.01em;
+  margin-top: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
 }
 .dfmReceiptPay {
-  margin-top: 12px;
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
-  color: var(--ink-soft);
+  margin-top: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
 }
 .dfmReceiptFoot {
+  margin-top: var(--space-3);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
   text-align: center;
-  margin-top: 14px;
-  font-size: 10px;
-  color: var(--ink-mute);
-  letter-spacing: 0.04em;
-  line-height: 1.5;
+  color: var(--ink-3);
 }
 .dfmReceiptBarcode {
   display: flex;
-  gap: 1.5px;
-  justify-content: center;
-  margin-top: 12px;
-  height: 36px;
   align-items: center;
+  justify-content: center;
+  gap: 1.5px;
+  height: 36px;
+  margin-top: var(--space-3);
 }
 .dfmReceiptBarcode i {
   display: block;
-  background: var(--ink);
   height: 100%;
+  background: var(--ink);
 }
 
-/* metadata blocks below receipt */
 .dfmMetaBlock {
-  background: var(--card);
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 14px 16px;
-  margin-top: 14px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
 .dfmMetaBlock h4 {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-mute);
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-3);
 }
 .dfmMetaBlock .row {
   display: flex;
   justify-content: space-between;
-  padding: 7px 0;
-  border-bottom: 1px dashed var(--line);
-  font-size: 13px;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
 }
 .dfmMetaBlock .row:last-child {
   border-bottom: none;
 }
 .dfmMetaBlock .row .lbl {
-  color: var(--ink-mute);
-  font-weight: 600;
+  font-weight: var(--weight-medium);
+  color: var(--ink-3);
 }
 .dfmMetaBlock .row .val {
+  font-weight: var(--weight-semibold);
   color: var(--ink);
-  font-weight: 700;
 }
 .dfmMetaTags {
   display: flex;
-  gap: 6px;
   flex-wrap: wrap;
-  margin-top: 4px;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
 }
 .dfmMetaTags .tag {
-  padding: 5px 10px;
-  border-radius: 99px;
-  background: var(--bg-paper);
+  padding: var(--space-1) var(--space-3);
   border: 1px solid var(--line);
-  font-size: 11px;
-  font-weight: 600;
+  border-radius: var(--radius-pill);
+  background: var(--sunken);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
   color: var(--ink);
 }
 .dfmMetaTags .tag.add {
   border-style: dashed;
-  color: var(--ink-mute);
+  color: var(--ink-3);
   cursor: pointer;
 }
 
 .dfmMemo {
-  font-family: var(--hand);
-  font-size: 16px;
-  line-height: 1.5;
-  color: var(--ink);
-  margin-top: 4px;
+  margin-top: var(--space-1);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
   white-space: pre-wrap;
+  color: var(--ink);
 }
 .dfmMemo.empty {
-  color: var(--ink-mute);
-  font-style: italic;
+  color: var(--ink-3);
 }
 
 .dfmPhotoRow {
   display: flex;
-  gap: 8px;
-  margin-top: 4px;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -1620,20 +706,19 @@
   display: none;
 }
 .dfmPhoto {
+  position: relative;
   flex: 0 0 84px;
   height: 84px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #d4c1f0 0%, #ffc1ce 100%);
-  border: 1px solid var(--line);
-  position: relative;
   overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--sunken);
 }
 .dfmPhoto.add {
-  background: var(--bg-paper);
-  border: 2px dashed var(--line-strong);
   display: grid;
   place-items: center;
-  color: var(--ink-mute);
+  border: 2px dashed var(--line-strong);
+  color: var(--ink-3);
   cursor: pointer;
 }
 .dfmPhoto svg {
@@ -1641,200 +726,36 @@
   inset: 14px;
   width: 56px;
   height: 56px;
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--ink-3);
 }
 
 .dfmActionRow {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 16px;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
 }
 .dfmActionBtn {
-  padding: 12px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: var(--ink);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
 }
 .dfmActionBtn.danger {
-  color: #c44a3a;
+  color: var(--alert);
 }
 .dfmActionBtn.primary {
-  background: var(--ink);
-  color: var(--yellow);
   border-color: var(--ink);
-}
-
-/* dark sheet */
-:global(.dark) .dfmSheet {
-  background: #1a1812;
-}
-:global(.dark) .dfmReceipt {
-  background: #2a2820;
-  color: #ede8d8;
-}
-:global(.dark) .dfmReceiptStore .name,
-:global(.dark) .dfmReceiptRow .val,
-:global(.dark) .dfmMetaBlock .row .val,
-:global(.dark) .dfmMemo {
-  color: #ede8d8;
-}
-:global(.dark) .dfmReceiptStore .meta,
-:global(.dark) .dfmReceiptRow .lbl,
-:global(.dark) .dfmMetaBlock .row .lbl,
-:global(.dark) .dfmReceiptFoot,
-:global(.dark) .dfmReceiptPay,
-:global(.dark) .dfmMetaBlock h4 {
-  color: rgba(237, 232, 216, 0.55);
-}
-:global(.dark) .dfmReceipt::before {
-  background: radial-gradient(circle at 6px 0, transparent 4px, #2a2820 4.5px)
-    repeat-x top / 12px 8px;
-}
-:global(.dark) .dfmReceipt hr {
-  border-top-color: rgba(255, 255, 255, 0.2);
-}
-:global(.dark) .dfmReceiptTotal {
-  border-color: rgba(255, 255, 255, 0.4);
-}
-:global(.dark) .dfmReceiptBarcode i {
-  background: #ede8d8;
-}
-:global(.dark) .dfmMetaBlock {
-  background: #1f1d18;
-  border-color: rgba(255, 255, 255, 0.06);
-}
-:global(.dark) .dfmMetaBlock .row {
-  border-bottom-color: rgba(255, 255, 255, 0.06);
-}
-:global(.dark) .dfmMetaTags .tag {
-  background: #15140f;
-  border-color: rgba(255, 255, 255, 0.06);
-  color: #ede8d8;
-}
-:global(.dark) .dfmActionBtn {
-  background: #1f1d18;
-  border-color: rgba(255, 255, 255, 0.06);
-  color: #ede8d8;
-}
-:global(.dark) .dfmActionBtn.primary {
-  background: var(--yellow);
-  color: var(--ink);
-  border-color: var(--yellow);
-}
-:global(.dark) .dfmActionBtn.danger {
-  color: #ff8a76;
-}
-:global(.dark) .dfmSheetHead .close {
-  background: #1f1d18;
-  border-color: rgba(255, 255, 255, 0.06);
-  color: #ede8d8;
-}
-:global(.dark) .dfmCatsCard,
-:global(.dark) .dfmDay {
-  background: #1f1d18;
-  border-color: rgba(255, 255, 255, 0.06);
-}
-:global(.dark) .dfmDayHead {
-  background: #181610;
-  border-bottom-color: rgba(255, 255, 255, 0.06);
-}
-:global(.dark) .dfmDayRows .dfmMoneyRow {
-  border-bottom-color: rgba(255, 255, 255, 0.06);
-}
-:global(.dark) .dfmChip {
-  background: #1f1d18;
-  border-color: rgba(255, 255, 255, 0.06);
-  color: rgba(237, 232, 216, 0.7);
-}
-:global(.dark) .dfmChip.on {
-  background: var(--yellow);
-  color: var(--ink);
-  border-color: var(--yellow);
-}
-:global(.dark) .dfmDonutCenter .val,
-:global(.dark) .dfmCatRow .name,
-:global(.dark) .dfmCatRow .amt,
-:global(.dark) .dfmDayHead .date,
-:global(.dark) .dfmDayHead .total {
-  color: #ede8d8;
-}
-:global(.dark) .dfmDonutCenter .lbl,
-:global(.dark) .dfmDayHead .date small,
-:global(.dark) .dfmCatRow .pct {
-  color: rgba(237, 232, 216, 0.55);
-}
-:global(.dark) .dfmTabbar {
-  background: #15140f;
-}
-:global(.dark) .dfmTabbar {
-  background: rgba(21, 20, 15, 0.92);
-  border-top-color: rgba(255, 255, 255, 0.06);
-}
-:global(.dark) .dfmCard,
-:global(.dark) .dfmMoney,
-:global(.dark) .dfmCal,
-:global(.dark) .dfmTool {
-  background: #1f1d18;
-  border-color: rgba(255, 255, 255, 0.06);
-  color: #ede8d8;
-}
-:global(.dark) .dfmIconBtn {
-  background: #1f1d18;
-  border-color: rgba(255, 255, 255, 0.06);
-  color: #d8d2c2;
-}
-:global(.dark) .dfmGreeting,
-:global(.dark) .dfmSectionH .more,
-:global(.dark) .dfmCheckTag,
-:global(.dark) .dfmTool small,
-:global(.dark) .dfmMoneyH .label,
-:global(.dark) .dfmMoneyRow .who small,
-:global(.dark) .dfmCalDow,
-:global(.dark) .dfmMoneyLegend,
-:global(.dark) .dfmCalDay.muted {
-  color: rgba(237, 232, 216, 0.55);
-}
-:global(.dark) .dfmGreeting b,
-:global(.dark) .dfmSectionH h3,
-:global(.dark) .dfmTool b,
-:global(.dark) .dfmMoneyH .amount,
-:global(.dark) .dfmMoneyRow .who,
-:global(.dark) .dfmMoneyRow .val,
-:global(.dark) .dfmCalH .month,
-:global(.dark) .dfmCalDay,
-:global(.dark) .dfmCheckText {
-  color: #ede8d8;
-}
-:global(.dark) .dfmCheckText.done {
-  color: rgba(237, 232, 216, 0.4);
-}
-:global(.dark) .dfmTab {
-  color: rgba(237, 232, 216, 0.5);
-}
-:global(.dark) .dfmTab.active {
-  color: #ede8d8;
-}
-:global(.dark) .dfmCalNav button,
-:global(.dark) .dfmMoneyRow .ico,
-:global(.dark) .dfmCheckTag {
-  background: #15140f;
-  border-color: rgba(255, 255, 255, 0.06);
-}
-:global(.dark) .dfmMoneyBar {
-  background: #15140f;
-  border-color: rgba(255, 255, 255, 0.06);
-}
-:global(.dark) .dfmCalEvent .pill {
-  background: #15140f;
-  border-color: rgba(255, 255, 255, 0.06);
+  background: var(--ink);
+  color: var(--on-ink);
 }

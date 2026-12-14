@@ -12,9 +12,16 @@ import {
   useRepositoryQuery,
   type RepositoryQueryView,
 } from "@/data/useRepositoryQuery";
+import {
+  SEED_PAYDAY,
+  SEED_TODAY,
+  seedYmd,
+  seededRandom,
+} from "@/data/seed-clock";
 
 // ─────────────────────────────────────────────
-// Seeds — 12개월 합성 데이터 (2025-06 ~ 2026-05)
+// Seeds — 오늘 기준 최근 12개월 합성 데이터 (이번 달은 오늘까지)
+// 데모(mock) 모드 전용. 금액 변동은 월별 고정 시드 난수라 결정적이다.
 // ─────────────────────────────────────────────
 let _id = 0;
 const nextId = () => `seed-${++_id}`;
@@ -61,31 +68,37 @@ const inn = (
   ...(payday ? { payday: true } : {}),
 });
 
-const months: Array<[number, number]> = [
-  [2025, 6],
-  [2025, 7],
-  [2025, 8],
-  [2025, 9],
-  [2025, 10],
-  [2025, 11],
-  [2025, 12],
-  [2026, 1],
-  [2026, 2],
-  [2026, 3],
-  [2026, 4],
-  [2026, 5],
-];
-
 const ymd = (y: number, m: number, d: number) =>
   `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 
 const seeds: Txn[] = [];
 
-for (const [y, m] of months) {
+const todayDate = SEED_TODAY.getDate();
+
+for (let back = 11; back >= 0; back--) {
+  const first = new Date(
+    SEED_TODAY.getFullYear(),
+    SEED_TODAY.getMonth() - back,
+    1,
+  );
+  const y = first.getFullYear();
+  const m = first.getMonth() + 1;
+  const isThisMonth = back === 0;
+  const rand = seededRandom(y * 100 + m);
+  /** 변동 지출: 기준 금액 ±15%, 100원 단위 */
+  const vary = (base: number) =>
+    Math.round((base * (0.85 + rand() * 0.3)) / 100) * 100;
+  // 이번 달은 오늘까지만 기록한다.
+  const push = (day: number, make: (date: string) => Txn) => {
+    const d = Math.min(day, 28);
+    if (isThisMonth && d > todayDate) return;
+    seeds.push(make(ymd(y, m, d)));
+  };
+
   // 매월 고정
-  seeds.push(
+  push(SEED_PAYDAY, (date) =>
     inn(
-      ymd(y, m, 25),
+      date,
       "09:00",
       "월급 입금",
       3650000,
@@ -95,89 +108,90 @@ for (const [y, m] of months) {
       true,
     ),
   );
-  seeds.push(
-    out(ymd(y, m, 1), "10:00", "월세", 850000, "주거", "자동이체", `${m}월분`),
+  push(1, (date) =>
+    out(date, "10:00", "월세", 850000, "주거", "자동이체", `${m}월분`),
   );
-  seeds.push(
-    out(ymd(y, m, 1), "08:00", "헬스장", 89000, "건강", "자동이체", "월 정기"),
+  push(1, (date) =>
+    out(date, "08:00", "헬스장", 89000, "건강", "자동이체", "월 정기"),
   );
-  seeds.push(
-    out(
-      ymd(y, m, 5),
-      "09:00",
-      "넷플릭스",
-      17000,
-      "구독",
-      "신한카드",
-      "프리미엄",
-    ),
+  push(5, (date) =>
+    out(date, "09:00", "넷플릭스", 17000, "구독", "신한카드", "프리미엄"),
   );
-  seeds.push(
-    out(ymd(y, m, 7), "10:00", "ChatGPT Plus", 28000, "구독", "현대카드", ""),
+  push(7, (date) =>
+    out(date, "10:00", "ChatGPT Plus", 28000, "구독", "현대카드", ""),
   );
-  seeds.push(
-    out(ymd(y, m, 12), "10:00", "스포티파이", 11000, "구독", "신한카드", ""),
+  push(12, (date) =>
+    out(date, "10:00", "스포티파이", 11000, "구독", "신한카드", ""),
   );
 
   // 식비/외식
-  const day = (d: number) => ymd(y, m, Math.min(d, 28));
-  seeds.push(out(day(3), "12:30", "GS25", 4800, "식비", "현대카드", "간식"));
-  seeds.push(out(day(4), "13:00", "김밥천국", 8500, "식비", "현금", "점심"));
-  seeds.push(
-    out(day(8), "14:32", "스타벅스", 6300, "식비", "신한카드", "카페"),
+  push(3, (date) =>
+    out(date, "12:30", "GS25", vary(4800), "식비", "현대카드", "간식"),
   );
-  seeds.push(
+  push(4, (date) =>
+    out(date, "13:00", "김밥천국", 8500, "식비", "현금", "점심"),
+  );
+  push(8, (date) =>
+    out(date, "14:32", "스타벅스", vary(6300), "식비", "신한카드", "카페"),
+  );
+  push(10, (date) =>
     out(
-      day(10),
+      date,
       "20:00",
       "한식주점 도담",
-      42000,
+      vary(42000),
       "외식",
       "신한카드",
       "팀 회식",
     ),
   );
-  seeds.push(
-    out(day(11), "12:10", "이마트", 78400, "식비", "현대카드", "주말 장보기"),
+  push(11, (date) =>
+    out(date, "12:10", "이마트", vary(78400), "식비", "현대카드", "주말 장보기"),
   );
-  seeds.push(out(day(15), "13:20", "버거킹", 12500, "식비", "현대카드", ""));
-  seeds.push(out(day(18), "19:30", "피자스쿨", 18900, "외식", "신한카드", ""));
-  seeds.push(
-    out(day(20), "08:30", "스타벅스", 4900, "식비", "신한카드", "아메리카노"),
+  push(15, (date) =>
+    out(date, "13:20", "버거킹", vary(12500), "식비", "현대카드", ""),
   );
-  seeds.push(
-    out(day(22), "12:00", "쿠우쿠우", 16800, "외식", "현대카드", "점심"),
+  push(18, (date) =>
+    out(date, "19:30", "피자스쿨", vary(18900), "외식", "신한카드", ""),
+  );
+  push(20, (date) =>
+    out(date, "08:30", "스타벅스", 4900, "식비", "신한카드", "아메리카노"),
+  );
+  push(22, (date) =>
+    out(date, "12:00", "쿠우쿠우", vary(16800), "외식", "현대카드", "점심"),
   );
 
   // 교통
-  seeds.push(
-    out(day(2), "08:00", "지하철", 50000, "교통", "신한카드", "교통카드 충전"),
+  push(2, (date) =>
+    out(date, "08:00", "지하철", 50000, "교통", "신한카드", "교통카드 충전"),
   );
-  seeds.push(
-    out(day(14), "23:14", "택시", 18400, "교통", "신한카드", "심야할증"),
+  push(14, (date) =>
+    out(date, "23:14", "택시", vary(18400), "교통", "신한카드", "심야할증"),
   );
 
   // 쇼핑
-  seeds.push(
-    out(day(6), "18:22", "올리브영", 56700, "쇼핑", "신한카드", "스킨케어"),
+  push(6, (date) =>
+    out(date, "18:22", "올리브영", vary(56700), "쇼핑", "신한카드", "스킨케어"),
   );
-  seeds.push(
-    out(day(13), "12:00", "무신사", 64000, "쇼핑", "현대카드", "셔츠"),
+  push(13, (date) =>
+    out(date, "12:00", "무신사", vary(64000), "쇼핑", "현대카드", "셔츠"),
   );
-  seeds.push(
-    out(day(16), "21:08", "쿠팡", 34500, "쇼핑", "신한카드", "생필품"),
+  push(16, (date) =>
+    out(date, "21:08", "쿠팡", vary(34500), "쇼핑", "신한카드", "생필품"),
   );
 
   // 여가/도서
-  seeds.push(out(day(19), "20:00", "CGV", 28000, "여가", "현대카드", "영화"));
-  seeds.push(
-    out(day(24), "19:18", "교보문고", 32400, "도서", "신한카드", "책 2권"),
+  push(19, (date) =>
+    out(date, "20:00", "CGV", 28000, "여가", "현대카드", "영화"),
+  );
+  push(24, (date) =>
+    out(date, "19:18", "교보문고", vary(32400), "도서", "신한카드", "책 2권"),
   );
 
   if (m % 3 === 0) {
-    seeds.push(
+    push(15, (date) =>
       inn(
-        day(15),
+        date,
         "15:32",
         "프리랜서 수익",
         450000,
@@ -189,53 +203,29 @@ for (const [y, m] of months) {
   }
 }
 
-// 이번 달 최근 1주일 — 디테일하게
+// 최근 1주일 — 디테일하게 (오늘 기준 며칠 전)
 seeds.push(
-  out(
-    "2026-05-07",
-    "08:30",
-    "스타벅스 강남R점",
-    5900,
-    "식비",
-    "신한카드",
-    "아침",
-  ),
+  out(seedYmd(0), "08:30", "스타벅스 강남R점", 5900, "식비", "신한카드", "아침"),
 );
 seeds.push(
-  out("2026-05-07", "12:40", "샐러디", 11500, "식비", "현대카드", "점심"),
+  out(seedYmd(0), "12:40", "샐러디", 11500, "식비", "현대카드", "점심"),
 );
 seeds.push(
-  out(
-    "2026-05-06",
-    "14:32",
-    "스타벅스",
-    12300,
-    "식비",
-    "신한카드",
-    "팀원과 1:1",
-  ),
+  out(seedYmd(-1), "14:32", "스타벅스", 12300, "식비", "신한카드", "팀원과 1:1"),
 );
 seeds.push(
-  out("2026-05-06", "21:20", "배달의민족", 23800, "외식", "현대카드", "저녁"),
+  out(seedYmd(-1), "21:20", "배달의민족", 23800, "외식", "현대카드", "저녁"),
 );
 seeds.push(
-  out(
-    "2026-05-05",
-    "11:00",
-    "이마트",
-    62400,
-    "식비",
-    "현대카드",
-    "주말 장보기",
-  ),
+  out(seedYmd(-2), "11:00", "이마트", 62400, "식비", "현대카드", "주말 장보기"),
 );
 seeds.push(
-  out("2026-05-04", "18:00", "올리브영", 38900, "쇼핑", "신한카드", ""),
+  out(seedYmd(-3), "18:00", "올리브영", 38900, "쇼핑", "신한카드", ""),
 );
-seeds.push(out("2026-05-03", "13:50", "김밥천국", 8500, "식비", "현금", ""));
+seeds.push(out(seedYmd(-4), "13:50", "김밥천국", 8500, "식비", "현금", ""));
 seeds.push(
   inn(
-    "2026-05-02",
+    seedYmd(-5),
     "14:00",
     "환불 — 무신사",
     32000,

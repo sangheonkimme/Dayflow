@@ -1,8 +1,9 @@
+import { Badge } from "@/components/ui";
 import { getPartnerLinks, type PartnerSurface } from "@/data/partners";
 import styles from "./PartnerLinks.module.css";
 
 // 제휴 링크 카드 — 대출·연봉 등 금융 도구 페이지 하단에 마운트.
-// 광고 표기("AD" 배지)와 제휴 수수료 고지는 표시광고법상 생략 불가.
+// 광고 표기("광고" 배지)와 제휴 수수료 고지는 표시광고법상 생략 불가.
 
 export function PartnerLinks({
   surface,
@@ -23,7 +24,7 @@ export function PartnerLinks({
     >
       <div className={styles.head}>
         <h3 className={styles.headTitle}>{title}</h3>
-        <span className={styles.adBadge}>AD</span>
+        <Badge>광고</Badge>
       </div>
 
       <div className={styles.list}>

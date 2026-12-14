@@ -13,7 +13,12 @@ import "@/styles/mobile.css";
 
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { Sidebar } from "@/components/Shell";
+import {
+  AppFrame,
+  LoadingScreen,
+  PageSkeleton,
+  Sidebar,
+} from "@/components/Shell";
 import {
   TweaksPanel,
   TweakSection,
@@ -31,9 +36,10 @@ import { useTransactions } from "@/data/transactions";
 import { useEvents } from "@/data/events";
 import { useDataModeStore } from "@/store/dataMode";
 import { useModalStore } from "@/store/modal";
+import { useSearchStore } from "@/store/search";
 import { configureDataSource, getReadyPromise } from "@/data/source";
 import { queryClient } from "@/lib/query-client";
-import { navKeyToHref } from "@/lib/nav";
+import { navKeyToHref, pathToNavKey } from "@/lib/nav";
 import type { AccentColor } from "@/types";
 
 import type { SearchEntry } from "@/components/SearchOverlay/SearchOverlay";
@@ -47,18 +53,6 @@ const MobileApp = lazy(() =>
   import("@/screens/mobile/MobileApp").then((m) => ({ default: m.MobileApp })),
 );
 
-const PageFallback = () => (
-  <div style={{ padding: 32, color: "var(--ink-mute)", fontSize: 13 }}>
-    불러오는 중…
-  </div>
-);
-
-// pathname → sidebar active key
-function pathToActive(pathname: string): string {
-  if (pathname === "/" || pathname === "") return "home";
-  const seg = pathname.split("/").filter(Boolean)[0];
-  return seg ?? "home";
-}
 
 export default function AppLayout({
   children,
@@ -67,7 +61,8 @@ export default function AppLayout({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const active = pathToActive(pathname ?? "/");
+  // 사이드바 현재 항목. /dashboard/ledger 는 "txns" 로 보인다 (lib/nav).
+  const active = pathToNavKey(pathname);
 
   const [tweaks, setTweak] = usePreferences();
   const auth = useAuth();
@@ -83,8 +78,9 @@ export default function AppLayout({
   const closeModal = useModalStore((s) => s.close);
   const { upsert: upsertTxn, remove: removeTxn } = useTransactions();
   const { upsert: upsertEvent, remove: removeEvent } = useEvents();
-  const [searchOpen, setSearchOpen] = useState(false);
-  const closeSearch = useCallback(() => setSearchOpen(false), []);
+  const searchOpen = useSearchStore((s) => s.open);
+  const setSearchOpen = useSearchStore((s) => s.setOpen);
+  const closeSearch = useCallback(() => setSearchOpen(false), [setSearchOpen]);
   const navigateFromSearch = useCallback(
     (entry: SearchEntry) => {
       router.push(navKeyToHref(entry.id));
@@ -143,16 +139,16 @@ export default function AppLayout({
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [isMobile]);
+  }, [isMobile, setSearchOpen]);
 
   // 인증 게이트: 비로그인 + live 모드면 /login. mock 모드는 데모로 통과.
   useEffect(() => {
     if (auth.status === "guest" && mode === "live") router.replace("/login");
   }, [auth.status, mode, router]);
 
-  // 초기 세션 복원 / 데이터 소스 init 중 splash
+  // 초기 세션 복원 / 데이터 소스 init 중 splash (로고 + 뼈대)
   if (auth.status === "unknown" || readyKey !== sourceKey) {
-    return <PageFallback />;
+    return <LoadingScreen />;
   }
 
   // 모바일 — MobileApp 단일 진입. 라우트 분기는 내부 탭으로.
@@ -161,7 +157,7 @@ export default function AppLayout({
   // 하단에 고정. iOS Safari 주소창 토글에도 튀지 않음.
   if (isMobile) {
     return (
-      <Suspense fallback={<PageFallback />}>
+      <Suspense fallback={<LoadingScreen />}>
         <UpgradeReturnWatcher />
         <div
           style={{
@@ -181,21 +177,17 @@ export default function AppLayout({
   return (
     <>
       <UpgradeReturnWatcher />
-      <DemoBanner />
-      <div className="app">
-        <Sidebar
-          active={active}
-          onSelect={(key) => router.push(navKeyToHref(key))}
-        />
-        <main className="main" data-screen-label={active}>
-          <Suspense fallback={<PageFallback />}>{children}</Suspense>
+      <AppFrame sidebar={<Sidebar active={active} />} top={<DemoBanner />}>
+        <main className="main" data-screen-label={active ?? undefined}>
+          <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
         </main>
-      </div>
+      </AppFrame>
 
       {modal?.type === "txn" && (
         <TxnModal
           onClose={closeModal}
           editing={modal.editing}
+          initialQuickText={modal.quickText}
           onDelete={(t: any) => t?.id != null && removeTxn(t.id)}
           onSave={(t: any) => upsertTxn(t)}
         />

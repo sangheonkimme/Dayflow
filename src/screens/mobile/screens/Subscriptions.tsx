@@ -24,8 +24,8 @@ function SubAvatar({ sub, size }: { sub: Subscription; size: number }) {
         width: size,
         height: size,
         background: subscriptionColor(sub),
-        borderColor: "rgba(0,0,0,0.06)",
-        color: "#fff",
+        borderColor: "var(--line)",
+        color: "var(--on-highlight)",
         fontWeight: 700,
         fontSize: size < 34 ? 12 : 13,
       }}

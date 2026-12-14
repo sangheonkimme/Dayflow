@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { HomePage } from "@/screens/home/HomePage";
 import { usePreferences } from "@/data/preferences";
 import { useModalStore } from "@/store/modal";
+import { useSearchStore } from "@/store/search";
 import { navKeyToHref } from "@/lib/nav";
 
 export default function DashboardHome() {
@@ -11,18 +12,18 @@ export default function DashboardHome() {
   const [tweaks, setTweak] = usePreferences();
   const openTxn = useModalStore((s) => s.openTxn);
   const openEvent = useModalStore((s) => s.openEvent);
+  const setSearchOpen = useSearchStore((s) => s.setOpen);
 
   return (
     <HomePage
       tweaks={tweaks}
       setTweak={setTweak}
-      setActive={(key) => router.push(navKeyToHref(key))}
-      setSearchOpen={() => {
-        // ⌘K 가 layout 에서 처리. 검색 토글은 Phase 5 에서 통합.
-      }}
-      openTxn={() => openTxn()}
-      openEvent={openEvent}
-      onEditTxn={openTxn}
+      onQuickEntry={(text) => openTxn(undefined, text)}
+      onSearch={() => setSearchOpen(true)}
+      onAddTxn={() => openTxn()}
+      onEditTxn={(txn) => openTxn(txn)}
+      onEditEvent={openEvent}
+      onOpenCalendar={() => router.push(navKeyToHref("calendar"))}
     />
   );
 }

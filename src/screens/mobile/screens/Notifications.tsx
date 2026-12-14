@@ -31,7 +31,6 @@ export const NotificationsScreen = ({ onBack }: { onBack: () => void }) => {
           display: "flex",
           alignItems: "center",
           gap: 12,
-          background: s.push ? "var(--mint, #e8f3e2)" : "var(--card)",
         }}
       >
         <div
@@ -39,7 +38,8 @@ export const NotificationsScreen = ({ onBack }: { onBack: () => void }) => {
           style={{
             width: 40,
             height: 40,
-            background: s.push ? "#b9e7c9" : "var(--bg-paper)",
+            background: s.push ? "var(--highlight)" : "var(--sunken)",
+            color: s.push ? "var(--on-highlight)" : "var(--ink-2)",
           }}
         >
           <Ico name="bell" size={18} />

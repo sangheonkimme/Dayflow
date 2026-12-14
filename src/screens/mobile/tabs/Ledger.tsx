@@ -1,42 +1,44 @@
-import { useState, useMemo } from "react";
-import { openTxnDetail } from "@/screens/mobile/shared/TxnDetailBridge";
+import { useMemo, useState } from "react";
 import { DOW, MONTHS } from "@/lib/date";
 import {
   useTransactions,
   groupByDay,
   inferIcon,
-  inferPayday,
   currentMonthSummary,
   monthlyTotals,
   categoryShare,
 } from "@/data/transactions";
 import { TRANSACTION_CATEGORIES } from "@/lib/categories";
+import { Amount, Badge, Card, Chip, EmptyState } from "@/components/ui";
 import { Ico } from "@/screens/mobile/shared/Ico";
-import { SectionHeader } from "@/screens/mobile/shared/SectionHeader";
 import { SwipeRow } from "@/screens/mobile/shared/SwipeRow";
-import { pressable } from "@/lib/a11y";
-import styles from "@/screens/mobile/mobile.module.css";
+import {
+  openTxnDetail,
+  toReceiptDetail,
+} from "@/screens/mobile/shared/TxnDetailBridge";
+import type { MonthBudget } from "@/screens/mobile/shared/budget";
+import styles from "./Ledger.module.css";
 
-const catColor = (c: string) => TRANSACTION_CATEGORIES[c] ?? "#c9bd9f";
+// 분류 색은 데이터(카테고리 팔레트)라 인라인 동적 값으로 쓴다.
+const catColor = (c: string): string =>
+  (TRANSACTION_CATEGORIES as Record<string, string>)[c] ?? "var(--line-strong)";
 
-export const MobileLedger = () => {
-  const [scope, setScope] = useState("all"); // all | out | in | sub | uncat
+type Scope = "all" | "out" | "in" | "sub" | "uncat";
+
+export interface MobileLedgerProps {
+  budget: MonthBudget;
+}
+
+/** 모바일 거래 탭 — 이번 달 요약 · 월별 흐름 · 분류 분석 · 날짜별 내역. */
+export const MobileLedger = ({ budget }: MobileLedgerProps) => {
+  const [scope, setScope] = useState<Scope>("all");
   const { all: ledgerTxns, remove: removeTxn } = useTransactions();
 
-  // 이번 달 요약 — PC LedgerPage 와 동일 셀렉터. 이번 달 거래가 없으면
-  // 월급(3.2M) fallback 으로 헤드라인 숫자를 유지(Home/MoneyFlow 와 동일 정책).
   const hero = useMemo(() => {
     const now = new Date();
     const m = now.getMonth();
     const summary = currentMonthSummary(ledgerTxns);
-    const paydaySum = ledgerTxns
-      .filter((t) => t.date.startsWith(summary.key) && inferPayday(t))
-      .reduce((s, t) => s + t.amount, 0);
-    const income = paydaySum || 3_200_000;
-    const expense = summary.expense;
-    const balance = income - expense;
-
-    // 전월 잔액 대비 증감률
+    // 지난달 남은 돈 대비 증감률 (PC 와 같은 기본 월급 가정).
     const prev = new Date(now.getFullYear(), m - 1, 1);
     const prevKey = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`;
     let prevIn = 0;
@@ -46,45 +48,29 @@ export const MobileLedger = () => {
       if (t.type === "in") prevIn += t.amount;
       else prevOut += Math.abs(t.amount);
     }
-    const prevBalance = (prevIn || 3_200_000) - prevOut;
+    const prevBalance = (prevIn || budget.income) - prevOut;
     const deltaPct =
       prevBalance !== 0
-        ? Math.round(((balance - prevBalance) / Math.abs(prevBalance)) * 100)
+        ? Math.round(
+            ((budget.remaining - prevBalance) / Math.abs(prevBalance)) * 100,
+          )
         : 0;
-
-    const inCount = ledgerTxns.filter(
-      (t) => t.date.startsWith(summary.key) && t.type === "in",
-    ).length;
-    const outCount = ledgerTxns.filter(
-      (t) => t.date.startsWith(summary.key) && t.type === "out",
-    ).length;
-
-    // 다음 월급일(매월 25일)까지 D-day
-    const today = now.getDate();
-    const payday =
-      today <= 25
-        ? new Date(now.getFullYear(), m, 25)
-        : new Date(now.getFullYear(), m + 1, 25);
-    const dPay = Math.max(
-      0,
-      Math.ceil(
-        (payday.getTime() - new Date(now.getFullYear(), m, today).getTime()) /
-          86_400_000,
-      ),
-    );
-
+    let inCount = 0;
+    let outCount = 0;
+    for (const t of ledgerTxns) {
+      if (!t.date.startsWith(summary.key)) continue;
+      if (t.type === "in") inCount++;
+      else outCount++;
+    }
     return {
-      monthLabel: MONTHS[m],
-      year: now.getFullYear(),
-      income,
-      expense,
-      balance,
+      label: `${now.getFullYear()}년 ${MONTHS[m] ?? ""}`,
+      income: summary.income,
+      expense: summary.expense,
       deltaPct,
       inCount,
       outCount,
-      dPay,
     };
-  }, [ledgerTxns]);
+  }, [ledgerTxns, budget.income, budget.remaining]);
 
   // 월별 추이 (만원 단위)
   const trend = useMemo(() => {
@@ -94,18 +80,13 @@ export const MobileLedger = () => {
     return { tin, tout, months, max, nowKey };
   }, [ledgerTxns]);
 
-  // 카테고리별 지출 (이번 달)
+  // 분류별 지출 (이번 달)
   const cats = useMemo(
     () => categoryShare(ledgerTxns, "expense").slice(0, 6),
     [ledgerTxns],
   );
   const catTotal = cats.reduce((a, c) => a + c.amount, 0);
-
-  // donut geometry
   const r = 42;
-  const cx = 55;
-  const cy = 55;
-  const stroke = 14;
   const C = 2 * Math.PI * r;
 
   const counts = useMemo(
@@ -119,7 +100,7 @@ export const MobileLedger = () => {
     [ledgerTxns],
   );
 
-  // 일자별 거래 그룹 — scope 필터 적용, 최근순 최대 6일.
+  // 날짜별 거래 — scope 필터, 최근순 최대 6일.
   const days = useMemo(() => {
     const scoped = ledgerTxns.filter((t) => {
       if (scope === "out") return t.type === "out";
@@ -128,29 +109,30 @@ export const MobileLedger = () => {
       if (scope === "uncat") return !t.cat || t.cat === "기타";
       return true;
     });
-    const grouped = groupByDay(scoped);
     const d = new Date();
     const todayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const out: {
+      key: string;
       date: string;
       dow: string;
       total: number;
       items: (typeof ledgerTxns)[number][];
     }[] = [];
-    let count = 0;
-    for (const [date, items] of grouped) {
-      if (count >= 6) break;
-      count++;
+    for (const [date, items] of groupByDay(scoped)) {
+      if (out.length >= 6) break;
       const dt = new Date(date);
-      const md = `${dt.getMonth() + 1}월 ${dt.getDate()}일`;
-      const dow = (date === todayKey ? "오늘 · " : "") + DOW[dt.getDay()];
-      const total = items.reduce((a, t) => a + t.amount, 0);
-      out.push({ date: md, dow, total, items: [...items] });
+      out.push({
+        key: date,
+        date: `${dt.getMonth() + 1}월 ${dt.getDate()}일`,
+        dow: (date === todayKey ? "오늘 · " : "") + DOW[dt.getDay()],
+        total: items.reduce((a, t) => a + t.amount, 0),
+        items: [...items],
+      });
     }
     return out;
   }, [ledgerTxns, scope]);
 
-  const chips: [string, string, number][] = [
+  const chips: [Scope, string, number][] = [
     ["all", "전체", counts.all],
     ["out", "지출", counts.out],
     ["in", "수입", counts.in],
@@ -158,267 +140,227 @@ export const MobileLedger = () => {
     ["uncat", "미분류", counts.uncat],
   ];
 
+  const man = (v: number) => `${Math.round(v / 10000).toLocaleString()}만`;
+
   return (
-    <>
-      {/* HERO */}
-      <div className={styles.dfmLedHero}>
-        <div className={styles.dfmLedMonth}>
-          <span>
-            <b>
-              {hero.year} · {hero.monthLabel}
-            </b>
-          </span>
-          <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <Ico name="chevL" size={12} /> {hero.monthLabel}{" "}
-            <Ico name="chevR" size={12} />
-          </span>
+    <div className={styles.wrap}>
+      {/* 이번 달 요약 */}
+      <Card as="section" padding="sm" aria-labelledby="m-led-h">
+        <div className={styles.heroHead}>
+          <h2 id="m-led-h" className={styles.heroMonth}>
+            {hero.label} · 남은 예산
+          </h2>
+          <Badge tone="highlight">
+            {budget.daysToPayday === 0
+              ? "오늘 월급날"
+              : `월급일까지 D-${budget.daysToPayday}`}
+          </Badge>
         </div>
-        <div className={styles.dfmLedBalance}>
-          <span className={styles.won}>₩</span>
-          {hero.balance.toLocaleString()}
-        </div>
-        <div className={styles.dfmLedSub}>
-          전월 대비{" "}
-          <b>
-            {hero.deltaPct > 0 ? "+" : ""}
-            {hero.deltaPct}%
-          </b>{" "}
-          · 월급일까지 D-{hero.dPay}
-        </div>
+        <p className={styles.balance}>
+          <Amount value={budget.remaining} size="2xl" />
+        </p>
+        <p className={styles.heroSub}>
+          지난달보다 {hero.deltaPct > 0 ? "+" : ""}
+          {hero.deltaPct}%
+        </p>
 
-        <div className={styles.dfmLedStats}>
-          <div className={`${styles.dfmLedStat} ${styles.in}`}>
-            <div className={styles.lbl}>수입</div>
-            <div className={styles.val}>
-              +{(hero.income / 10000).toFixed(0)}만
-            </div>
-            <div className={styles.delta}>↗ {hero.inCount}건</div>
+        <dl className={styles.stats}>
+          <div>
+            <dt>수입 {hero.inCount}건</dt>
+            <dd>
+              <Amount value={hero.income} type="in" size="md" />
+            </dd>
           </div>
-          <div className={styles.dfmLedDivider} />
-          <div className={`${styles.dfmLedStat} ${styles.out}`}>
-            <div className={styles.lbl}>지출</div>
-            <div className={styles.val}>
-              -{(hero.expense / 10000).toFixed(0)}만
-            </div>
-            <div className={styles.delta}>↘ {hero.outCount}건</div>
+          <div>
+            <dt>지출 {hero.outCount}건</dt>
+            <dd>
+              <Amount value={hero.expense} type="out" size="md" />
+            </dd>
           </div>
-        </div>
+        </dl>
 
-        <div className={styles.dfmTrend}>
-          <div className={styles.dfmTrendHead}>
+        <div className={styles.trend}>
+          <div className={styles.trendHead}>
             <span>월별 흐름 · {trend.months.length}개월</span>
-            <div className={styles.dfmTrendLegend}>
+            <span className={styles.legend}>
               <span>
-                <i style={{ background: "#b9e7c9" }} />
+                <i className={styles.swIn} />
                 수입
               </span>
               <span>
-                <i style={{ background: "#ffb38a" }} />
+                <i className={styles.swOut} />
                 지출
               </span>
-            </div>
+            </span>
           </div>
-          <div className={styles.dfmTrendBars}>
+          <div className={styles.bars} aria-hidden="true">
             {trend.months.map((m, i) => (
               <div
-                key={i}
-                className={`${styles.dfmTrendCol} ${m === trend.nowKey ? styles.now : ""}`}
+                key={m}
+                className={`${styles.col} ${m === trend.nowKey ? styles.now : ""}`}
               >
-                <div
+                <span
                   className={styles.bIn}
                   style={{ height: `${((trend.tin[i] ?? 0) / trend.max) * 100}%` }}
                 />
-                <div
+                <span
                   className={styles.bOut}
-                  style={{
-                    height: `${((trend.tout[i] ?? 0) / trend.max) * 100}%`,
-                  }}
+                  style={{ height: `${((trend.tout[i] ?? 0) / trend.max) * 100}%` }}
                 />
               </div>
             ))}
           </div>
-          <div className={styles.dfmTrendLabels}>
-            {trend.months.map((m, i) => (
-              <span key={i} className={m === trend.nowKey ? styles.now : ""}>
+          <div className={styles.barLabels} aria-hidden="true">
+            {trend.months.map((m) => (
+              <span key={m} className={m === trend.nowKey ? styles.now : ""}>
                 {m.replace("월", "")}
               </span>
             ))}
           </div>
         </div>
-      </div>
+      </Card>
 
-      {/* CATEGORY DONUT */}
-      <SectionHeader title="카테고리 분석" />
-      <div className={styles.dfmCatsCard}>
-        <div className={styles.dfmDonutWrap}>
-          <svg
-            width="110"
-            height="110"
-            viewBox="0 0 110 110"
-            style={{ transform: "rotate(-90deg)" }}
-          >
-            <circle
-              cx={cx}
-              cy={cy}
-              r={r}
-              fill="none"
-              stroke="var(--bg-paper)"
-              strokeWidth={stroke}
-            />
-            {(() => {
-              let off = 0;
-              return cats.map((c, i) => {
-                const len = catTotal > 0 ? (c.amount / catTotal) * C : 0;
-                const dashoffset = -off;
-                off += len;
-                return (
-                  <circle
-                    key={i}
-                    cx={cx}
-                    cy={cy}
-                    r={r}
-                    fill="none"
-                    stroke={catColor(c.cat)}
-                    strokeWidth={stroke}
-                    strokeDasharray={`${len} ${C - len}`}
-                    strokeDashoffset={dashoffset}
-                  />
-                );
-              });
-            })()}
-          </svg>
-          <div className={styles.dfmDonutCenter}>
-            <div>
-              <div className={styles.lbl}>총 지출</div>
-              <div className={styles.val}>
-                {(hero.expense / 10000).toFixed(0)}만
-              </div>
+      {/* 분류 분석 */}
+      <Card as="section" padding="sm" heading="분류별 지출">
+        <div className={styles.cats}>
+          <div className={styles.donut}>
+            <svg width="110" height="110" viewBox="0 0 110 110" aria-hidden="true">
+              <circle
+                cx={55}
+                cy={55}
+                r={r}
+                fill="none"
+                stroke="var(--sunken)"
+                strokeWidth={14}
+              />
+              {(() => {
+                let off = 0;
+                return cats.map((c) => {
+                  const len = catTotal > 0 ? (c.amount / catTotal) * C : 0;
+                  const dashoffset = -off;
+                  off += len;
+                  return (
+                    <circle
+                      key={c.cat}
+                      cx={55}
+                      cy={55}
+                      r={r}
+                      fill="none"
+                      stroke={catColor(c.cat)}
+                      strokeWidth={14}
+                      strokeDasharray={`${len} ${C - len}`}
+                      strokeDashoffset={dashoffset}
+                    />
+                  );
+                });
+              })()}
+            </svg>
+            <div className={styles.donutCenter}>
+              <span className={styles.donutLbl}>총 지출</span>
+              <span className={styles.donutVal}>{man(hero.expense)}</span>
             </div>
           </div>
-        </div>
-        <div className={styles.dfmCatList}>
-          {cats.length === 0 && (
-            <div
-              style={{
-                fontSize: 12,
-                color: "var(--ink-mute)",
-                padding: "8px 0",
-              }}
-            >
-              이번 달 지출 내역이 없어요
-            </div>
+          {cats.length === 0 ? (
+            <p className={styles.empty}>이번 달 지출 내역이 없어요</p>
+          ) : (
+            <ul className={styles.catList}>
+              {cats.slice(0, 5).map((c) => (
+                <li key={c.cat} className={styles.catRow}>
+                  <span
+                    className={styles.swatch}
+                    style={{ background: catColor(c.cat) }}
+                  />
+                  <span className={styles.catName}>{c.cat}</span>
+                  <span className={styles.catPct}>
+                    {catTotal > 0 ? Math.round((c.amount / catTotal) * 100) : 0}%
+                  </span>
+                  <span className={styles.catAmt}>{man(c.amount)}</span>
+                </li>
+              ))}
+            </ul>
           )}
-          {cats.slice(0, 5).map((c, i) => (
-            <div key={i} className={styles.dfmCatRow}>
-              <span
-                className={styles.swatch}
-                style={{ background: catColor(c.cat) }}
-              />
-              <span className={styles.name}>{c.cat}</span>
-              <span className={styles.pct}>
-                {catTotal > 0 ? Math.round((c.amount / catTotal) * 100) : 0}%
-              </span>
-              <span className={styles.amt}>
-                {(c.amount / 10000).toFixed(0)}만
-              </span>
-            </div>
+        </div>
+      </Card>
+
+      {/* 내역 */}
+      <section aria-labelledby="m-led-list">
+        <h2 id="m-led-list" className={styles.sectionTitle}>
+          내역
+        </h2>
+        <div className={styles.chips} role="group" aria-label="거래 필터">
+          {chips.map(([key, label, count]) => (
+            <Chip
+              key={key}
+              selected={scope === key}
+              onClick={() => setScope(key)}
+            >
+              {label}
+              <span className={styles.count}>{count}</span>
+            </Chip>
           ))}
         </div>
-      </div>
 
-      {/* TXN LIST */}
-      <SectionHeader title="거래 내역" />
+        {days.length === 0 && (
+          <EmptyState compact title="해당 조건의 거래가 없어요" />
+        )}
 
-      <div className={styles.dfmChips}>
-        {chips.map(([key, label, count]) => (
-          <button
-            key={key}
-            type="button"
-            className={`${styles.dfmChip} ${scope === key ? styles.on : ""}`}
-            onClick={() => setScope(key)}
-          >
-            {label} <span className={styles.count}>{count}</span>
-          </button>
-        ))}
-      </div>
-
-      {days.length === 0 && (
-        <div
-          className={styles.dfmCard}
-          style={{
-            padding: "24px 16px",
-            textAlign: "center",
-            fontSize: 13,
-            color: "var(--ink-mute)",
-          }}
-        >
-          해당 조건의 거래가 없어요
-        </div>
-      )}
-
-      {days.map((d, di) => (
-        <div key={di} className={styles.dfmDay}>
-          <div className={styles.dfmDayHead}>
-            <div className={styles.date}>
-              {d.date}
-              <small>{d.dow}</small>
+        {days.map((d) => (
+          <div key={d.key} className={styles.day}>
+            <div className={styles.dayHead}>
+              <span className={styles.dayDate}>
+                {d.date}
+                <small>{d.dow}</small>
+              </span>
+              <Amount value={d.total} signed className={styles.dayTotal} />
             </div>
-            <div
-              className={`${styles.total} ${d.total < 0 ? styles.expense : ""}`}
-            >
-              {d.total > 0 ? "+" : ""}
-              {d.total.toLocaleString()}
-            </div>
-          </div>
-          <div className={styles.dfmDayRows}>
-            {d.items.map((t, i) => {
-              // ReceiptSheet 는 모바일 adapted 형태(name/amt/cat)를 읽으므로
-              // 상세 열기엔 adapted 객체를, 삭제엔 실제 t.id 를 쓴다.
-              const detail = { name: t.label, amt: t.amount, cat: t.cat || "" };
-              return (
-              <SwipeRow
-                key={i}
-                actions={[
-                  {
-                    label: "수정",
-                    color: "edit",
-                    icon: "edit",
-                    onClick: () => openTxnDetail(detail),
-                  },
-                  {
-                    label: "삭제",
-                    color: "delete",
-                    icon: "trash",
-                    onClick: () => removeTxn(t.id),
-                  },
-                ]}
-              >
-                <div
-                  className={styles.dfmMoneyRow}
-                  {...pressable(() => openTxnDetail(detail))}
-                >
-                  <div className={styles.ico}>
-                    <Ico name={inferIcon(t)} size={16} />
-                  </div>
-                  <div className={styles.who}>
-                    {t.label}
-                    <small>
-                      {[t.time, t.cat].filter(Boolean).join(" · ")}
-                    </small>
-                  </div>
-                  <div
-                    className={`${styles.val} ${t.type === "in" ? styles.income : styles.expense}`}
+            <div className={styles.dayRows}>
+              {d.items.map((t) => {
+                const detail = toReceiptDetail(t);
+                return (
+                  <SwipeRow
+                    key={t.id}
+                    actions={[
+                      {
+                        label: "수정",
+                        color: "edit",
+                        icon: "edit",
+                        onClick: () => openTxnDetail(detail),
+                      },
+                      {
+                        label: "삭제",
+                        color: "delete",
+                        icon: "trash",
+                        onClick: () => removeTxn(t.id),
+                      },
+                    ]}
                   >
-                    {t.amount > 0 ? "+" : ""}
-                    {t.amount.toLocaleString()}
-                  </div>
-                </div>
-              </SwipeRow>
-              );
-            })}
+                    <button
+                      type="button"
+                      className={styles.row}
+                      onClick={() => openTxnDetail(detail)}
+                    >
+                      <span className={styles.ico} aria-hidden="true">
+                        <Ico name={inferIcon(t)} size={16} />
+                      </span>
+                      <span className={styles.who}>
+                        <span className={styles.whoName}>{t.label}</span>
+                        <small>
+                          {[t.time, t.cat, t.pay].filter(Boolean).join(" · ")}
+                        </small>
+                      </span>
+                      <Amount
+                        value={t.amount}
+                        type={t.type === "in" ? "in" : "out"}
+                        className={styles.val}
+                      />
+                    </button>
+                  </SwipeRow>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      ))}
-    </>
+        ))}
+      </section>
+    </div>
   );
 };

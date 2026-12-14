@@ -1,0 +1,57 @@
+/* Chip — docs/redesign-2026-12.md §4. */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  margin: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-snug);
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    color 0.12s;
+}
+.chip:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+.chip:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.chip > svg {
+  flex: none;
+}
+
+.selected {
+  background: var(--highlight);
+  border-color: var(--ink);
+  color: var(--on-highlight);
+  font-weight: var(--weight-semibold);
+}
+
+/* ---- 크기 ---- */
+.md {
+  height: 44px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-base);
+}
+.sm {
+  height: 36px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+}

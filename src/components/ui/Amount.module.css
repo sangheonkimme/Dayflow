@@ -1,0 +1,49 @@
+/* Amount — docs/redesign-2026-12.md §3.1 · §4.
+   지출·중립은 부모 글자색을 그대로 쓴다(보통 --ink). 수입만 --income. */
+
+.amount {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.income {
+  color: var(--income);
+}
+
+/* ---- 크기 (§3.2 토큰) ---- */
+.xs {
+  font-size: var(--text-xs);
+}
+.sm {
+  font-size: var(--text-sm);
+}
+.base {
+  font-size: var(--text-base);
+}
+.md {
+  font-size: var(--text-md);
+}
+.lg {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+.xl {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-xl);
+  line-height: var(--leading-snug);
+}
+.xxl {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-2xl);
+  line-height: var(--leading-tight);
+}
+.hero {
+  font-size: var(--text-hero);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-hero);
+  line-height: var(--leading-tight);
+}

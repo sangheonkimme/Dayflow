@@ -15,11 +15,18 @@
      의미가 있었고, Shell 모듈화 이후 그 범위의 사이드바 변환은 일시적으로
      누락된 상태(추후 Shell.module.css 미디어쿼리로 보충 예정).
 
+   리디자인 정리 (2026-12, docs/redesign-2026-12.md §3):
+   - 값은 §3 토큰으로. 기본 규칙과 값이 같아진 오버라이드는 지웠다.
+   - 화면이 CSS Module 로 옮겨 가 더 이상 맞는 요소가 없는 글로벌 셀렉터
+     (.money-*, .notes-*, .sticky, .settings-*, .setting-*, .set-input,
+     .salary-*, .pg-*, .payslip-*, .pin-*, .desk-pile-row, .timer-circle,
+     .timer-time, .switch*, .num-stepper, .sticky-close, .big-cell.has-events)
+     는 지웠다. 특히 .sticky 는 Tailwind 유틸리티와 이름이 겹쳐 위험했다.
+
    여기에 남는 규칙은 **여전히 글로벌인** styles.css / pages.css 의
-   페이지 chrome 클래스 (.app, .main, .topbar h1 등 일부 글로벌, .grid,
-   .col-*, .stats-grid, .page-head, .page-title, .txn-*, .salary-*,
-   .settings-*, .big-cell, .big-cal-*, .pin-cards, .timer-*, .sticky,
-   .notes-board, .filter-tabs, .bars 등) 의 모바일 오버라이드.
+   페이지 chrome 클래스 (.app, .main, .grid, .col-*, .card-pad, .tag,
+   .section-h, .page-head, .page-title, .stats-grid, .txn-*, .big-cal-*,
+   .big-cell*, .filter-tab*, .bars, .timer-btn, .icon-btn) 의 모바일 오버라이드.
 
    Breakpoints:
      - Tablet:  ≤ 900px
@@ -28,35 +35,30 @@
 
 /* ---------- TABLET (≤ 900px) ---------- */
 @media (max-width: 900px) {
-  /* App shell becomes single-column with bottom nav */
+  /* App shell becomes single-column */
   .app {
     grid-template-columns: 1fr;
-    padding-bottom: 76px; /* space for bottom nav */
   }
 
   /* Main area */
   .main {
-    padding: 16px 14px 24px;
+    padding: var(--space-4) var(--space-4) var(--space-6);
   }
 
   /* Page heads */
   .page-head {
     flex-direction: column;
     align-items: stretch;
-    gap: 12px;
-  }
-  .page-title {
-    font-size: 24px;
+    gap: var(--space-3);
   }
   .page-title .hand-sub {
-    font-size: 17px;
     display: block;
     margin-left: 0;
   }
 
   /* Grid collapses to 1 col */
   .grid {
-    gap: 14px;
+    gap: var(--space-4);
   }
   .col-12,
   .col-9,
@@ -72,102 +74,15 @@
   /* Stats */
   .stats-grid {
     grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
   }
   .stat-card .val {
-    font-size: 18px;
-  }
-
-  /* Money summary */
-  .money-summary {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-  .money-stat {
-    padding: 10px 12px;
-  }
-  .money-stat .val {
-    font-size: 16px;
+    font-size: var(--text-lg);
   }
 
   /* Cards */
   .card-pad {
-    padding: 16px;
-  }
-  .notes-card {
-    padding: 18px 16px 22px;
-    border-radius: 16px;
-  }
-
-  /* Sticky notes wrap */
-  .sticky {
-    width: 100%;
-    max-width: 280px;
-    min-height: 170px;
-  }
-  .notes-board {
-    gap: 14px;
-    justify-content: center;
-  }
-
-  /* Settings */
-  .settings-layout {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-  .settings-nav {
-    position: static;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding: 6px;
-    gap: 4px;
-  }
-  .settings-nav::-webkit-scrollbar {
-    display: none;
-  }
-  .settings-nav-item {
-    flex-shrink: 0;
-    padding: 8px 12px;
-    min-width: max-content;
-  }
-  .settings-nav-item small {
-    display: none;
-  }
-  .settings-nav-item .ico {
-    display: none;
-  }
-  .settings-group {
-    padding: 18px 16px;
-  }
-  .setting-row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-  }
-  .setting-control {
-    width: 100%;
-  }
-  .set-input {
-    width: 100%;
-    min-width: 0;
-  }
-
-  /* Salary calc */
-  .salary-layout {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-  .salary-card {
-    padding: 18px 16px;
-  }
-  .pg-amount {
-    font-size: 18px;
-  }
-  .payslip-net {
-    padding: 18px 20px;
-  }
-  .payslip-net b {
-    font-size: 22px;
+    padding: var(--space-4);
   }
 
   /* Big calendar shrinks */
@@ -175,52 +90,36 @@
     grid-auto-rows: minmax(60px, 1fr);
   }
   .big-cell {
-    padding: 4px;
-  }
-  .big-cell-num {
-    font-size: 11px;
-  }
-  .big-event {
-    font-size: 9px;
-    padding: 1px 4px;
-    overflow: hidden;
+    padding: var(--space-1);
   }
   .big-event-time {
     display: none;
   }
   .big-dow {
-    padding: 6px 4px;
-    font-size: 10px;
+    padding: var(--space-2) var(--space-1);
   }
 
   /* Txn rows */
   .txn-group {
     grid-template-columns: 1fr;
-    gap: 8px;
+    gap: var(--space-2);
   }
   .txn-date {
     padding-top: 0;
-    padding-bottom: 4px;
-    border-bottom: 1px dashed var(--line);
+    padding-bottom: var(--space-1);
+    border-bottom: 1px solid var(--line);
   }
   .txn {
-    gap: 8px;
-    padding: 10px 4px;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-1);
   }
   .txn-label {
-    font-size: 13px;
+    font-size: var(--text-sm);
     min-width: 0;
     flex: 1;
   }
-  .txn-label small {
-    font-size: 11px;
-  }
   .txn-amount {
-    font-size: 12px;
-  }
-  .tag {
-    font-size: 9px;
-    padding: 1px 6px;
+    font-size: var(--text-sm);
   }
 
   /* Filter tabs */
@@ -228,42 +127,25 @@
     flex-shrink: 0;
   }
   .filter-tab {
-    padding: 4px 9px;
-    font-size: 11px;
-  }
-
-  /* Pin board */
-  .pin-cards {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  /* Timer cards */
-  .timer-circle {
-    width: 140px;
-    height: 140px;
-  }
-  .timer-time {
-    font-size: 26px;
+    padding: 0 var(--space-2);
+    font-size: var(--text-xs);
   }
 
   /* Section h */
   .section-h h2 {
-    font-size: 14px;
+    font-size: var(--text-base);
   }
 }
 
 /* ---------- MOBILE (≤ 640px) ---------- */
 @media (max-width: 640px) {
   .main {
-    padding: 14px 12px 20px;
+    padding: var(--space-3) var(--space-3) var(--space-5);
   }
 
-  /* Smaller hero text */
+  /* Smaller page title */
   .page-title {
-    font-size: 20px;
-  }
-  .page-title .hand-sub {
-    font-size: 15px;
+    font-size: var(--text-lg);
   }
 
   /* Stats single column */
@@ -273,133 +155,34 @@
 
   /* Card padding */
   .card-pad {
-    padding: 14px 12px;
-  }
-  .settings-group {
-    padding: 14px 14px;
-  }
-  .salary-card {
-    padding: 14px 14px;
+    padding: var(--space-4) var(--space-3);
   }
 
-  /* Sticky notes full width */
-  .sticky {
-    max-width: 100%;
-  }
-
-  /* Big calendar — render as agenda style */
+  /* Big calendar — dates only */
   .big-cal-grid {
     grid-auto-rows: minmax(48px, 1fr);
   }
   .big-cell-events {
     display: none;
   }
-  .big-cell.has-events::after {
-    content: "";
-    position: absolute;
-    bottom: 4px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 4px;
-    height: 4px;
-    background: var(--red);
-    border-radius: 50%;
-  }
-  .big-cell {
-    position: relative;
-  }
 
   /* Bars chart shrinks */
   .bars {
     height: 80px;
-  }
-  .bars-axis {
-    font-size: 8px;
-  }
-
-  /* Pin board single col */
-  .pin-cards {
-    grid-template-columns: 1fr;
-  }
-  .desk-pile-row {
-    grid-template-columns: 1fr;
-  }
-
-  /* Salary inputs stack */
-  .salary-input-wrap input {
-    font-size: 14px;
-    height: 40px;
-  }
-  .pg-amount {
-    font-size: 16px;
-  }
-  .payslip-net b {
-    font-size: 19px;
-  }
-  .payslip-net span {
-    font-size: 14px;
-  }
-  .pg-row,
-  .pg-row.sub {
-    font-size: 11.5px;
-    padding: 5px 2px;
-  }
-  .pg-row-head {
-    font-size: 13px;
-  }
-
-  /* Money summary tighter */
-  .money-stat {
-    padding: 10px;
-  }
-  .money-stat .val {
-    font-size: 14px;
-  }
-  .money-stat .lbl {
-    font-size: 10px;
-  }
-}
-
-/* Landscape phones — smaller timer */
-@media (max-width: 900px) and (max-height: 480px) and (orientation: landscape) {
-  .timer-circle {
-    width: 120px;
-    height: 120px;
   }
 }
 
 /* Touch-friendly sizing on coarse pointers */
 @media (pointer: coarse) {
   .timer-btn,
-  .icon-btn,
-  .settings-nav-item {
+  .icon-btn {
     min-height: 44px;
-  }
-  .switch {
-    width: 46px;
-    height: 26px;
-  }
-  .switch-thumb {
-    width: 22px;
-    height: 22px;
-  }
-  .switch.on .switch-thumb {
-    transform: translateX(20px);
-  }
-  .num-stepper button {
-    width: 36px;
-    height: 36px;
   }
   /* Reveal hover-only edit buttons on touch */
   .txn-edit-btn,
   .upc-edit-btn,
   .cal-event-edit-btn {
     opacity: 0.5;
-  }
-  .pin-close,
-  .sticky-close,
-  .pin-copy {
-    opacity: 0.6;
   }
   /* .task-del moved to Checklist.module.css (Phase 4b) */
 }

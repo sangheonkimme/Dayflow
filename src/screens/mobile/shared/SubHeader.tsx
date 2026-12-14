@@ -1,25 +1,27 @@
-import { Ico } from "@/screens/mobile/shared/Ico";
+import type { ReactNode } from "react";
+import { Icon } from "@/components/Icon";
 import styles from "@/screens/mobile/mobile.module.css";
 
-export const SubHeader = ({ title, onBack, action }: any) => {
-  return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 10,
-        marginBottom: 14,
-      }}
+/** 스택 화면 머리줄 — 뒤로 버튼 + 제목(h1) + 오른쪽 액션. */
+export const SubHeader = ({
+  title,
+  onBack,
+  action,
+}: {
+  title: ReactNode;
+  onBack: () => void;
+  action?: ReactNode;
+}) => (
+  <header className={styles.dfmSubHead}>
+    <button
+      type="button"
+      className={styles.dfmIconBtn}
+      onClick={onBack}
+      aria-label="뒤로"
     >
-      <button className={styles.dfmIconBtn} onClick={onBack} aria-label="뒤로">
-        <Ico name="chevL" size={18} />
-      </button>
-      <b style={{ flex: 1, fontSize: 17, letterSpacing: "-0.01em" }}>{title}</b>
-      {action}
-    </div>
-  );
-};
-
-// ────────────────────────────────────────────────
-// SUBSCRIPTIONS — 구독 관리
-// ────────────────────────────────────────────────
+      <Icon name="chevronLeft" size={20} />
+    </button>
+    <h1 className={styles.dfmSubTitle}>{title}</h1>
+    {action}
+  </header>
+);

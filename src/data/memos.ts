@@ -10,6 +10,7 @@ import {
   useRepositoryQuery,
   type RepositoryQueryView,
 } from "@/data/useRepositoryQuery";
+import { seedDay, toKoMonthDay, toMonthDot } from "@/data/seed-clock";
 
 // ─────────────────────────────────────────────
 // Folder + seed types
@@ -20,6 +21,9 @@ export interface MemoFolder {
   icon: string;
   color?: string;
 }
+
+// 데모(mock) 전용 — 날짜 라벨은 오늘 기준으로 계산한다.
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"] as const;
 
 export const MEMO_SEEDS: MemoDoc[] = [
   {
@@ -117,7 +121,7 @@ export const MEMO_SEEDS: MemoDoc[] = [
     tags: ["기획", "아이디어"],
     starred: false,
     pinned: false,
-    updated: "월요일",
+    updated: WEEKDAYS[seedDay(-4).getDay()] + "요일",
     word: 256,
     excerpt: "타겟: 20-30대 직장인. 핵심 가치: 일과 삶의 분리…",
     body: `# 신규 프로젝트 — 아이디어 노트
@@ -167,10 +171,10 @@ export const MEMO_SEEDS: MemoDoc[] = [
     tags: ["가족", "선물"],
     starred: false,
     pinned: false,
-    updated: "11.20",
+    updated: toMonthDot(seedDay(-24)),
     word: 84,
     excerpt: "캐시미어 머플러? 안마의자는 부담스럽고…",
-    body: `# 엄마 생신 (12월 14일)
+    body: `# 엄마 생신 (${toKoMonthDay(seedDay(13))})
 
 ## 후보
 - 캐시미어 머플러 (베이지 / 카멜)
@@ -187,7 +191,7 @@ export const MEMO_SEEDS: MemoDoc[] = [
     tags: ["커리어"],
     starred: false,
     pinned: false,
-    updated: "11.18",
+    updated: toMonthDot(seedDay(-26)),
     word: 402,
     excerpt: "본인 소개, 강점/약점, 갈등 해결 사례, 실패 경험…",
     body: `# 인터뷰 준비

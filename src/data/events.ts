@@ -10,17 +10,19 @@ import {
   useRepositoryQuery,
   type RepositoryQueryView,
 } from "@/data/useRepositoryQuery";
+import { nextSeedPayday, seedYmd, toYmd } from "@/data/seed-clock";
 
 // ─────────────────────────────────────────────
 // Seeds
 // ─────────────────────────────────────────────
-const m = (day: number) => `2026-05-${String(day).padStart(2, "0")}`;
+// 데모(mock) 전용 — 오늘 기준으로 앞뒤에 분포한다. 앞으로 14일 안에 5~6건.
+const d = seedYmd;
 
 export const EVENT_SEEDS: CalendarEvent[] = [
   {
     id: "ev-1",
     title: "팀 스탠드업",
-    date: m(2),
+    date: d(-6),
     startTime: "15:00",
     endTime: "15:30",
     cat: "업무",
@@ -29,7 +31,7 @@ export const EVENT_SEEDS: CalendarEvent[] = [
   {
     id: "ev-2",
     title: "저녁 약속 — 한강",
-    date: m(2),
+    date: d(-6),
     startTime: "19:00",
     cat: "개인",
     color: "var(--ink)",
@@ -37,7 +39,7 @@ export const EVENT_SEEDS: CalendarEvent[] = [
   {
     id: "ev-3",
     title: "필라테스",
-    date: m(3),
+    date: d(-3),
     startTime: "07:00",
     cat: "운동",
     color: "#8ec0d6",
@@ -46,7 +48,7 @@ export const EVENT_SEEDS: CalendarEvent[] = [
   {
     id: "ev-4",
     title: "디자인 리뷰",
-    date: m(7),
+    date: d(1),
     startTime: "14:00",
     endTime: "15:00",
     cat: "업무",
@@ -56,7 +58,7 @@ export const EVENT_SEEDS: CalendarEvent[] = [
   {
     id: "ev-5",
     title: "저녁 약속",
-    date: m(7),
+    date: d(4),
     startTime: "19:00",
     endTime: "21:00",
     cat: "개인",
@@ -66,7 +68,7 @@ export const EVENT_SEEDS: CalendarEvent[] = [
   {
     id: "ev-6",
     title: "월급 입금",
-    date: m(12),
+    date: toYmd(nextSeedPayday()),
     cat: "금융",
     color: "#4a8d5a",
     place: "(주)디자인하우스",
@@ -74,7 +76,7 @@ export const EVENT_SEEDS: CalendarEvent[] = [
   {
     id: "ev-7",
     title: "치과 예약",
-    date: m(15),
+    date: d(6),
     startTime: "10:30",
     cat: "개인",
     color: "var(--ink)",
@@ -83,7 +85,7 @@ export const EVENT_SEEDS: CalendarEvent[] = [
   {
     id: "ev-8",
     title: "팀 워크샵",
-    date: m(21),
+    date: d(10),
     allDay: true,
     cat: "업무",
     color: "var(--red)",
@@ -92,7 +94,7 @@ export const EVENT_SEEDS: CalendarEvent[] = [
   {
     id: "ev-9",
     title: "엄마 생신",
-    date: m(24),
+    date: d(13),
     cat: "개인",
     color: "#e89aac",
     place: "본가",
@@ -100,7 +102,7 @@ export const EVENT_SEEDS: CalendarEvent[] = [
   {
     id: "ev-10",
     title: "포트폴리오 마감",
-    date: m(28),
+    date: d(21),
     startTime: "23:59",
     cat: "업무",
     color: "var(--red)",

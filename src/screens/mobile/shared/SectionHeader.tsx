@@ -1,21 +1,24 @@
+import type { ReactNode } from "react";
 import styles from "@/screens/mobile/mobile.module.css";
-import { pressable } from "@/lib/a11y";
 
-export const SectionHeader = ({ title, action, onAction }: any) => {
-  return (
-    <div className={styles.dfmSectionH}>
-      <h3>{title}</h3>
-      {action && (
-        <span
-          className={styles.more + (onAction ? " " + styles.clickable : "")}
-          {...(onAction ? pressable(onAction) : {})}
-          style={onAction ? { cursor: "pointer" } : undefined}
-        >
+export const SectionHeader = ({
+  title,
+  action,
+  onAction,
+}: {
+  title: ReactNode;
+  action?: ReactNode;
+  onAction?: () => void;
+}) => (
+  <div className={styles.dfmSectionH}>
+    <h2>{title}</h2>
+    {action &&
+      (onAction ? (
+        <button type="button" className={styles.more} onClick={onAction}>
           {action} →
-        </span>
-      )}
-    </div>
-  );
-};
-
-// ───────── Swipe-actions row (iOS pattern) ─────────
+        </button>
+      ) : (
+        <span className={styles.more}>{action}</span>
+      ))}
+  </div>
+);
