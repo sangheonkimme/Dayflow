@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/Icon";
-import { Button, Card, Chip, EmptyState, Field, IconButton } from "@/components/ui";
+import { Button, Card, EmptyState, Field, IconButton } from "@/components/ui";
 import { toLocalYmd } from "@/lib/date";
 import { useDraftField } from "@/lib/useDraftField";
 import type { StickyColor, StickyNote } from "@/types";
@@ -261,14 +261,15 @@ export function DailyLogCard({ className, onBoard }: DailyLogCardProps) {
         aria-label="오늘 기분"
       >
         {MOODS.map((m) => (
-          <Chip
+          <button
             key={m.value}
-            size="sm"
-            selected={mood === m.value}
+            type="button"
+            className={styles.mood}
+            aria-pressed={mood === m.value}
             onClick={() => setMood(m.value)}
           >
             {m.label}
-          </Chip>
+          </button>
         ))}
       </div>
       {onBoard ? (

@@ -43,7 +43,6 @@
   border-radius: var(--radius-sm);
   background: var(--surface);
   box-shadow: var(--shadow-paper);
-  container-type: inline-size;
 }
 .paperHead {
   display: flex;
@@ -287,23 +286,42 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  container-type: inline-size;
 }
 
-/* 기분 6개를 고르게 편다 — 좁으면 3개씩 두 줄, 넓으면 한 줄. (한 개만 다음 줄로 떨어지지 않게) */
+/* 기분 6개 — 작은 알약을 한 줄에. 칸은 고르게 나누되 56px 를 넘지 않는다(넓은 종이에서 늘어지지 않게). */
 .moodPick {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 56px));
   gap: var(--space-1);
   margin-bottom: var(--space-3);
 }
-.moodPick > * {
-  justify-content: center;
+.mood {
+  min-width: 0;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
 }
-@container (min-width: 400px) {
-  .moodPick {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
+.mood:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.mood[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--highlight);
+  color: var(--on-highlight);
+  font-weight: var(--weight-bold);
+}
+.mood:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 /* 줄 노트 — 종이에 바로 적는다. 줄 간격(24px)과 밑줄 간격을 맞춘다. */
@@ -423,6 +441,11 @@
   .stickyClose,
   .pinActions {
     opacity: 1;
+  }
+  /* 손가락으로 누를 수 있는 높이 */
+  .mood {
+    height: 36px;
+    font-size: var(--text-sm);
   }
   /* iOS 는 16px 보다 작은 입력에 포커스하면 화면을 확대한다. */
   .stickyTitle,
