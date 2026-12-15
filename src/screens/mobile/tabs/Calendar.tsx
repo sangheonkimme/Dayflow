@@ -3,6 +3,7 @@ import { Icon } from "@/components/Icon";
 import { Badge, Button, EmptyState, IconButton } from "@/components/ui";
 import { useEvents } from "@/data/events";
 import { DOW, MONTHS } from "@/lib/date";
+import { expandEvents } from "@/lib/event-occurrences";
 import type { CalendarEvent } from "@/types";
 import styles from "./Calendar.module.css";
 
@@ -39,17 +40,19 @@ export const MobileCalendar = ({
 
   const eventsByDay = useMemo(() => {
     const map = new Map<number, CalendarEvent[]>();
-    for (const ev of events) {
-      if (!ev.date.startsWith(monthPrefix)) continue;
-      const day = Number(ev.date.slice(8, 10));
+    // 반복 일정(매일·매주·매월)은 이 달의 발생일마다 한 번씩 넣는다.
+    const from = `${monthPrefix}01`;
+    const to = `${monthPrefix}${pad2(daysInMonth)}`;
+    for (const { event, date: day8 } of expandEvents(events, from, to)) {
+      const day = Number(day8.slice(8, 10));
       const list = map.get(day);
-      if (list) list.push(ev);
-      else map.set(day, [ev]);
+      if (list) list.push(event);
+      else map.set(day, [event]);
     }
     for (const list of map.values())
       list.sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
     return map;
-  }, [events, monthPrefix]);
+  }, [events, monthPrefix, daysInMonth]);
 
   // 달력 칸 — 앞뒤 달 날짜는 자리만 채우고 누를 수 없다.
   const cells = useMemo(() => {

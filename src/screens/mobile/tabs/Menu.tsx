@@ -6,9 +6,13 @@ import { useAuth } from "@/data/auth";
 import { useUserPlan } from "@/data/plan/useUserPlan";
 import { useSubscriptions, monthlyTotal } from "@/data/subscriptions";
 import { formatWon } from "@/lib/format";
+import { usePreferences } from "@/data/preferences";
+import type { Tweaks } from "@/types";
+
+type PaydayType = NonNullable<Tweaks["paydayType"]>;
 import styles from "./Menu.module.css";
 
-type MenuRoute = "subs" | "theme";
+type MenuRoute = "subs" | "theme" | "salary" | "loan";
 
 export interface MobileMenuProps {
   onNavigate: (route: MenuRoute) => void;
@@ -69,6 +73,7 @@ export const MobileMenu = ({ onNavigate, onProfile }: MobileMenuProps) => {
           <li className={`${styles.row} ${styles.rowStatic}`}>
             <RowBody icon="bell" title="알림" sub="결제일 · 일정 알림은 준비 중이에요" />
           </li>
+            <PaydayRow />
         </ul>
       </section>
 
@@ -101,17 +106,73 @@ export const MobileMenu = ({ onNavigate, onProfile }: MobileMenuProps) => {
               </li>
             </>
           )}
-          {/* 연봉 계산기는 모바일 화면이 없다(/dashboard/* 는 모바일에서 이 앱으로 열린다). */}
-          <li className={`${styles.row} ${styles.rowStatic}`}>
-            <RowBody
-              icon="coin"
-              title="연봉 계산기"
-              sub="실수령액 · 4대 보험 — PC 화면에서 쓸 수 있어요"
-            />
+          <li>
+            <button
+              type="button"
+              className={styles.row}
+              onClick={() => onNavigate("salary")}
+            >
+              <RowBody icon="coin" title="연봉 계산기" sub="실수령액 · 4대 보험" />
+              <Icon name="chevronRight" size={16} />
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              className={styles.row}
+              onClick={() => onNavigate("loan")}
+            >
+              <RowBody
+                icon="calculator"
+                title="대출 이자 계산기"
+                sub="월 상환액 · 총 이자"
+              />
+              <Icon name="chevronRight" size={16} />
+            </button>
           </li>
         </ul>
       </section>
     </div>
+  );
+};
+
+// 월급일 — 홈의 남은 예산(D-day · 하루 사용 가능 금액)이 이 날짜로 계산된다.
+// PC 환경설정(가계부 설정)과 같은 값을 쓴다.
+const PAYDAY_DAYS = Array.from({ length: 30 }, (_, i) => i + 2); // 2~31일
+
+const PaydayRow = () => {
+  const [tweaks, setTweak] = usePreferences();
+  const value =
+    tweaks.paydayType === "fixed"
+      ? `d:${tweaks.payday ?? 25}`
+      : (tweaks.paydayType ?? "");
+  const onChange = (next: string) => {
+    if (next.startsWith("d:")) {
+      setTweak("paydayType", "fixed");
+      setTweak("payday", Number(next.slice(2)));
+    } else {
+      setTweak("paydayType", next === "" ? undefined : (next as PaydayType));
+    }
+  };
+  return (
+    <li className={`${styles.row} ${styles.rowStatic}`}>
+      <RowBody icon="wallet" title="월급일" sub="홈의 남은 예산을 이 날짜로 계산해요" />
+      <select
+        className={styles.select}
+        aria-label="월급일"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        <option value="">기록으로 추정</option>
+        <option value="firstDay">매월 1일</option>
+        {PAYDAY_DAYS.map((d) => (
+          <option key={d} value={`d:${d}`}>
+            매월 {d}일
+          </option>
+        ))}
+        <option value="lastDay">매월 말일</option>
+      </select>
+    </li>
   );
 };
 

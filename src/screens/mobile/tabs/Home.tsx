@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { useTransactions, recent as selectRecent } from "@/data/transactions";
-import { useEvents, upcoming as selectUpcoming } from "@/data/events";
+import { useEvents } from "@/data/events";
+import { expandEvents } from "@/lib/event-occurrences";
+import { DailyLogCard, PinnedInfoCard } from "@/screens/home/StickyNotes";
 import { useSubscriptions } from "@/data/subscriptions";
 import { useChecklist } from "@/data/checklist";
 import { useStickyNotes } from "@/data/sticky-notes";
@@ -88,17 +90,17 @@ export const MobileHome = ({
   const upcomingItems = useMemo<UpcomingItem[]>(() => {
     const t0 = startOfToday();
     const endKey = toKey(new Date(t0.getTime() + (UPCOMING_DAYS - 1) * DAY_MS));
-    const evs: UpcomingItem[] = selectUpcoming(events, 50, t0)
-      .filter((e) => e.date <= endKey)
-      .map((e) => ({
+    const evs: UpcomingItem[] = expandEvents(events, toKey(t0), endKey).map(
+      ({ event: e, date }) => ({
         kind: "event",
         event: e,
-        key: `e-${e.id}`,
-        date: e.date,
+        key: `e-${e.id}-${date}`,
+        date,
         sortTime: e.allDay ? "" : (e.startTime ?? ""),
         title: e.title,
         meta: e.allDay || !e.startTime ? "종일" : e.startTime,
-      }));
+      }),
+    );
     const bills: UpcomingItem[] = subs
       .filter((s) => s.status === "active")
       .flatMap((s) => {
@@ -435,6 +437,10 @@ export const MobileHome = ({
           )}
         </div>
       </Card>
+
+      {/* PC 홈의 "내 보드"에 있는 두 가지 — 모바일에서는 홈 끝에 카드로 둔다. */}
+      <DailyLogCard />
+      <PinnedInfoCard />
     </div>
   );
 };

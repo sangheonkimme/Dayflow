@@ -95,3 +95,21 @@
 .group > li + li {
   border-top: 1px solid var(--line);
 }
+
+/* 행 오른쪽의 선택 상자(월급일) — 폰의 기본 선택기를 그대로 쓴다. 16px: iOS 확대 방지 */
+.select {
+  flex-shrink: 0;
+  max-width: 46%;
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.select:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

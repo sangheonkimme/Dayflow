@@ -1,4 +1,5 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { IconButton } from "@/components/ui";
 import { useAuth } from "@/data/auth";
@@ -6,6 +7,7 @@ import { useUserPlan } from "@/data/plan/useUserPlan";
 import { useTransactions } from "@/data/transactions";
 import { pricePerPeriodLabel, TRIAL_DAYS } from "@/lib/payments/pricing";
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
+import { DeleteAccountModal } from "@/screens/settings/DeleteAccountModal";
 import {
   buildTransactionsCsv,
   exportFilename,
@@ -35,6 +37,10 @@ export const ProfileScreen = ({
   const { user, signOut } = useAuth();
   const { isPro, isLoading: planLoading } = useUserPlan();
   const mode = useDataModeStore((s) => s.mode);
+  const router = useRouter();
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  // 데모(시드) 모드에는 지울 계정이 없다.
+  const canDelete = !!user && mode !== "mock";
   const { all: txns } = useTransactions();
   const name = user?.displayName || user?.email?.split("@")[0] || "나";
   const email = user?.email ?? "";
@@ -198,7 +204,29 @@ export const ProfileScreen = ({
             <RowBody icon="logout" title="로그아웃" />
           </button>
         </li>
+        {canDelete && (
+          <li>
+            <button
+              type="button"
+              className={`${styles.row} ${styles.danger}`}
+              onClick={() => setDeleteOpen(true)}
+            >
+              <RowBody
+                icon="trash"
+                title="계정 삭제"
+                sub="모든 기록이 지워지고 되돌릴 수 없어요"
+              />
+            </button>
+          </li>
+        )}
       </ul>
+
+      {deleteOpen && (
+        <DeleteAccountModal
+          onClose={() => setDeleteOpen(false)}
+          onDeleted={() => router.replace("/")}
+        />
+      )}
     </div>
   );
 };

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useState, type ReactNode } from "react";
+import { Suspense, lazy, useCallback, useState, type ReactNode } from "react";
 
 import styles from "@/screens/mobile/mobile.module.css";
 import { useAuth } from "@/data/auth";
@@ -32,6 +32,14 @@ import { SubscriptionsScreen } from "@/screens/mobile/screens/Subscriptions";
 import { ProfileScreen } from "@/screens/mobile/screens/Profile";
 import { ThemeScreen } from "@/screens/mobile/screens/Theme";
 import { MemoDetailScreen } from "@/screens/mobile/screens/MemoDetail";
+
+// 계산기는 메뉴에서 들어갈 때만 내려받는다.
+const SalaryCalcPage = lazy(() =>
+  import("@/screens/salary/SalaryCalcPage").then((m) => ({ default: m.SalaryCalcPage })),
+);
+const LoanCalcPage = lazy(() =>
+  import("@/screens/loan/LoanSearch").then((m) => ({ default: m.LoanCalcPage })),
+);
 import { useSheetPresence } from "@/screens/mobile/sheets/useSheet";
 import { TxnDetailSheet } from "@/screens/mobile/sheets/TxnDetailSheet";
 import { AddTxnSheet } from "@/screens/mobile/sheets/AddTxnSheet";
@@ -50,7 +58,7 @@ import { ChangePasswordSheet } from "@/screens/mobile/sheets/ChangePasswordSheet
 
 type MobileTab = "home" | "ledger" | "calendar" | "memo";
 /** 프로필 버튼으로 들어가는 스택 화면. "menu" 가 스택의 뿌리. */
-type StackRoute = "menu" | "subs" | "profile" | "theme";
+type StackRoute = "menu" | "subs" | "profile" | "theme" | "salary" | "loan";
 type MobileRoute = MobileTab | StackRoute;
 
 const TABS: readonly MobileTab[] = ["home", "ledger", "calendar", "memo"];
@@ -227,6 +235,18 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
     );
   } else if (stackTop === "theme") {
     page = <ThemeScreen onBack={popStack} />;
+  } else if (stackTop === "salary" || stackTop === "loan") {
+    // 계산기는 PC 화면을 그대로 쓴다(자체 제목·반응형 배치를 갖고 있다).
+    page = (
+      <>
+        <SubHeader title="도구" onBack={popStack} />
+        <div className={styles.dfmToolPage}>
+          <Suspense fallback={null}>
+            {stackTop === "salary" ? <SalaryCalcPage /> : <LoanCalcPage />}
+          </Suspense>
+        </div>
+      </>
+    );
   } else if (stackTop === "menu") {
     page = (
       <>
