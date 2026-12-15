@@ -306,3 +306,19 @@
   flex-shrink: 0;
   font-size: var(--text-base);
 }
+
+/* 본문 속 글자 버튼 — 44px 높이를 지키려고 inline-flex */
+.inlineLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

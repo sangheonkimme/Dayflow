@@ -1,8 +1,42 @@
-import { useState, useRef } from "react";
-import { SwipeIcon } from "@/screens/mobile/shared/SwipeIcon";
+import {
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  type TouchEvent as ReactTouchEvent,
+} from "react";
+import { Icon } from "@/components/Icon";
 import styles from "@/screens/mobile/mobile.module.css";
 
-const ACT_CLASS: Record<string, string | undefined> = {
+export type SwipeActionColor =
+  | "delete"
+  | "edit"
+  | "neutral"
+  | "yellow"
+  | "pink"
+  | "blue"
+  | "mint"
+  | "red";
+
+export interface SwipeAction {
+  label: string;
+  color?: SwipeActionColor;
+  /** Icon 이름 */
+  icon?: string;
+  onClick: () => void;
+}
+
+export interface SwipeRowProps {
+  children: ReactNode;
+  /** 동작 하나(삭제)만 둘 때 */
+  onDelete?: () => void;
+  /** 여러 동작. 마지막 동작이 끝까지 밀었을 때 실행된다. */
+  actions?: SwipeAction[];
+  actionLabel?: string;
+  revealWidth?: number;
+}
+
+const ACT_CLASS: Record<SwipeActionColor, string | undefined> = {
   delete: styles.actDelete,
   edit: styles.actEdit,
   neutral: styles.actNeutral,
@@ -19,16 +53,15 @@ export const SwipeRow = ({
   actions,
   actionLabel = "삭제",
   revealWidth,
-}: any) => {
-  // build actions array
-  const acts =
+}: SwipeRowProps) => {
+  const acts: SwipeAction[] =
     actions && actions.length
       ? actions
       : onDelete
         ? [
             {
               label: actionLabel,
-              color: "delete",
+              color: "delete" as const,
               onClick: onDelete,
               icon: "trash",
             },
@@ -46,14 +79,14 @@ export const SwipeRow = ({
   const dragging = useRef(false);
   const moved = useRef(false);
 
-  const onStart = (clientX) => {
+  const onStart = (clientX: number) => {
     startX.current = clientX;
     startDx.current = dx;
     dragging.current = true;
     moved.current = false;
     setAnimating(false);
   };
-  const onMove = (clientX) => {
+  const onMove = (clientX: number) => {
     if (!dragging.current) return;
     const delta = clientX - startX.current;
     if (Math.abs(delta) > 4) moved.current = true;
@@ -103,13 +136,13 @@ export const SwipeRow = ({
   };
 
   // touch handlers
-  const onTouchStart = (e) => onStart(e.touches[0].clientX);
-  const onTouchMove = (e) => onMove(e.touches[0].clientX);
+  const onTouchStart = (e: ReactTouchEvent) => onStart(e.touches[0].clientX);
+  const onTouchMove = (e: ReactTouchEvent) => onMove(e.touches[0].clientX);
   const onTouchEnd = () => onEnd();
   // mouse handlers (for desktop preview)
-  const onMouseDown = (e) => {
+  const onMouseDown = (e: ReactMouseEvent) => {
     onStart(e.clientX);
-    const move = (ev) => onMove(ev.clientX);
+    const move = (ev: MouseEvent) => onMove(ev.clientX);
     const up = () => {
       window.removeEventListener("mousemove", move);
       window.removeEventListener("mouseup", up);
@@ -120,7 +153,7 @@ export const SwipeRow = ({
   };
 
   // suppress click if we actually swiped
-  const onClickCapture = (e) => {
+  const onClickCapture = (e: ReactMouseEvent) => {
     if (moved.current || open) {
       e.stopPropagation();
       e.preventDefault();
@@ -134,7 +167,7 @@ export const SwipeRow = ({
     }
   };
 
-  const handleAction = (e, a) => {
+  const handleAction = (e: ReactMouseEvent, a: SwipeAction) => {
     e.stopPropagation();
     if (a.color === "delete") {
       setAnimating(true);
@@ -159,11 +192,11 @@ export const SwipeRow = ({
             return (
               <button
                 key={i}
+                type="button"
                 className={`${styles.dfmSwipeAction} ${colorCls}`}
                 onClick={(e) => handleAction(e, a)}
-                aria-label={a.label}
               >
-                <SwipeIcon name={a.icon} />
+                {a.icon && <Icon name={a.icon} size={16} />}
                 <span>{a.label}</span>
               </button>
             );
@@ -186,6 +219,3 @@ export const SwipeRow = ({
   );
 };
 
-// ────────────────────────────────────────────────
-// HOME — fully designed
-// ────────────────────────────────────────────────

@@ -1,0 +1,133 @@
+/* 모바일 바텀시트 틀 (Sheet.tsx). 위치 기준은 .dfm (position: relative).
+   --sheet-kb: 키보드가 가린 높이 — 시트를 그만큼 올리고 최대 높이를 줄인다. */
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: var(--scrim);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.scrim.on {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 닫힌 시트는 visibility:hidden 으로 포커스·낭독에서 뺀다. 퇴장 트랜지션이 끝난
+   뒤에 숨기도록 visibility 전환만 지연시킨다. */
+.sheet {
+  position: absolute;
+  right: 0;
+  bottom: var(--sheet-kb, 0px);
+  left: 0;
+  z-index: 51;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(92% - var(--sheet-kb, 0px));
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
+  color: var(--ink);
+  font-size: var(--text-base);
+  visibility: hidden;
+  transform: translateY(100%);
+  transition:
+    transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
+    visibility 0s linear 0.28s;
+}
+.sheet.on {
+  visibility: visible;
+  transform: translateY(0%);
+  transition:
+    transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
+    visibility 0s;
+}
+.sheet:focus {
+  outline: none;
+}
+.full {
+  height: calc(92% - var(--sheet-kb, 0px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .sheet.on,
+  .scrim {
+    transition: none;
+  }
+}
+
+.grip {
+  flex-shrink: 0;
+  width: 40px;
+  height: 4px;
+  margin: var(--space-2) auto 0;
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+  touch-action: none;
+}
+
+.head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-3) var(--space-5);
+  touch-action: none;
+}
+.headText {
+  flex: 1;
+  min-width: 0;
+}
+.title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+  color: var(--ink);
+}
+.desc {
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+  color: var(--ink-3);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--space-5) var(--space-5);
+  -webkit-overflow-scrolling: touch;
+}
+/* 하단 버튼 줄이 없을 때는 본문이 안전 영역까지 책임진다 */
+.bodyLast {
+  padding-bottom: calc(var(--space-6) + var(--dfm-safe-bottom, 0px));
+}
+
+.foot {
+  flex-shrink: 0;
+  padding: var(--space-3) var(--space-5)
+    calc(var(--space-3) + var(--dfm-safe-bottom, 0px));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+/* 키보드가 떠 있으면 홈 인디케이터 여백은 필요 없다 */
+.sheet[data-keyboard] .foot {
+  padding-bottom: var(--space-3);
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.error {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+  color: var(--alert);
+}

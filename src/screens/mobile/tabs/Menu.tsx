@@ -3,11 +3,12 @@ import type { ReactNode } from "react";
 import { Icon } from "@/components/Icon";
 import { IMAGE_TOOLS_PUBLIC } from "@/lib/feature-flags";
 import { useAuth } from "@/data/auth";
+import { useUserPlan } from "@/data/plan/useUserPlan";
 import { useSubscriptions, monthlyTotal } from "@/data/subscriptions";
 import { formatWon } from "@/lib/format";
 import styles from "./Menu.module.css";
 
-type MenuRoute = "subs" | "notif" | "theme";
+type MenuRoute = "subs" | "theme";
 
 export interface MobileMenuProps {
   onNavigate: (route: MenuRoute) => void;
@@ -17,8 +18,9 @@ export interface MobileMenuProps {
 /** 프로필 버튼으로 여는 메뉴 — 구독·알림·프로필·테마·도구. */
 export const MobileMenu = ({ onNavigate, onProfile }: MobileMenuProps) => {
   const { user } = useAuth();
+  const { isPro, isLoading: planLoading } = useUserPlan();
   const { all: subs } = useSubscriptions();
-  const name = user?.displayName ?? user?.email?.split("@")[0] ?? "나비";
+  const name = user?.displayName || user?.email?.split("@")[0] || "나";
   const email = user?.email ?? "게스트";
   const avatarChar = (name[0] ?? "나").toUpperCase();
   const activeSubs = subs.filter((s) => s.status === "active").length;
@@ -28,7 +30,6 @@ export const MobileMenu = ({ onNavigate, onProfile }: MobileMenuProps) => {
 
   const settings: { icon: string; title: string; sub: string; route: MenuRoute }[] = [
     { icon: "repeat", title: "구독 관리", sub: subsSub, route: "subs" },
-    { icon: "bell", title: "알림 설정", sub: "리마인더 · 푸시 알림", route: "notif" },
     { icon: "moon", title: "테마 · 모양", sub: "다크 모드 · 포인트 컬러", route: "theme" },
   ];
 
@@ -40,7 +41,9 @@ export const MobileMenu = ({ onNavigate, onProfile }: MobileMenuProps) => {
         </span>
         <span className={styles.text}>
           <span className={styles.title}>{name}</span>
-          <span className={styles.sub}>{email} · 무료 플랜</span>
+          <span className={styles.sub}>
+            {planLoading ? email : `${email} · ${isPro ? "Pro" : "무료 플랜"}`}
+          </span>
         </span>
         <Icon name="chevronRight" size={18} />
       </button>
@@ -62,6 +65,10 @@ export const MobileMenu = ({ onNavigate, onProfile }: MobileMenuProps) => {
               </button>
             </li>
           ))}
+          {/* 알림 발송 기능이 아직 없다 — PC 설정 > 알림과 같은 "준비 중" 안내만 둔다. */}
+          <li className={`${styles.row} ${styles.rowStatic}`}>
+            <RowBody icon="bell" title="알림" sub="결제일 · 일정 알림은 준비 중이에요" />
+          </li>
         </ul>
       </section>
 

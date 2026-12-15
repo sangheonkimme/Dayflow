@@ -1,311 +1,199 @@
-import { useState, useMemo } from "react";
+import { useMemo } from "react";
+import { Icon } from "@/components/Icon";
+import { Badge, Button, EmptyState, IconButton } from "@/components/ui";
+import { useEvents } from "@/data/events";
 import { DOW, MONTHS } from "@/lib/date";
-import { useEvents, useEventsByDate } from "@/data/events";
-import { Ico } from "@/screens/mobile/shared/Ico";
-import { pressable } from "@/lib/a11y";
-import styles from "@/screens/mobile/mobile.module.css";
+import type { CalendarEvent } from "@/types";
+import styles from "./Calendar.module.css";
 
-export const MobileCalEvents = () => {
-  const d = new Date();
-  const todayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const eventsRaw = useEventsByDate(todayKey);
-  // 종일 → 시간순 정렬 후 상위 3개만 노출
-  const events = [...eventsRaw].sort((a, b) => {
-    const key = (e: (typeof eventsRaw)[number]) =>
-      e.allDay ? "!" : e.startTime || "~";
-    return key(a).localeCompare(key(b));
-  });
-  if (!events.length) {
-    return (
-      <div className={styles.dfmCalEvents}>
-        <div
-          style={{ padding: "10px 0", fontSize: 12, color: "var(--ink-mute)" }}
-        >
-          오늘 일정 없음
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className={styles.dfmCalEvents}>
-      {events.slice(0, 3).map((ev) => (
-        <div key={ev.id} className={styles.dfmCalEvent}>
-          <span className={styles.time}>
-            {ev.allDay ? "종일" : ev.startTime || ""}
-          </span>
-          <div
-            className={styles.pill}
-            style={ev.color ? { borderLeftColor: ev.color } : undefined}
-          >
-            {ev.title}
-            {(ev.place || ev.endTime) && (
-              <small>
-                {[ev.place, ev.endTime ? `~${ev.endTime}` : ""]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </small>
-            )}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-};
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const ymd = (y: number, m: number, d: number) => `${y}-${pad2(m + 1)}-${pad2(d)}`;
 
-// ────────────────────────────────────────────────
-// PLACEHOLDER pages (other tabs — 골격 수준)
-// ────────────────────────────────────────────────
+/** 종일 → 시간순 → 시간 미지정 */
+const sortKey = (e: CalendarEvent) => (e.allDay ? "!" : e.startTime || "~");
 
-export const MobileCalendar = ({ onAddEvent }: any) => {
-  // 보고 있는 달은 cursor 로 관리(이전/다음 네비). 일정은 events repo 에서
-  // 해당 달 day-of-month 로 그룹.
-  const { data: monthEventsAll } = useEvents();
-  const todayDateObj = new Date();
-  const [cursor, setCursor] = useState(() => new Date());
-  const yr = cursor.getFullYear();
-  const mo = cursor.getMonth();
-  const isCurrentMonth =
-    yr === todayDateObj.getFullYear() && mo === todayDateObj.getMonth();
-  const today = todayDateObj.getDate();
+export interface MobileCalendarProps {
+  /** 고른 날 (YYYY-MM-DD). 보이는 달도 이 날짜의 달. */
+  date: string;
+  onDateChange: (date: string) => void;
+  onAddEvent: (date: string) => void;
+  onEditEvent: (event: CalendarEvent) => void;
+}
+
+/** 모바일 캘린더 탭 — 월 그리드 + 고른 날의 일정 목록. 일정을 누르면 수정 시트. */
+export const MobileCalendar = ({
+  date,
+  onDateChange,
+  onAddEvent,
+  onEditEvent,
+}: MobileCalendarProps) => {
+  const { data: events } = useEvents();
+  const now = new Date();
+  const todayKey = ymd(now.getFullYear(), now.getMonth(), now.getDate());
+
+  const yr = Number(date.slice(0, 4));
+  const mo = Number(date.slice(5, 7)) - 1;
+  const selDay = Number(date.slice(8, 10));
   const daysInMonth = new Date(yr, mo + 1, 0).getDate();
-  const monthPrefix = `${yr}-${String(mo + 1).padStart(2, "0")}-`;
+  const monthPrefix = `${yr}-${pad2(mo + 1)}-`;
+
   const eventsByDay = useMemo(() => {
-    const map: Record<number, any[]> = {};
-    for (const ev of monthEventsAll) {
+    const map = new Map<number, CalendarEvent[]>();
+    for (const ev of events) {
       if (!ev.date.startsWith(monthPrefix)) continue;
-      const day = parseInt(ev.date.slice(8, 10), 10);
-      const adapted = {
-        t: ev.allDay ? "종일" : ev.startTime || "",
-        dur:
-          !ev.allDay && ev.startTime && ev.endTime
-            ? `${ev.startTime}~${ev.endTime}`
-            : "",
-        title: ev.title,
-        place: ev.place || "",
-        color: ev.color || "var(--blue)",
-        _sort: ev.allDay ? "!" : ev.startTime || "~",
-      };
-      (map[day] ||= []).push(adapted);
+      const day = Number(ev.date.slice(8, 10));
+      const list = map.get(day);
+      if (list) list.push(ev);
+      else map.set(day, [ev]);
     }
-    // 종일 → 시간순 → 시간 미지정 순
-    for (const day of Object.keys(map))
-      map[Number(day)].sort((a, b) => a._sort.localeCompare(b._sort));
+    for (const list of map.values())
+      list.sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
     return map;
-  }, [monthEventsAll, monthPrefix]);
-  const dayNames = DOW;
-  const [sel, setSel] = useState(today);
-  const selDay = Math.min(sel, daysInMonth);
+  }, [events, monthPrefix]);
 
-  const selEvents = eventsByDay[selDay] || [];
-  const selDow = DOW[new Date(yr, mo, selDay).getDay()];
-  const selIsToday = isCurrentMonth && selDay === today;
-
-  // 실제 달력 그리드(요일 오프셋 + 말일 + 다음달 채움).
+  // 달력 칸 — 앞뒤 달 날짜는 자리만 채우고 누를 수 없다.
   const cells = useMemo(() => {
     const firstDow = new Date(yr, mo, 1).getDay();
     const prevDays = new Date(yr, mo, 0).getDate();
-    const arr: { real: number; muted: boolean }[] = [];
+    const arr: { day: number; muted: boolean }[] = [];
     for (let i = 0; i < firstDow; i++)
-      arr.push({ real: prevDays - firstDow + 1 + i, muted: true });
-    for (let i = 1; i <= daysInMonth; i++) arr.push({ real: i, muted: false });
+      arr.push({ day: prevDays - firstDow + 1 + i, muted: true });
+    for (let i = 1; i <= daysInMonth; i++) arr.push({ day: i, muted: false });
     let nd = 1;
-    while (arr.length % 7 !== 0 || arr.length < 35)
-      arr.push({ real: nd++, muted: true });
+    while (arr.length % 7 !== 0) arr.push({ day: nd++, muted: true });
     return arr;
   }, [yr, mo, daysInMonth]);
 
-  const goPrev = () => {
-    setCursor(new Date(yr, mo - 1, 1));
-    setSel(1);
-  };
-  const goNext = () => {
-    setCursor(new Date(yr, mo + 1, 1));
-    setSel(1);
+  const selEvents = eventsByDay.get(selDay) ?? [];
+  const selDow = DOW[new Date(yr, mo, selDay).getDay()];
+  const selIsToday = date === todayKey;
+
+  // 달을 옮기면 그 달 1일(이번 달이면 오늘)을 고른다.
+  const moveMonth = (delta: number) => {
+    const target = new Date(yr, mo + delta, 1);
+    const isThisMonth =
+      target.getFullYear() === now.getFullYear() && target.getMonth() === now.getMonth();
+    onDateChange(
+      isThisMonth ? todayKey : ymd(target.getFullYear(), target.getMonth(), 1),
+    );
   };
 
   return (
-    <div>
-            <div className={styles.dfmCal}>
-        <div className={styles.dfmCalH}>
-          <div className={styles.month}>
-            {yr} · {MONTHS[mo]}
-          </div>
-          <div className={styles.dfmCalNav}>
-            <button type="button" onClick={goPrev} aria-label="이전 달">
-              <Ico name="chevL" size={14} />
-            </button>
-            <button type="button" onClick={goNext} aria-label="다음 달">
-              <Ico name="chevR" size={14} />
-            </button>
+    <div className={styles.wrap}>
+      <section className={styles.cal} aria-labelledby="m-cal-month">
+        <div className={styles.head}>
+          <h2 id="m-cal-month" className={styles.month}>
+            {yr}년 {MONTHS[mo]}
+          </h2>
+          <div className={styles.nav}>
+            {!selIsToday && (
+              <Button size="sm" variant="ghost" onClick={() => onDateChange(todayKey)}>
+                오늘
+              </Button>
+            )}
+            <IconButton aria-label="이전 달" variant="ghost" onClick={() => moveMonth(-1)}>
+              <Icon name="chevronLeft" size={18} />
+            </IconButton>
+            <IconButton aria-label="다음 달" variant="ghost" onClick={() => moveMonth(1)}>
+              <Icon name="chevronRight" size={18} />
+            </IconButton>
           </div>
         </div>
-        <div className={styles.dfmCalGrid}>
-          {dayNames.map((d, i) => (
-            <div key={i} className={styles.dfmCalDow}>
+        <div className={styles.grid}>
+          {DOW.map((d) => (
+            <span key={d} className={styles.dow} aria-hidden="true">
               {d}
-            </div>
+            </span>
           ))}
           {cells.map((c, i) => {
-            const isToday = !c.muted && isCurrentMonth && c.real === today;
-            const isSel = !c.muted && c.real === selDay;
-            const ev = !c.muted && !!eventsByDay[c.real];
+            if (c.muted) {
+              return (
+                <span key={i} className={`${styles.day} ${styles.muted}`} aria-hidden="true">
+                  {c.day}
+                </span>
+              );
+            }
+            const key = ymd(yr, mo, c.day);
+            const count = eventsByDay.get(c.day)?.length ?? 0;
+            const isToday = key === todayKey;
+            const isSel = c.day === selDay;
             return (
-              <div
+              <button
                 key={i}
-                {...pressable(() => {
-                  if (!c.muted) setSel(c.real);
-                })}
+                type="button"
+                aria-pressed={isSel}
+                aria-label={`${mo + 1}월 ${c.day}일${isToday ? " 오늘" : ""}${
+                  count ? `, 일정 ${count}건` : ""
+                }`}
                 className={[
-                  styles.dfmCalDay,
-                  c.muted ? styles.muted : "",
+                  styles.day,
                   isToday ? styles.today : "",
-                  ev ? styles.hasEvent : "",
+                  count ? styles.hasEvent : "",
                   isSel ? styles.selected : "",
                 ]
                   .filter(Boolean)
                   .join(" ")}
-                style={{ cursor: c.muted ? "default" : "pointer" }}
+                onClick={() => onDateChange(key)}
               >
-                {c.real}
-              </div>
+                {c.day}
+              </button>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {/* selected-day header */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "baseline",
-          gap: 10,
-          padding: "18px 2px 10px",
-          borderBottom: "1px dashed var(--line)",
-          marginBottom: 12,
-        }}
-      >
-        <b
-          style={{
-            fontSize: "var(--text-lg)",
-            letterSpacing: "-0.01em",
-          }}
-        >
-          {MONTHS[mo]} {selDay}일
-        </b>
-        <span style={{ fontSize: 13, color: "var(--ink-mute)" }}>
-          {selDow}요일
-        </span>
-        {selIsToday && (
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              color: "var(--on-highlight)",
-              background: "var(--highlight)",
-              padding: "2px 8px",
-              borderRadius: "var(--radius-sm)",
-              marginLeft: "auto",
-            }}
-          >
-            오늘
-          </span>
-        )}
-        {!selIsToday && (
-          <span
-            style={{
-              marginLeft: "auto",
-              fontSize: 12,
-              color: "var(--ink-mute)",
-              fontFamily: "var(--mono)",
-            }}
-          >
-            {selEvents.length}건
-          </span>
-        )}
-      </div>
-
-      {/* day timeline / list */}
-      {selEvents.length === 0 ? (
-        <div
-          className={styles.dfmCard}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            padding: "32px 16px",
-            gap: 8,
-            textAlign: "center",
-          }}
-        >
-          <b style={{ fontSize: 14 }}>일정이 없어요</b>
-          <small style={{ fontSize: 12, color: "var(--ink-mute)" }}>
-            여유로운 하루를 보내세요
-          </small>
-          <button
-            type="button"
-            onClick={onAddEvent}
-            style={{
-              marginTop: 8,
-              minHeight: 44,
-              fontSize: "var(--text-sm)",
-              fontWeight: 600,
-              padding: "0 16px",
-              borderRadius: "var(--radius-pill)",
-              border: "1px solid var(--line-strong)",
-              background: "transparent",
-              cursor: "pointer",
-              color: "var(--ink)",
-            }}
-          >
-            <Ico name="plus" size={12} /> 일정 추가
-          </button>
+      <section aria-labelledby="m-cal-day">
+        <div className={styles.dayHead}>
+          <h2 id="m-cal-day" className={styles.dayTitle}>
+            {mo + 1}월 {selDay}일 <small>{selDow}요일</small>
+          </h2>
+          {selIsToday ? (
+            <Badge tone="highlight">오늘</Badge>
+          ) : (
+            <span className={styles.dayCount}>{selEvents.length}건</span>
+          )}
         </div>
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {selEvents.map((e, i) => (
-            <div key={i} style={{ display: "flex", gap: 12 }}>
-              <div style={{ width: 56, flexShrink: 0, paddingTop: 14 }}>
-                <b
-                  style={{
-                    fontSize: 13,
-                    fontFamily: "var(--mono)",
-                    display: "block",
-                  }}
-                >
-                  {e.t}
-                </b>
-                {e.dur && (
-                  <small style={{ fontSize: 10, color: "var(--ink-mute)" }}>
-                    {e.dur}
-                  </small>
-                )}
-              </div>
-              <div
-                className={styles.dfmCard}
-                style={{
-                  flex: 1,
-                  padding: "12px 14px",
-                  borderLeft: `4px solid ${e.color}`,
-                  borderRadius: "10px",
-                }}
-              >
-                <b style={{ fontSize: 14, display: "block", marginBottom: 2 }}>
-                  {e.title}
-                </b>
-                <small style={{ fontSize: 11, color: "var(--ink-mute)" }}>
-                  {e.place}
-                </small>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
 
-      <div style={{ height: 16 }} />
+        {selEvents.length === 0 ? (
+          <EmptyState
+            compact
+            title="일정이 없어요"
+            description="여유로운 하루를 보내세요."
+            action={
+              <Button size="md" onClick={() => onAddEvent(date)}>
+                <Icon name="plus" size={16} />
+                일정 추가
+              </Button>
+            }
+          />
+        ) : (
+          <ul className={styles.list}>
+            {selEvents.map((e) => (
+              <li key={e.id}>
+                <button type="button" className={styles.event} onClick={() => onEditEvent(e)}>
+                  <span className={styles.time}>
+                    <b>{e.allDay || !e.startTime ? "종일" : e.startTime}</b>
+                    {!e.allDay && e.startTime && e.endTime && <small>~{e.endTime}</small>}
+                  </span>
+                  <span
+                    className={styles.card}
+                    style={e.color ? { borderLeftColor: e.color } : undefined}
+                  >
+                    <span className={styles.title}>{e.title}</span>
+                    {(e.place || e.cat || (e.repeat && e.repeat !== "none")) && (
+                      <small>
+                        {[e.cat, e.place, e.repeat && e.repeat !== "none" ? `${e.repeat} 반복` : ""]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </small>
+                    )}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 };
-
-// ────────────────────────────────────────────────
-// COMMUNITY · 가계 인증 / 절약 챌린지 / 팁 공유
-// ────────────────────────────────────────────────

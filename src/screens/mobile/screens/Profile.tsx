@@ -1,45 +1,45 @@
-import { useEffect, useMemo, useState } from "react";
-import styles from "@/screens/mobile/mobile.module.css";
-import { EditProfileSheet } from "@/screens/mobile/sheets/EditProfileSheet";
-import { ChangePasswordSheet } from "@/screens/mobile/sheets/ChangePasswordSheet";
-import { SectionHeader } from "@/screens/mobile/shared/SectionHeader";
-import { Ico } from "@/screens/mobile/shared/Ico";
-import { SubHeader } from "@/screens/mobile/shared/SubHeader";
+import { useMemo, type ReactNode } from "react";
+import { Icon } from "@/components/Icon";
+import { IconButton } from "@/components/ui";
 import { useAuth } from "@/data/auth";
 import { useUserPlan } from "@/data/plan/useUserPlan";
 import { useTransactions } from "@/data/transactions";
+import { pricePerPeriodLabel, TRIAL_DAYS } from "@/lib/payments/pricing";
+import { SubHeader } from "@/screens/mobile/shared/SubHeader";
 import {
   buildTransactionsCsv,
-  triggerDownload,
   exportFilename,
+  triggerDownload,
 } from "@/screens/settings/exportData";
-import { pressable } from "@/lib/a11y";
+import { useDataModeStore } from "@/store/dataMode";
+import styles from "./Profile.module.css";
 
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "0.0.0";
+const SUPPORT_EMAIL = "help@dayflow.app";
 const DAY_MS = 86_400_000;
 
+export interface ProfileScreenProps {
+  onBack: () => void;
+  onUpgrade: () => void;
+  onEditProfile: () => void;
+  onChangePassword: () => void;
+}
+
+/** 프로필 — 계정·플랜·데이터·앱 정보. 편집 시트는 MobileApp 이 띄운다. */
 export const ProfileScreen = ({
   onBack,
   onUpgrade,
-}: {
-  onBack: () => void;
-  onUpgrade: () => void;
-}) => {
+  onEditProfile,
+  onChangePassword,
+}: ProfileScreenProps) => {
   const { user, signOut } = useAuth();
-  const { isPro } = useUserPlan();
+  const { isPro, isLoading: planLoading } = useUserPlan();
+  const mode = useDataModeStore((s) => s.mode);
   const { all: txns } = useTransactions();
-  const fallbackName = user?.displayName ?? user?.email?.split("@")[0] ?? "나비";
-  const [name, setName] = useState(fallbackName);
-  const [email] = useState(user?.email ?? "");
-  // user 가 늦게 로드되거나 displayName 갱신될 때 동기화 — 사용자가 편집 중이 아닐 때만.
-  useEffect(() => {
-    setName((n) => (n === "" || n === "나비" ? fallbackName : n));
-  }, [fallbackName]);
-  const avatarChar = (fallbackName[0] ?? "나").toUpperCase();
-  const [editOpen, setEditOpen] = useState(false);
-  const [pwOpen, setPwOpen] = useState(false);
+  const name = user?.displayName || user?.email?.split("@")[0] || "나";
+  const email = user?.email ?? "";
+  const avatarChar = (name[0] ?? "나").toUpperCase();
 
-  // 실 거래 데이터 기반 통계 (하드코딩 84/183/27 대체)
   const stats = useMemo(() => {
     const now = new Date();
     const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -50,12 +50,15 @@ export const ProfileScreen = ({
       if (!first || t.date < first) first = t.date;
     }
     const daysSince = first
-      ? Math.floor((now.getTime() - new Date(`${first}T00:00:00`).getTime()) / DAY_MS) + 1
+      ? Math.max(
+          1,
+          Math.floor((now.getTime() - new Date(`${first}T00:00:00`).getTime()) / DAY_MS) + 1,
+        )
       : 0;
     return [
-      { label: "이번 달 입력", val: String(monthCount), unit: "건" },
-      { label: "전체 기록", val: String(txns.length), unit: "건" },
-      { label: "기록 시작", val: String(daysSince), unit: "일째" },
+      { label: "이번 달 기록", val: monthCount, unit: "건" },
+      { label: "전체 기록", val: txns.length, unit: "건" },
+      { label: "기록 시작", val: daysSince, unit: "일째" },
     ];
   }, [txns]);
 
@@ -65,318 +68,156 @@ export const ProfileScreen = ({
       buildTransactionsCsv(txns),
       "text/csv",
     );
-  const Row = ({ ico, title, sub, right, last, onClick, danger }: any) => (
-    <div
-      {...(onClick ? pressable(onClick) : {})}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 12,
-        padding: "14px 14px",
-        borderBottom: last ? "none" : "1px dashed var(--line)",
-        cursor: onClick ? "pointer" : "default",
-      }}
-    >
-      {ico && (
-        <div className={styles.dfmToolIco} style={{ width: 32, height: 32 }}>
-          <Ico name={ico} size={14} />
-        </div>
-      )}
-      <div style={{ flex: 1 }}>
-        <b
-          style={{
-            fontSize: 13,
-            display: "block",
-            color: danger ? "var(--alert)" : "var(--ink)",
-          }}
-        >
-          {title}
-        </b>
-        {sub && (
-          <small style={{ fontSize: 11, color: "var(--ink-mute)" }}>
-            {sub}
-          </small>
-        )}
-      </div>
-      {right !== undefined ? right : onClick && <Ico name="chevR" size={14} />}
-    </div>
-  );
+
+  const sync =
+    mode === "mock"
+      ? { sub: "체험 모드라 이 기기에만 잠시 저장돼요", state: "체험 중" }
+      : user
+        ? { sub: "로그인한 계정에 자동으로 저장돼요", state: "켜짐" }
+        : { sub: "로그인하면 자동으로 저장돼요", state: "꺼짐" };
+
   return (
     <div>
       <SubHeader
         title="프로필"
         onBack={onBack}
         action={
-          <button
-            className={styles.dfmIconBtn}
-            aria-label="편집"
-            onClick={() => setEditOpen(true)}
-          >
-            <Ico name="edit" size={18} />
-          </button>
+          <IconButton aria-label="이름 바꾸기" variant="ghost" onClick={onEditProfile}>
+            <Icon name="edit" size={18} />
+          </IconButton>
         }
       />
 
-      {/* hero card — avatar + name + plan */}
-      <div
-        className={styles.dfmCard}
-        style={{
-          background: "var(--yellow)",
-          borderColor: "var(--yellow-edge)",
-          marginBottom: 14,
-          textAlign: "center",
-          padding: "22px 18px",
-        }}
-      >
-        <div
-          style={{
-            width: 76,
-            height: 76,
-            margin: "0 auto",
-            borderRadius: 24,
-            background: "var(--bg-paper)",
-            border: "2px solid var(--ink)",
-            display: "grid",
-            placeItems: "center",
-            fontFamily: "var(--hand)",
-            fontWeight: 700,
-            fontSize: 36,
-            overflow: "hidden",
-          }}
-        >
+      <section className={styles.hero} aria-label="내 계정">
+        <span className={styles.avatar} aria-hidden="true">
           {user?.avatarUrl ? (
-            <img
-              src={user.avatarUrl}
-              alt=""
-              referrerPolicy="no-referrer"
-              style={{ width: "100%", height: "100%", objectFit: "cover" }}
-            />
+            // 외부(OAuth) 아바타 — next/image 도메인 설정 없이 그대로 쓴다.
+            <img src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />
           ) : (
             avatarChar
           )}
-        </div>
-        <b
-          style={{
-            display: "block",
-            fontSize: 20,
-            marginTop: 12,
-            letterSpacing: "-0.01em",
-          }}
-        >
-          {name}
-        </b>
-        <div style={{ fontSize: 12, color: "var(--ink-mute)", marginTop: 2 }}>
-          {email}
-        </div>
-        <div
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 4,
-            marginTop: 10,
-            padding: "4px 10px",
-            background: "var(--bg-paper)",
-            borderRadius: 999,
-            border: "1px solid var(--yellow-edge)",
-            fontSize: 11,
-            fontWeight: 600,
-          }}
-        >
-          <Ico name={isPro ? "coin" : "tag"} size={11} />{" "}
-          {isPro ? "Pro 플랜" : "무료 플랜"}
-        </div>
-      </div>
+        </span>
+        <p className={styles.name}>{name}</p>
+        {email && <p className={styles.email}>{email}</p>}
+        {!planLoading && (
+          <span className={styles.plan}>
+            <Icon name={isPro ? "starFilled" : "tag"} size={12} />
+            {isPro ? "Pro 플랜" : "무료 플랜"}
+          </span>
+        )}
+      </section>
 
-      {/* stats row */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(3, 1fr)",
-          gap: 8,
-          marginBottom: 16,
-        }}
-      >
-        {stats.map((s, i) => (
-          <div
-            key={i}
-            className={styles.dfmCard}
-            style={{ padding: "12px 10px", textAlign: "center" }}
-          >
-            <div
-              style={{
-                fontFamily: "var(--mono)",
-                fontSize: 22,
-                fontWeight: 700,
-                letterSpacing: "-0.02em",
-              }}
-            >
-              {s.val}
-              <span
-                style={{
-                  fontSize: 11,
-                  fontWeight: 500,
-                  color: "var(--ink-mute)",
-                  marginLeft: 2,
-                }}
-              >
-                {s.unit}
-              </span>
-            </div>
-            <div
-              style={{ fontSize: 10, color: "var(--ink-mute)", marginTop: 2 }}
-            >
-              {s.label}
-            </div>
+      <dl className={styles.stats}>
+        {stats.map((s) => (
+          <div key={s.label} className={styles.stat}>
+            <dt>{s.label}</dt>
+            <dd>
+              {s.val.toLocaleString("ko-KR")}
+              <small>{s.unit}</small>
+            </dd>
           </div>
         ))}
-      </div>
+      </dl>
 
-      {/* upgrade banner — Pro 사용자에겐 숨김 */}
-      {!isPro && (
-      <button
-        onClick={onUpgrade}
-        className={styles.dfmCard}
-        style={{
-          marginBottom: 14,
-          padding: 14,
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          background: "var(--highlight)",
-          borderColor: "var(--line-strong)",
-          width: "100%",
-          textAlign: "left",
-          cursor: "pointer",
-          color: "var(--on-highlight)",
-        }}
-      >
-        <div
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: 12,
-            background: "var(--on-highlight)",
-            color: "var(--highlight)",
-            display: "grid",
-            placeItems: "center",
-            flexShrink: 0,
-          }}
-        >
-          <Ico name="coin" size={18} />
-        </div>
-        <div style={{ flex: 1 }}>
-          <b style={{ fontSize: 13, display: "block" }}>Pro로 업그레이드</b>
-          <small style={{ fontSize: 12, color: "var(--on-highlight)" }}>
-            광고 제거 · 무제한 기록 · ₩3,900 / 월
-          </small>
-        </div>
-        <Ico name="chevR" size={14} />
-      </button>
+      {!planLoading && !isPro && (
+        <button type="button" className={styles.upgrade} onClick={onUpgrade}>
+          <span className={styles.upgradeIco} aria-hidden="true">
+            <Icon name="sparkle" size={18} />
+          </span>
+          <span className={styles.rowText}>
+            <b>Pro로 업그레이드</b>
+            <small>
+              {TRIAL_DAYS > 0 ? `${TRIAL_DAYS}일 무료 체험 · ` : ""}
+              {pricePerPeriodLabel("month")}부터
+            </small>
+          </span>
+          <Icon name="chevronRight" size={16} />
+        </button>
       )}
 
-      {/* account */}
-      <SectionHeader title="계정" />
-      <div className={styles.dfmCard} style={{ padding: 0, marginBottom: 14 }}>
-        <Row
-          ico="bell"
-          title="이메일"
-          sub={email || "로그인 필요"}
-          onClick={() => setEditOpen(true)}
-        />
-        <Row
-          ico="tag"
-          title="비밀번호 변경"
-          onClick={() => setPwOpen(true)}
-          last
-        />
-      </div>
+      <Group title="계정">
+        <li>
+          <button type="button" className={styles.row} onClick={onEditProfile}>
+            <RowBody icon="user" title="이름" sub={name} />
+            <Icon name="chevronRight" size={16} />
+          </button>
+        </li>
+        {email && (
+          <li className={styles.row}>
+            <RowBody icon="link" title="로그인 이메일" sub={email} />
+          </li>
+        )}
+        <li>
+          <button type="button" className={styles.row} onClick={onChangePassword}>
+            <RowBody icon="settings" title="비밀번호 변경" sub="이메일로 재설정 링크를 받아요" />
+            <Icon name="chevronRight" size={16} />
+          </button>
+        </li>
+      </Group>
 
-      {/* data */}
-      <SectionHeader title="데이터" />
-      <div className={styles.dfmCard} style={{ padding: 0, marginBottom: 14 }}>
-        <Row
-          ico="cloud"
-          title="클라우드 동기화"
-          sub={user ? "Supabase 계정에 저장돼요" : "로그인하면 자동 저장돼요"}
-          right={
-            <span
-              style={{
-                fontSize: 12,
-                fontWeight: 600,
-                color: user ? "var(--ink)" : "var(--ink-mute)",
-              }}
-            >
-              {user ? "동기화됨" : "꺼짐"}
-            </span>
-          }
-        />
-        <Row
-          ico="doc"
-          title="데이터 내보내기"
-          sub="거래내역 CSV"
-          onClick={exportCsv}
-          last
-        />
-      </div>
+      <Group title="데이터">
+        <li className={styles.row}>
+          <RowBody icon="upload" title="저장" sub={sync.sub} />
+          <span className={styles.rowState}>{sync.state}</span>
+        </li>
+        <li>
+          <button
+            type="button"
+            className={styles.row}
+            onClick={exportCsv}
+            disabled={txns.length === 0}
+          >
+            <RowBody
+              icon="download"
+              title="거래 내역 내보내기"
+              sub={txns.length ? `CSV 파일 · ${txns.length.toLocaleString("ko-KR")}건` : "내보낼 거래가 없어요"}
+            />
+          </button>
+        </li>
+      </Group>
 
-      {/* about */}
-      <SectionHeader title="앱 정보" />
-      <div className={styles.dfmCard} style={{ padding: 0, marginBottom: 14 }}>
-        <Row
-          title="버전"
-          right={
-            <span
-              style={{
-                fontSize: 12,
-                color: "var(--ink-mute)",
-                fontFamily: "var(--mono)",
-              }}
-            >
-              v{APP_VERSION}
-            </span>
-          }
-        />
-        <Row
-          title="문의하기"
-          sub="help@dayflow.app"
-          onClick={() => {
-            window.location.href = "mailto:help@dayflow.app";
-          }}
-          last
-        />
-      </div>
+      <Group title="앱 정보">
+        <li className={styles.row}>
+          <RowBody icon="sparkle" title="버전" sub={`v${APP_VERSION}`} />
+        </li>
+        <li>
+          <a href={`mailto:${SUPPORT_EMAIL}`} className={styles.row}>
+            <RowBody icon="note" title="문의하기" sub={SUPPORT_EMAIL} />
+            <Icon name="chevronRight" size={16} />
+          </a>
+        </li>
+      </Group>
 
-      <div className={styles.dfmCard} style={{ padding: 0, marginBottom: 14 }}>
-        <Row title="로그아웃" onClick={() => signOut()} danger last />
-      </div>
-
-      <div
-        style={{
-          textAlign: "center",
-          fontSize: 10,
-          color: "var(--ink-mute)",
-          padding: "8px 0 24px",
-          letterSpacing: "0.06em",
-        }}
-      >
-        Dayflow · Made with ☕ in Seoul
-      </div>
-
-      <EditProfileSheet
-        open={editOpen}
-        onClose={() => setEditOpen(false)}
-        initialName={name}
-        email={email}
-        onSave={(v: string) => {
-          setName(v);
-          setEditOpen(false);
-        }}
-      />
-      <ChangePasswordSheet
-        open={pwOpen}
-        onClose={() => setPwOpen(false)}
-        email={email}
-      />
+      <ul className={styles.group}>
+        <li>
+          <button
+            type="button"
+            className={`${styles.row} ${styles.danger}`}
+            onClick={() => void signOut()}
+          >
+            <RowBody icon="logout" title="로그아웃" />
+          </button>
+        </li>
+      </ul>
     </div>
   );
 };
+
+const Group = ({ title, children }: { title: string; children: ReactNode }) => (
+  <section className={styles.section} aria-label={title}>
+    <h2 className={styles.groupTitle}>{title}</h2>
+    <ul className={styles.group}>{children}</ul>
+  </section>
+);
+
+const RowBody = ({ icon, title, sub }: { icon: string; title: string; sub?: string }) => (
+  <>
+    <span className={styles.ico} aria-hidden="true">
+      <Icon name={icon} size={16} />
+    </span>
+    <span className={styles.rowText}>
+      <b>{title}</b>
+      {sub && <small>{sub}</small>}
+    </span>
+  </>
+);

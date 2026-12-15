@@ -9,20 +9,24 @@ import {
 import { useStickyNotes, stickyDateLabel } from "@/data/sticky-notes";
 import { Icon } from "@/components/Icon";
 import { Button, Chip, EmptyState } from "@/components/ui";
-import type { MemoDoc } from "@/types";
+import type { MemoDoc, StickyNote } from "@/types";
 import styles from "./Memo.module.css";
 
 // 휴지통은 목록이 항상 비어 있어(useMemos 가 [] 반환) 모바일 칩에서 뺀다.
 const FOLDER_CHIPS = FOLDERS.filter((f) => f.id !== "trash");
+/** PC 홈 스티커 보드와 같은 한도 */
+const MAX_STICKIES = 3;
 
 export interface MobileMemoProps {
   /** 메모 항목을 눌렀을 때. 편집 화면(MemoEditor)은 MobileApp 이 붙인다. */
   onOpenMemo: (memo: MemoDoc) => void;
   /** "새 메모" 를 눌렀을 때. */
   onNewMemo: () => void;
+  /** 스티커를 누르거나(수정) 빈 칸을 눌렀을 때(undefined = 새 스티커). */
+  onOpenSticky: (note?: StickyNote) => void;
 }
 
-export const MobileMemo = ({ onOpenMemo, onNewMemo }: MobileMemoProps) => {
+export const MobileMemo = ({ onOpenMemo, onNewMemo, onOpenSticky }: MobileMemoProps) => {
   const [folder, setFolder] = useState("all");
   const { data: memos } = useMemos(folder);
   const facets = useMemoFacets();
@@ -46,25 +50,38 @@ export const MobileMemo = ({ onOpenMemo, onNewMemo }: MobileMemoProps) => {
 
   return (
     <div className={styles.wrap}>
-      {stickies.length > 0 && (
-        <section aria-labelledby="m-sticky-h">
-          <h2 id="m-sticky-h" className={styles.sectionTitle}>
-            스티커
-          </h2>
-          <ul className={styles.stickyRail}>
-            {stickies.map((n) => (
-              <li
-                key={n.id}
+      <section aria-labelledby="m-sticky-h">
+        <h2 id="m-sticky-h" className={styles.sectionTitle}>
+          스티커 <span className={styles.count}>{stickies.length} / {MAX_STICKIES}</span>
+        </h2>
+        <ul className={styles.stickyRail}>
+          {stickies.map((n) => (
+            <li key={n.id}>
+              <button
+                type="button"
                 className={`${styles.sticky} ${styles[n.color] ?? styles.yellow}`}
+                onClick={() => onOpenSticky(n)}
               >
-                {n.title && <p className={styles.stickyTitle}>{n.title}</p>}
-                <p className={styles.stickyBody}>{n.text}</p>
-                <p className={styles.stickyFoot}>{stickyDateLabel(n)}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+                {n.title && <span className={styles.stickyTitle}>{n.title}</span>}
+                <span className={styles.stickyBody}>{n.text}</span>
+                <span className={styles.stickyFoot}>{stickyDateLabel(n)}</span>
+              </button>
+            </li>
+          ))}
+          {stickies.length < MAX_STICKIES && (
+            <li>
+              <button
+                type="button"
+                className={`${styles.sticky} ${styles.stickyAdd}`}
+                onClick={() => onOpenSticky()}
+              >
+                <Icon name="plus" size={20} />
+                스티커 붙이기
+              </button>
+            </li>
+          )}
+        </ul>
+      </section>
 
       <div className={styles.toolbar}>
         <div className={styles.chips} role="group" aria-label="폴더">

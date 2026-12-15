@@ -5,16 +5,33 @@ import { useSubscriptions } from "@/data/subscriptions";
 import { useChecklist } from "@/data/checklist";
 import { useStickyNotes } from "@/data/sticky-notes";
 import { Icon } from "@/components/Icon";
-import { Amount, Badge, Card, IconButton, formatAmount } from "@/components/ui";
+import {
+  Amount,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  IconButton,
+  formatAmount,
+} from "@/components/ui";
 import { SwipeRow } from "@/screens/mobile/shared/SwipeRow";
-import { toReceiptDetail } from "@/screens/mobile/shared/TxnDetailBridge";
-import type { MonthBudget } from "@/screens/mobile/shared/budget";
-import type { Subscription, Txn } from "@/types";
+import { showSaveError, showToast } from "@/screens/mobile/shared/Toast";
+import { paydayBadge, type MonthBudget } from "@/screens/mobile/shared/budget";
+import { nextBillingDate } from "@/screens/mobile/shared/subBilling";
+import type {
+  CalendarEvent,
+  ChecklistTask,
+  Subscription,
+  Txn,
+  TxnType,
+} from "@/types";
 import styles from "./Home.module.css";
 
 const DAY_MS = 86_400_000;
 const UPCOMING_DAYS = 14;
 const UPCOMING_MAX = 4;
+/** PC 홈 "오늘 할 일" 과 같은 한도 */
+const MAX_TASKS = 7;
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 const toKey = (d: Date) =>
@@ -37,41 +54,32 @@ function relDayLabel(dateKey: string, today: Date): string {
   return `${m}.${d}`;
 }
 
-/** 구독의 다음 결제일 (오늘 포함). 계산할 수 없으면 null. */
-function nextBilling(s: Subscription, today: Date): Date | null {
-  const y = today.getFullYear();
-  const m = today.getMonth();
-  const clamp = (yy: number, mm: number, dd: number) =>
-    new Date(yy, mm, Math.min(dd, new Date(yy, mm + 1, 0).getDate()));
-  if (s.cycle === "월" && s.day) {
-    const cur = clamp(y, m, s.day);
-    return cur >= today ? cur : clamp(y, m + 1, s.day);
-  }
-  const mmdd = s.next?.match(/^(\d{1,2})\.(\d{1,2})$/);
-  if (!mmdd) return null;
-  const nm = Number(mmdd[1]) - 1;
-  const nd = Number(mmdd[2]);
-  const cur = clamp(y, nm, nd);
-  return cur >= today ? cur : clamp(y + 1, nm, nd);
-}
-
-interface UpcomingItem {
+type UpcomingItem = {
   key: string;
   date: string;
   sortTime: string;
   title: string;
   meta: string;
   amount?: number;
-  target: "calendar" | "subs";
-}
+} & ({ kind: "event"; event: CalendarEvent } | { kind: "sub"; sub: Subscription });
 
 export interface MobileHomeProps {
   budget: MonthBudget;
-  onNavigate: (route: "ledger" | "calendar" | "memo" | "subs") => void;
-  onOpenTxn: (detail: unknown) => void;
+  onNavigate: (route: "ledger" | "calendar" | "memo") => void;
+  onOpenTxn: (txn: Txn) => void;
+  onOpenEvent: (event: CalendarEvent) => void;
+  onOpenSub: (sub: Subscription) => void;
+  onAddTxn: (type: TxnType) => void;
 }
 
-export const MobileHome = ({ budget, onNavigate, onOpenTxn }: MobileHomeProps) => {
+export const MobileHome = ({
+  budget,
+  onNavigate,
+  onOpenTxn,
+  onOpenEvent,
+  onOpenSub,
+  onAddTxn,
+}: MobileHomeProps) => {
   const today = startOfToday();
 
   // ── 다가오는 일: 14일 안의 일정 + 구독 결제 ──
@@ -83,29 +91,31 @@ export const MobileHome = ({ budget, onNavigate, onOpenTxn }: MobileHomeProps) =
     const evs: UpcomingItem[] = selectUpcoming(events, 50, t0)
       .filter((e) => e.date <= endKey)
       .map((e) => ({
+        kind: "event",
+        event: e,
         key: `e-${e.id}`,
         date: e.date,
         sortTime: e.allDay ? "" : (e.startTime ?? ""),
         title: e.title,
         meta: e.allDay || !e.startTime ? "종일" : e.startTime,
-        target: "calendar",
       }));
     const bills: UpcomingItem[] = subs
       .filter((s) => s.status === "active")
       .flatMap((s) => {
-        const d = nextBilling(s, t0);
+        const d = nextBillingDate(s, t0);
         if (!d) return [];
         const k = toKey(d);
         if (k > endKey) return [];
         return [
           {
+            kind: "sub" as const,
+            sub: s,
             key: `s-${s.id}`,
             date: k,
             sortTime: "",
             title: s.name,
             meta: "구독 결제",
             amount: s.price,
-            target: "subs" as const,
           },
         ];
       });
@@ -121,25 +131,51 @@ export const MobileHome = ({ budget, onNavigate, onOpenTxn }: MobileHomeProps) =
   const { all: txnsAll, remove: removeTxn } = useTransactions();
   const recentTxns = useMemo(() => selectRecent(txnsAll, 3), [txnsAll]);
   const txnMeta = (t: Txn) =>
-    [relDayLabel(t.date, today), t.cat, t.pay].filter(Boolean).join(" · ");
+    [relDayLabel(t.date, today), t.cat].filter(Boolean).join(" · ");
+  const deleteTxn = (t: Txn) =>
+    removeTxn(t.id).then(() => showToast("거래를 삭제했어요"), showSaveError);
 
   // ── 스티커 ──
   const { data: stickies } = useStickyNotes();
   const firstSticky = stickies[0];
 
-  // ── 오늘 할 일 ──
+  // ── 오늘 할 일 (PC 홈 Checklist 와 같은 저장 모양) ──
   const { data: todos, upsert: upsertTodo, remove: removeTodo } = useChecklist();
   const [newTodo, setNewTodo] = useState("");
-  const doneCount = todos.filter((t) => t.done).length;
+  const { pending, completed } = useMemo(
+    () => ({
+      pending: todos.filter((t) => !t.done),
+      // 먼저 끝낸 것이 위, 최근에 끝낸 것이 아래.
+      completed: todos
+        .filter((t) => t.done)
+        .sort((a, b) => (a.completedAt ?? "").localeCompare(b.completedAt ?? "")),
+    }),
+    [todos],
+  );
+  const isFull = todos.length >= MAX_TASKS;
   const addTodo = () => {
-    const v = newTodo.trim();
-    if (!v) return;
-    upsertTodo({ id: Date.now(), text: v, done: false, time: "지금" });
+    const text = newTodo.trim();
+    if (!text || isFull) return;
     setNewTodo("");
+    upsertTodo({ text, done: false }).catch(() => {
+      setNewTodo(text);
+      showSaveError();
+    });
   };
+  const toggleTodo = (t: ChecklistTask) => {
+    const done = !t.done;
+    upsertTodo({
+      ...t,
+      done,
+      completedAt: done ? new Date().toISOString() : undefined,
+    }).catch(showSaveError);
+  };
+  const deleteTodo = (t: ChecklistTask) =>
+    removeTodo(t.id).catch(showSaveError);
 
   const barPct = Math.min(100, Math.max(0, budget.usedPct));
   const over = budget.usedPct >= 100;
+  const hasBudget = budget.tone !== "empty" && budget.tone !== "noIncome";
 
   return (
     <div className={styles.stack}>
@@ -147,39 +183,70 @@ export const MobileHome = ({ budget, onNavigate, onOpenTxn }: MobileHomeProps) =
       <Card as="section" padding="sm" aria-labelledby="m-budget-h">
         <div className={styles.budgetHead}>
           <h2 id="m-budget-h" className={styles.budgetLabel}>
-            남은 예산
+            {hasBudget ? "남은 예산" : "이번 달 지출"}
           </h2>
-          <Badge tone="highlight">
-            {budget.daysToPayday === 0
-              ? "오늘 월급날"
-              : `월급일까지 D-${budget.daysToPayday}`}
-          </Badge>
+          {budget.tone !== "empty" && <Badge tone="highlight">{paydayBadge(budget)}</Badge>}
         </div>
-        <p className={styles.budgetValue}>
-          <span className={styles.marker}>
-            <Amount value={budget.remaining} size="2xl" />
-          </span>
-        </p>
-        <div
-          className={styles.meter}
-          role="img"
-          aria-label={`예산의 ${budget.usedPct}% 사용, 급여 주기는 ${budget.elapsedPct}% 지났어요`}
-        >
-          <div
-            className={`${styles.meterFill} ${over ? styles.meterOver : ""}`}
-            style={{ width: `${barPct}%` }}
+        {budget.tone === "empty" ? (
+          <EmptyState
+            compact
+            title="이번 달 기록이 아직 없어요"
+            description="＋ 버튼으로 '점심 9500'처럼 한 줄로 적어 보세요."
+            action={
+              <Button variant="primary" size="md" onClick={() => onAddTxn("out")}>
+                기록하기
+              </Button>
+            }
           />
-          <div
-            className={styles.meterToday}
-            style={{ left: `${budget.elapsedPct}%` }}
-          />
-        </div>
-        <div className={styles.budgetFoot}>
-          <span>
-            쓴 돈 {formatAmount(budget.expense)} · {budget.usedPct}%
-          </span>
-          <span>하루 약 {formatAmount(budget.perDay)}</span>
-        </div>
+        ) : hasBudget ? (
+          <>
+            <p className={styles.budgetValue}>
+              <span className={styles.marker}>
+                <Amount value={budget.remaining} size="2xl" />
+              </span>
+            </p>
+            <div
+              className={styles.meter}
+              role="img"
+              aria-label={`예산의 ${budget.usedPct}% 사용, ${
+                budget.paydayKnown ? "급여 주기" : "이번 달"
+              }는 ${budget.elapsedPct}% 지났어요`}
+            >
+              <div
+                className={`${styles.meterFill} ${over ? styles.meterOver : ""}`}
+                style={{ width: `${barPct}%` }}
+              />
+              <div
+                className={styles.meterToday}
+                style={{ left: `${budget.elapsedPct}%` }}
+              />
+            </div>
+            <div className={styles.budgetFoot}>
+              <span>
+                쓴 돈 {formatAmount(budget.expense)} · {budget.usedPct}%
+              </span>
+              <span>
+                {budget.remaining > 0
+                  ? `하루 약 ${formatAmount(budget.perDay)}`
+                  : `${formatAmount(Math.abs(budget.remaining))} 넘었어요`}
+              </span>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className={styles.budgetValue}>
+              <Amount value={budget.expense} size="2xl" />
+            </p>
+            <div className={styles.noIncome}>
+              <p className={styles.empty}>
+                이번 달 월급을 기록하면 남은 예산을 계산해 드려요.
+              </p>
+              <Button size="md" onClick={() => onAddTxn("in")}>
+                수입 기록하기
+              </Button>
+            </div>
+          </>
+        )}
       </Card>
 
       {/* 다가오는 일 */}
@@ -206,7 +273,9 @@ export const MobileHome = ({ budget, onNavigate, onOpenTxn }: MobileHomeProps) =
                 <button
                   type="button"
                   className={styles.row}
-                  onClick={() => onNavigate(it.target)}
+                  onClick={() =>
+                    it.kind === "event" ? onOpenEvent(it.event) : onOpenSub(it.sub)
+                  }
                 >
                   <span className={styles.when}>
                     {relDayLabel(it.date, today)}
@@ -252,23 +321,23 @@ export const MobileHome = ({ budget, onNavigate, onOpenTxn }: MobileHomeProps) =
                     label: "수정",
                     color: "edit",
                     icon: "edit",
-                    onClick: () => onOpenTxn(toReceiptDetail(t)),
+                    onClick: () => onOpenTxn(t),
                   },
                   {
                     label: "삭제",
                     color: "delete",
                     icon: "trash",
-                    onClick: () => removeTxn(t.id),
+                    onClick: () => void deleteTxn(t),
                   },
                 ]}
               >
                 <button
                   type="button"
                   className={styles.row}
-                  onClick={() => onOpenTxn(toReceiptDetail(t))}
+                  onClick={() => onOpenTxn(t)}
                 >
                   <span className={styles.rowMain}>
-                    <span className={styles.rowTitle}>{t.label}</span>
+                    <span className={styles.rowTitle}>{t.label || t.cat}</span>
                     <span className={styles.rowMeta}>{txnMeta(t)}</span>
                   </span>
                   <Amount
@@ -292,7 +361,7 @@ export const MobileHome = ({ budget, onNavigate, onOpenTxn }: MobileHomeProps) =
           aria-label={`스티커 메모 ${stickies.length}장 · 메모 탭에서 전체 보기`}
         >
           <span className={styles.stickyText}>
-            {firstSticky.text.split("\n")[0] || firstSticky.title}
+            {firstSticky.title || firstSticky.text.split("\n")[0]}
           </span>
           <span className={styles.stickyMore}>
             전체 {stickies.length}
@@ -307,19 +376,19 @@ export const MobileHome = ({ budget, onNavigate, onOpenTxn }: MobileHomeProps) =
         padding="sm"
         heading="오늘 할 일"
         actions={
-          <span>
-            {doneCount} / {todos.length}
+          <span className={styles.count}>
+            {completed.length} / {todos.length}
           </span>
         }
       >
         <div className={styles.list}>
-          {todos.map((t) => (
-            <SwipeRow key={t.id} onDelete={() => removeTodo(t.id)}>
+          {[...pending, ...completed].map((t) => (
+            <SwipeRow key={t.id} onDelete={() => void deleteTodo(t)}>
               <button
                 type="button"
                 className={styles.todo}
                 aria-pressed={t.done}
-                onClick={() => upsertTodo({ ...t, done: !t.done })}
+                onClick={() => toggleTodo(t)}
               >
                 <span
                   className={`${styles.check} ${t.done ? styles.checkOn : ""}`}
@@ -336,28 +405,34 @@ export const MobileHome = ({ budget, onNavigate, onOpenTxn }: MobileHomeProps) =
               </button>
             </SwipeRow>
           ))}
-          <form
-            className={styles.todoAdd}
-            onSubmit={(e) => {
-              e.preventDefault();
-              addTodo();
-            }}
-          >
-            <label htmlFor="m-todo-new" className={styles.srOnly}>
-              새 할 일
-            </label>
-            <input
-              id="m-todo-new"
-              className={styles.todoInput}
-              value={newTodo}
-              onChange={(e) => setNewTodo(e.target.value)}
-              placeholder="할 일 추가하기"
-              enterKeyHint="done"
-            />
-            <IconButton aria-label="할 일 추가" type="submit" variant="ghost">
-              <Icon name="plus" />
-            </IconButton>
-          </form>
+          {isFull ? (
+            <p className={styles.empty}>
+              최대 {MAX_TASKS}개예요. 끝낸 일은 밀어서 지워 주세요.
+            </p>
+          ) : (
+            <form
+              className={styles.todoAdd}
+              onSubmit={(e) => {
+                e.preventDefault();
+                addTodo();
+              }}
+            >
+              <label htmlFor="m-todo-new" className={styles.srOnly}>
+                새 할 일
+              </label>
+              <input
+                id="m-todo-new"
+                className={styles.todoInput}
+                value={newTodo}
+                onChange={(e) => setNewTodo(e.target.value)}
+                placeholder="할 일 추가하기"
+                enterKeyHint="done"
+              />
+              <IconButton aria-label="할 일 추가" type="submit" variant="ghost">
+                <Icon name="plus" />
+              </IconButton>
+            </form>
+          )}
         </div>
       </Card>
     </div>

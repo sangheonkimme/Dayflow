@@ -1,296 +1,233 @@
-import { useState } from "react";
-import { Ico } from "@/screens/mobile/shared/Ico";
-import { useSheet } from "@/screens/mobile/sheets/useSheet";
-import styles from "@/screens/mobile/mobile.module.css";
+"use client";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Icon } from "@/components/Icon";
+import { Amount, Badge, Button, Chip, Field, Segmented } from "@/components/ui";
+import { useTransactions } from "@/data/transactions";
+import {
+  catsFor,
+  frequentRecords,
+  parseQuickTxn,
+  quickToDraft,
+  type FrequentRecord,
+} from "@/screens/mobile/shared/quickTxn";
+import { showToast } from "@/screens/mobile/shared/Toast";
+import { Sheet } from "@/screens/mobile/sheets/Sheet";
+import { TxnForm } from "@/screens/mobile/sheets/TxnForm";
+import type { TxnDraft, TxnType } from "@/types";
+import f from "./forms.module.css";
+import styles from "./AddTxnSheet.module.css";
 
-export const AddTxnSheet = ({ open, onClose }: any) => {
-  const { sheetRef, gripHandlers, sheetStyle } = useSheet({
-    open,
-    onClose: () => onClose?.(),
-    snaps: ["medium", "large"],
-  });
-  const [type, setType] = useState("out"); // out | in
-  const [amount, setAmount] = useState("");
-  const [cat, setCat] = useState("식비");
-  const [name, setName] = useState("");
-  const [pay, setPay] = useState("체크카드");
-  const cats =
-    type === "out"
-      ? ["식비", "교통", "쇼핑", "엔터", "건강", "기타"]
-      : ["월급", "용돈", "이자", "기타"];
-  const pays = ["체크카드", "신용카드", "현금", "계좌이체"];
-  const today = new Date();
-  const dateStr = `${today.getMonth() + 1}월 ${today.getDate()}일 (${"일월화수목금토"[today.getDay()]})`;
-  const fmt = (v) => (v ? Number(v).toLocaleString() : "0");
+// ＋ 버튼의 빠른 기록 시트 (명세 §5.6).
+// 유형 세그먼트 → 한 줄 입력 → 해석 결과(금액 + 분류·날짜) → 자주 쓰는 기록 → 자세히 입력 / 저장.
+// 저장은 useTransactions().upsert — PC TxnModal 과 같은 Txn 모양.
+
+const TYPE_OPTIONS = [
+  { value: "out", label: "지출" },
+  { value: "in", label: "수입" },
+] as const;
+
+const FOCUS_DELAY_MS = 280; // 시트 진입 트랜지션이 끝난 뒤 입력칸에 포커스
+
+export interface AddTxnSheetProps {
+  open: boolean;
+  onClose: () => void;
+  /** 처음 고를 유형 (홈 예산 카드의 "수입 기록하기" 는 in) */
+  initialType?: TxnType;
+}
+
+export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetProps) {
+  const { all, upsert } = useTransactions();
+  const formId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const [mode, setMode] = useState<"quick" | "detailed">("quick");
+  const [type, setType] = useState<TxnType>(initialType);
+  const [text, setText] = useState("");
+  /** 자주 쓰는 기록을 골랐을 때 그 기록의 분류를 그대로 쓴다 */
+  const [pickedCat, setPickedCat] = useState<string | undefined>();
+  const [detailInitial, setDetailInitial] = useState<TxnDraft>({});
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open || mode !== "quick") return undefined;
+    const t = window.setTimeout(
+      () => inputRef.current?.focus({ preventScroll: true }),
+      FOCUS_DELAY_MS,
+    );
+    return () => window.clearTimeout(t);
+  }, [open, mode]);
+
+  const trimmed = text.trim();
+  const parsed = useMemo(() => {
+    if (!trimmed) return null;
+    const p = parseQuickTxn(trimmed, type);
+    return pickedCat && catsFor(type).includes(pickedCat) ? { ...p, cat: pickedCat } : p;
+  }, [trimmed, type, pickedCat]);
+  const frequent = useMemo(() => frequentRecords(all, type), [all, type]);
+
+  const save = async (draft: TxnDraft) => {
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      await upsert(draft);
+      showToast(draft.type === "in" ? "수입을 기록했어요" : "지출을 기록했어요");
+      onClose();
+    } catch {
+      setError("저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.");
+      setSaving(false);
+    }
+  };
+
+  const saveQuick = () => {
+    if (!parsed) return;
+    if (parsed.amount <= 0) {
+      setError("금액을 찾지 못했어요. 숫자를 함께 적어 주세요 (예: 점심 9000)");
+      return;
+    }
+    void save(quickToDraft(parsed, type));
+  };
+
+  const openDetailed = () => {
+    // 지금까지 해석한 값을 그대로 넘겨 이어서 고친다.
+    setDetailInitial(parsed ? quickToDraft(parsed, type) : { type });
+    setError("");
+    setMode("detailed");
+  };
+
+  const pickFrequent = (r: FrequentRecord) => {
+    setText(`${r.label} ${r.amount.toLocaleString("ko-KR")}`);
+    setPickedCat(r.cat);
+    setError("");
+    inputRef.current?.focus({ preventScroll: true });
+  };
+
+  if (mode === "detailed") {
+    return (
+      <Sheet
+        open={open}
+        onClose={onClose}
+        title="자세히 입력"
+        description="날짜·시간·메모까지 적을 수 있어요"
+        error={error}
+        footer={
+          <>
+            <Button size="lg" onClick={() => setMode("quick")}>
+              <Icon name="chevronLeft" size={16} />
+              빠른 기록
+            </Button>
+            <Button
+              type="submit"
+              form={formId}
+              variant="primary"
+              size="lg"
+              className={f.grow}
+              disabled={saving}
+            >
+              {saving ? "저장 중…" : "저장"}
+            </Button>
+          </>
+        }
+      >
+        <TxnForm id={formId} initial={detailInitial} onSubmit={(d) => void save(d)} />
+      </Sheet>
+    );
+  }
 
   return (
-    <>
-      <div
-        role="presentation"
-        className={`${styles.dfmSheetScrim} ${open ? styles.on : ""}`}
-        onClick={onClose}
-      />
-      <div
-        ref={sheetRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label="새 거래 추가"
-        className={`${styles.dfmSheet} ${open ? styles.on : ""}`}
-        style={sheetStyle}
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="빠른 기록"
+      description="한 줄로 적으면 금액과 분류를 알아서 채워요"
+      error={error}
+      footer={
+        <>
+          <Button size="lg" onClick={openDetailed}>
+            자세히 입력
+          </Button>
+          <Button
+            variant="primary"
+            size="lg"
+            className={f.grow}
+            disabled={!parsed || saving}
+            onClick={saveQuick}
+          >
+            {saving ? "저장 중…" : "저장"}
+          </Button>
+        </>
+      }
+    >
+      <form
+        className={f.form}
+        onSubmit={(e) => {
+          e.preventDefault();
+          saveQuick();
+        }}
       >
-        <div className={styles.dfmSheetGrip} {...gripHandlers} />
-        <div className={styles.dfmSheetHead} {...gripHandlers}>
-          <div className={styles.ttl}>
-            새 거래 추가<small>{dateStr}</small>
-          </div>
-          <button className={styles.close} onClick={onClose} aria-label="닫기">
-            <Ico name="close" size={18} />
-          </button>
-        </div>
+        <Segmented
+          aria-label="유형"
+          block
+          size="lg"
+          value={type}
+          onChange={(v) => {
+            setType(v);
+            setPickedCat(undefined);
+            setError("");
+          }}
+          options={TYPE_OPTIONS}
+        />
 
-        <div className={styles.dfmSheetBody} style={{ padding: "0 18px 22px" }}>
-          {/* type segmented */}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: 6,
-              padding: 4,
-              background: "var(--bg)",
-              borderRadius: 12,
-              border: "1px solid var(--line)",
-              marginBottom: 18,
+        <Field label="한 줄 기록" hideLabel>
+          <input
+            ref={inputRef}
+            value={text}
+            autoComplete="off"
+            enterKeyHint="done"
+            placeholder={type === "in" ? "예: 월급 320만" : "예: 점심 9500"}
+            onChange={(e) => {
+              setText(e.target.value);
+              setPickedCat(undefined);
+              if (error) setError("");
             }}
-          >
-            {[
-              ["out", "지출"],
-              ["in", "수입"],
-            ].map(([k, l]) => (
-              <button
-                key={k}
-                onClick={() => {
-                  setType(k);
-                  setCat(k === "out" ? "식비" : "월급");
-                }}
-                style={{
-                  padding: "10px 0",
-                  borderRadius: 9,
-                  border: "none",
-                  background: type === k ? "var(--bg-paper)" : "transparent",
-                  fontWeight: type === k ? 700 : 500,
-                  fontSize: 13,
-                  cursor: "pointer",
-                  color:
-                    type === k
-                      ? k === "out"
-                        ? "#d44"
-                        : "#1a8a4a"
-                      : "var(--ink-mute)",
-                  boxShadow: type === k ? "0 1px 3px rgba(0,0,0,0.06)" : "none",
-                }}
-              >
-                {l}
-              </button>
-            ))}
-          </div>
+          />
+        </Field>
 
-          {/* amount */}
-          <div
-            style={{
-              textAlign: "center",
-              padding: "14px 0 22px",
-              borderBottom: "1px dashed var(--line)",
-            }}
-          >
-            <div
-              style={{
-                fontSize: 11,
-                color: "var(--ink-mute)",
-                marginBottom: 4,
-                letterSpacing: 0.5,
-              }}
-            >
-              금액
-            </div>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "center",
-                alignItems: "baseline",
-                gap: 4,
-                fontFamily: "var(--mono)",
-              }}
-            >
-              <span
-                style={{
-                  fontSize: 18,
-                  color: type === "out" ? "#d44" : "#1a8a4a",
-                  fontWeight: 600,
-                }}
-              >
-                {type === "out" ? "-" : "+"}₩
-              </span>
-              <input
-                value={fmt(amount)}
-                onChange={(e) =>
-                  setAmount(e.target.value.replace(/[^\d]/g, ""))
-                }
-                inputMode="numeric"
-                style={{
-                  fontSize: 36,
-                  fontWeight: 700,
-                  fontFamily: "var(--mono)",
-                  border: "none",
-                  background: "transparent",
-                  color: "var(--ink)",
-                  textAlign: "center",
-                  width: "60%",
-                  outline: "none",
-                }}
-              />
-            </div>
-          </div>
+        <section className={styles.result} aria-live="polite" aria-label="해석 결과">
+          {parsed ? (
+            <>
+              <p className={styles.resultAmount}>
+                <Amount value={parsed.amount} type={type} size="2xl" />
+              </p>
+              <p className={styles.resultLabel}>{parsed.label}</p>
+              <div className={styles.resultTags}>
+                <Badge tone="highlight">{parsed.cat}</Badge>
+                <Badge>{parsed.dayLabel}</Badge>
+              </div>
+            </>
+          ) : (
+            <p className={f.hint}>
+              금액은 9500 · 9,500 · 1.2만 처럼, 날짜는 &lsquo;어제&rsquo;처럼 적어요.
+            </p>
+          )}
+        </section>
 
-          {/* category */}
-          <div style={{ marginTop: 18 }}>
-            <div
-              style={{
-                fontSize: 11,
-                color: "var(--ink-mute)",
-                marginBottom: 8,
-                fontWeight: 600,
-              }}
-            >
-              카테고리
-            </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {cats.map((c) => (
-                <button
-                  key={c}
-                  onClick={() => setCat(c)}
-                  style={{
-                    padding: "7px 12px",
-                    borderRadius: 999,
-                    fontSize: 12,
-                    fontWeight: 600,
-                    border:
-                      "1px solid " + (cat === c ? "var(--ink)" : "var(--line)"),
-                    background: cat === c ? "var(--ink)" : "transparent",
-                    color: cat === c ? "var(--bg-paper)" : "var(--ink)",
-                    cursor: "pointer",
-                  }}
-                >
-                  {c}
-                </button>
+        {frequent.length > 0 && (
+          <div className={f.group} role="group" aria-labelledby={`${formId}-freq`}>
+            <span id={`${formId}-freq`} className={f.groupLabel}>
+              자주 쓰는 기록
+            </span>
+            <div className={f.chipsScroll}>
+              {frequent.map((r) => (
+                <Chip key={`${r.label}-${r.cat ?? ""}`} onClick={() => pickFrequent(r)}>
+                  {r.label} {r.amount.toLocaleString("ko-KR")}
+                </Chip>
               ))}
             </div>
           </div>
-
-          {/* name */}
-          <div style={{ marginTop: 16 }}>
-            <div
-              style={{
-                fontSize: 11,
-                color: "var(--ink-mute)",
-                marginBottom: 6,
-                fontWeight: 600,
-              }}
-            >
-              내용
-            </div>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={
-                type === "out" ? "예: 스타벅스 강남점" : "예: 11월 월급"
-              }
-              style={{
-                width: "100%",
-                padding: "11px 12px",
-                border: "1px solid var(--line)",
-                borderRadius: 10,
-                background: "var(--bg-paper)",
-                fontSize: 13,
-                color: "var(--ink)",
-                outline: "none",
-              }}
-            />
-          </div>
-
-          {/* method */}
-          <div style={{ marginTop: 14 }}>
-            <div
-              style={{
-                fontSize: 11,
-                color: "var(--ink-mute)",
-                marginBottom: 8,
-                fontWeight: 600,
-              }}
-            >
-              결제수단
-            </div>
-            <div style={{ display: "flex", gap: 6 }}>
-              {pays.map((p) => (
-                <button
-                  key={p}
-                  onClick={() => setPay(p)}
-                  style={{
-                    flex: 1,
-                    padding: "9px 0",
-                    borderRadius: 9,
-                    fontSize: 11,
-                    fontWeight: 600,
-                    border:
-                      "1px solid " + (pay === p ? "var(--ink)" : "var(--line)"),
-                    background: pay === p ? "var(--bg)" : "transparent",
-                    color: pay === p ? "var(--ink)" : "var(--ink-mute)",
-                    cursor: "pointer",
-                  }}
-                >
-                  {p}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* actions */}
-          <div style={{ display: "flex", gap: 8, marginTop: 22 }}>
-            <button
-              onClick={onClose}
-              style={{
-                flex: 1,
-                padding: "14px 0",
-                borderRadius: 12,
-                border: "1px solid var(--line)",
-                background: "transparent",
-                color: "var(--ink)",
-                fontWeight: 600,
-                fontSize: 13,
-                cursor: "pointer",
-              }}
-            >
-              취소
-            </button>
-            <button
-              onClick={onClose}
-              style={{
-                flex: 2,
-                padding: "14px 0",
-                borderRadius: 12,
-                border: "none",
-                background: "var(--ink)",
-                color: "var(--bg-paper)",
-                fontWeight: 700,
-                fontSize: 13,
-                cursor: "pointer",
-              }}
-            >
-              저장하기
-            </button>
-          </div>
-        </div>
-      </div>
-    </>
+        )}
+      </form>
+    </Sheet>
   );
-};
+}

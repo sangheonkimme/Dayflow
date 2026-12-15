@@ -9,14 +9,12 @@ import {
   categoryShare,
 } from "@/data/transactions";
 import { TRANSACTION_CATEGORIES } from "@/lib/categories";
-import { Amount, Badge, Card, Chip, EmptyState } from "@/components/ui";
-import { Ico } from "@/screens/mobile/shared/Ico";
+import { Icon } from "@/components/Icon";
+import { Amount, Badge, Button, Card, Chip, EmptyState } from "@/components/ui";
 import { SwipeRow } from "@/screens/mobile/shared/SwipeRow";
-import {
-  openTxnDetail,
-  toReceiptDetail,
-} from "@/screens/mobile/shared/TxnDetailBridge";
-import type { MonthBudget } from "@/screens/mobile/shared/budget";
+import { showSaveError, showToast } from "@/screens/mobile/shared/Toast";
+import { paydayBadge, type MonthBudget } from "@/screens/mobile/shared/budget";
+import type { Txn, TxnType } from "@/types";
 import styles from "./Ledger.module.css";
 
 // 분류 색은 데이터(카테고리 팔레트)라 인라인 동적 값으로 쓴다.
@@ -25,36 +23,44 @@ const catColor = (c: string): string =>
 
 type Scope = "all" | "out" | "in" | "sub" | "uncat";
 
+/** 처음 보여 줄 날 수, "더 보기" 한 번에 늘어나는 날 수 */
+const DAY_PAGE = 10;
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
 export interface MobileLedgerProps {
   budget: MonthBudget;
+  onOpenTxn: (txn: Txn) => void;
+  onAddTxn: (type: TxnType) => void;
 }
 
 /** 모바일 거래 탭 — 이번 달 요약 · 월별 흐름 · 분류 분석 · 날짜별 내역. */
-export const MobileLedger = ({ budget }: MobileLedgerProps) => {
+export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps) => {
   const [scope, setScope] = useState<Scope>("all");
+  const [dayLimit, setDayLimit] = useState(DAY_PAGE);
   const { all: ledgerTxns, remove: removeTxn } = useTransactions();
+  const deleteTxn = (t: Txn) =>
+    removeTxn(t.id).then(() => showToast("거래를 삭제했어요"), showSaveError);
 
   const hero = useMemo(() => {
     const now = new Date();
     const m = now.getMonth();
     const summary = currentMonthSummary(ledgerTxns);
-    // 지난달 남은 돈 대비 증감률 (PC 와 같은 기본 월급 가정).
+    // 지난달 같은 기간(1일~오늘 날짜) 지출과 비교. 지난달 기록이 없으면 비교하지 않는다.
     const prev = new Date(now.getFullYear(), m - 1, 1);
-    const prevKey = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`;
-    let prevIn = 0;
+    const prevKey = `${prev.getFullYear()}-${pad2(prev.getMonth() + 1)}`;
+    const prevUntil = `${prevKey}-${pad2(now.getDate())}`;
+    let prevCount = 0;
     let prevOut = 0;
     for (const t of ledgerTxns) {
       if (!t.date.startsWith(prevKey)) continue;
-      if (t.type === "in") prevIn += t.amount;
-      else prevOut += Math.abs(t.amount);
+      prevCount++;
+      if (t.type === "out" && t.date <= prevUntil) prevOut += Math.abs(t.amount);
     }
-    const prevBalance = (prevIn || budget.income) - prevOut;
     const deltaPct =
-      prevBalance !== 0
-        ? Math.round(
-            ((budget.remaining - prevBalance) / Math.abs(prevBalance)) * 100,
-          )
-        : 0;
+      prevCount > 0 && prevOut > 0
+        ? Math.round(((summary.expense - prevOut) / prevOut) * 100)
+        : null;
     let inCount = 0;
     let outCount = 0;
     for (const t of ledgerTxns) {
@@ -70,7 +76,7 @@ export const MobileLedger = ({ budget }: MobileLedgerProps) => {
       inCount,
       outCount,
     };
-  }, [ledgerTxns, budget.income, budget.remaining]);
+  }, [ledgerTxns]);
 
   // 월별 추이 (만원 단위)
   const trend = useMemo(() => {
@@ -100,8 +106,8 @@ export const MobileLedger = ({ budget }: MobileLedgerProps) => {
     [ledgerTxns],
   );
 
-  // 날짜별 거래 — scope 필터, 최근순 최대 6일.
-  const days = useMemo(() => {
+  // 날짜별 거래 — scope 필터, 최근순. dayLimit 일까지만 그리고 "더 보기"로 늘린다.
+  const { days, totalDays } = useMemo(() => {
     const scoped = ledgerTxns.filter((t) => {
       if (scope === "out") return t.type === "out";
       if (scope === "in") return t.type === "in";
@@ -110,17 +116,17 @@ export const MobileLedger = ({ budget }: MobileLedgerProps) => {
       return true;
     });
     const d = new Date();
-    const todayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const todayKey = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
     const out: {
       key: string;
       date: string;
       dow: string;
       total: number;
-      items: (typeof ledgerTxns)[number][];
+      items: Txn[];
     }[] = [];
-    for (const [date, items] of groupByDay(scoped)) {
-      if (out.length >= 6) break;
-      const dt = new Date(date);
+    const grouped = [...groupByDay(scoped)];
+    for (const [date, items] of grouped.slice(0, dayLimit)) {
+      const dt = new Date(`${date}T00:00:00`);
       out.push({
         key: date,
         date: `${dt.getMonth() + 1}월 ${dt.getDate()}일`,
@@ -129,8 +135,8 @@ export const MobileLedger = ({ budget }: MobileLedgerProps) => {
         items: [...items],
       });
     }
-    return out;
-  }, [ledgerTxns, scope]);
+    return { days: out, totalDays: grouped.length };
+  }, [ledgerTxns, scope, dayLimit]);
 
   const chips: [Scope, string, number][] = [
     ["all", "전체", counts.all],
@@ -141,6 +147,7 @@ export const MobileLedger = ({ budget }: MobileLedgerProps) => {
   ];
 
   const man = (v: number) => `${Math.round(v / 10000).toLocaleString()}만`;
+  const hasBudget = budget.tone !== "empty" && budget.tone !== "noIncome";
 
   return (
     <div className={styles.wrap}>
@@ -148,21 +155,30 @@ export const MobileLedger = ({ budget }: MobileLedgerProps) => {
       <Card as="section" padding="sm" aria-labelledby="m-led-h">
         <div className={styles.heroHead}>
           <h2 id="m-led-h" className={styles.heroMonth}>
-            {hero.label} · 남은 예산
+            {hero.label} · {hasBudget ? "남은 예산" : "지출"}
           </h2>
-          <Badge tone="highlight">
-            {budget.daysToPayday === 0
-              ? "오늘 월급날"
-              : `월급일까지 D-${budget.daysToPayday}`}
-          </Badge>
+          {budget.tone !== "empty" && <Badge tone="highlight">{paydayBadge(budget)}</Badge>}
         </div>
         <p className={styles.balance}>
-          <Amount value={budget.remaining} size="2xl" />
+          <Amount value={hasBudget ? budget.remaining : hero.expense} size="2xl" />
         </p>
-        <p className={styles.heroSub}>
-          지난달보다 {hero.deltaPct > 0 ? "+" : ""}
-          {hero.deltaPct}%
-        </p>
+        {hero.deltaPct !== null && (
+          <p className={styles.heroSub}>
+            {hero.deltaPct === 0
+              ? "지난달 이맘때와 지출이 같아요"
+              : `지난달 이맘때보다 지출 ${Math.abs(hero.deltaPct)}% ${
+                  hero.deltaPct > 0 ? "많아요" : "적어요"
+                }`}
+          </p>
+        )}
+        {budget.tone === "noIncome" && (
+          <p className={styles.heroSub}>
+            월급을 기록하면 남은 예산을 보여 드려요.{" "}
+            <button type="button" className={styles.inlineLink} onClick={() => onAddTxn("in")}>
+              수입 기록하기
+            </button>
+          </p>
+        )}
 
         <dl className={styles.stats}>
           <div>
@@ -292,7 +308,10 @@ export const MobileLedger = ({ budget }: MobileLedgerProps) => {
             <Chip
               key={key}
               selected={scope === key}
-              onClick={() => setScope(key)}
+              onClick={() => {
+                setScope(key);
+                setDayLimit(DAY_PAGE);
+              }}
             >
               {label}
               <span className={styles.count}>{count}</span>
@@ -300,9 +319,21 @@ export const MobileLedger = ({ budget }: MobileLedgerProps) => {
           ))}
         </div>
 
-        {days.length === 0 && (
-          <EmptyState compact title="해당 조건의 거래가 없어요" />
-        )}
+        {days.length === 0 &&
+          (ledgerTxns.length === 0 ? (
+            <EmptyState
+              compact
+              title="아직 기록한 거래가 없어요"
+              description="＋ 버튼으로 '점심 9500'처럼 한 줄로 적어 보세요."
+              action={
+                <Button variant="primary" size="md" onClick={() => onAddTxn("out")}>
+                  기록하기
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState compact title="해당 조건의 거래가 없어요" />
+          ))}
 
         {days.map((d) => (
           <div key={d.key} className={styles.day}>
@@ -314,52 +345,55 @@ export const MobileLedger = ({ budget }: MobileLedgerProps) => {
               <Amount value={d.total} signed className={styles.dayTotal} />
             </div>
             <div className={styles.dayRows}>
-              {d.items.map((t) => {
-                const detail = toReceiptDetail(t);
-                return (
-                  <SwipeRow
-                    key={t.id}
-                    actions={[
-                      {
-                        label: "수정",
-                        color: "edit",
-                        icon: "edit",
-                        onClick: () => openTxnDetail(detail),
-                      },
-                      {
-                        label: "삭제",
-                        color: "delete",
-                        icon: "trash",
-                        onClick: () => removeTxn(t.id),
-                      },
-                    ]}
+              {d.items.map((t) => (
+                <SwipeRow
+                  key={t.id}
+                  actions={[
+                    {
+                      label: "수정",
+                      color: "edit",
+                      icon: "edit",
+                      onClick: () => onOpenTxn(t),
+                    },
+                    {
+                      label: "삭제",
+                      color: "delete",
+                      icon: "trash",
+                      onClick: () => void deleteTxn(t),
+                    },
+                  ]}
+                >
+                  <button
+                    type="button"
+                    className={styles.row}
+                    onClick={() => onOpenTxn(t)}
                   >
-                    <button
-                      type="button"
-                      className={styles.row}
-                      onClick={() => openTxnDetail(detail)}
-                    >
-                      <span className={styles.ico} aria-hidden="true">
-                        <Ico name={inferIcon(t)} size={16} />
-                      </span>
-                      <span className={styles.who}>
-                        <span className={styles.whoName}>{t.label}</span>
-                        <small>
-                          {[t.time, t.cat, t.pay].filter(Boolean).join(" · ")}
-                        </small>
-                      </span>
-                      <Amount
-                        value={t.amount}
-                        type={t.type === "in" ? "in" : "out"}
-                        className={styles.val}
-                      />
-                    </button>
-                  </SwipeRow>
-                );
-              })}
+                    <span className={styles.ico} aria-hidden="true">
+                      <Icon name={inferIcon(t)} size={16} />
+                    </span>
+                    <span className={styles.who}>
+                      <span className={styles.whoName}>{t.label || t.cat}</span>
+                      <small>
+                        {[t.time, t.cat, t.pay].filter(Boolean).join(" · ")}
+                      </small>
+                    </span>
+                    <Amount
+                      value={t.amount}
+                      type={t.type === "in" ? "in" : "out"}
+                      className={styles.val}
+                    />
+                  </button>
+                </SwipeRow>
+              ))}
             </div>
           </div>
         ))}
+
+        {totalDays > days.length && (
+          <Button block size="md" onClick={() => setDayLimit((n) => n + DAY_PAGE)}>
+            지난 기록 더 보기
+          </Button>
+        )}
       </section>
     </div>
   );

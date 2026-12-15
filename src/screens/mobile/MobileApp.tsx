@@ -1,10 +1,18 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 
 import styles from "@/screens/mobile/mobile.module.css";
 import { useAuth } from "@/data/auth";
 import { useTransactions } from "@/data/transactions";
-import type { MemoDoc } from "@/types";
+import { toLocalYmd } from "@/lib/date";
+import type {
+  CalendarEvent,
+  MemoDoc,
+  StickyNote,
+  Subscription,
+  Txn,
+  TxnType,
+} from "@/types";
 import { Icon } from "@/components/Icon";
 import { IconButton } from "@/components/ui";
 
@@ -15,24 +23,25 @@ import { MobileMemo } from "@/screens/mobile/tabs/Memo";
 import { MobileMenu } from "@/screens/mobile/tabs/Menu";
 
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
-import { setOpenTxnRef } from "@/screens/mobile/shared/TxnDetailBridge";
+import { ToastHost } from "@/screens/mobile/shared/Toast";
 import {
   BUDGET_HEADLINE,
   useMonthBudget,
 } from "@/screens/mobile/shared/budget";
 import { SubscriptionsScreen } from "@/screens/mobile/screens/Subscriptions";
-import { NotificationsScreen } from "@/screens/mobile/screens/Notifications";
 import { ProfileScreen } from "@/screens/mobile/screens/Profile";
 import { ThemeScreen } from "@/screens/mobile/screens/Theme";
 import { MemoDetailScreen } from "@/screens/mobile/screens/MemoDetail";
 import { useSheetPresence } from "@/screens/mobile/sheets/useSheet";
-import { ReceiptSheet } from "@/screens/mobile/sheets/ReceiptSheet";
-import { TimerSettingsSheet } from "@/screens/mobile/sheets/TimerSettingsSheet";
+import { TxnDetailSheet } from "@/screens/mobile/sheets/TxnDetailSheet";
 import { AddTxnSheet } from "@/screens/mobile/sheets/AddTxnSheet";
 import { AddEventSheet } from "@/screens/mobile/sheets/AddEventSheet";
 import { AddSubSheet } from "@/screens/mobile/sheets/AddSubSheet";
-import { SearchSheet } from "@/screens/mobile/sheets/SearchSheet";
+import { StickySheet } from "@/screens/mobile/sheets/StickySheet";
+import { SearchSheet, type SearchPick } from "@/screens/mobile/sheets/SearchSheet";
 import { UpgradeSheet } from "@/screens/mobile/sheets/UpgradeSheet";
+import { EditProfileSheet } from "@/screens/mobile/sheets/EditProfileSheet";
+import { ChangePasswordSheet } from "@/screens/mobile/sheets/ChangePasswordSheet";
 
 // ============================================================
 // Dayflow Mobile 셸 — 탭: 홈 / 거래 / ＋ / 캘린더 / 메모 (명세 §5.6)
@@ -41,7 +50,7 @@ import { UpgradeSheet } from "@/screens/mobile/sheets/UpgradeSheet";
 
 type MobileTab = "home" | "ledger" | "calendar" | "memo";
 /** 프로필 버튼으로 들어가는 스택 화면. "menu" 가 스택의 뿌리. */
-type StackRoute = "menu" | "subs" | "notif" | "profile" | "theme";
+type StackRoute = "menu" | "subs" | "profile" | "theme";
 type MobileRoute = MobileTab | StackRoute;
 
 const TABS: readonly MobileTab[] = ["home", "ledger", "calendar", "memo"];
@@ -62,6 +71,35 @@ const SheetSlot = ({
   const { mounted, shown } = useSheetPresence(open);
   return mounted ? <>{children(shown)}</> : null;
 };
+
+/**
+ * 대상이 있는 시트의 상태. 닫혀도 value 를 남겨 퇴장 애니메이션 동안 내용이 비지 않게 하고,
+ * 열 때마다 seq 를 올려 시트를 새로 마운트(key)한다 — 이전 입력값이 남지 않는다.
+ */
+interface SheetTarget<T> {
+  open: boolean;
+  value: T;
+  seq: number;
+}
+
+function useSheetTarget<T>(initial: T) {
+  const [state, setState] = useState<SheetTarget<T>>({
+    open: false,
+    value: initial,
+    seq: 0,
+  });
+  const show = useCallback(
+    (value: T) => setState((s) => ({ open: true, value, seq: s.seq + 1 })),
+    [],
+  );
+  const hide = useCallback(() => setState((s) => ({ ...s, open: false })), []);
+  return [state, show, hide] as const;
+}
+
+interface EventSheetTarget {
+  editing?: CalendarEvent;
+  date?: string;
+}
 
 const TAB_ITEMS: { key: MobileTab; label: string; icon: string }[] = [
   { key: "home", label: "홈", icon: "home" },
@@ -85,36 +123,31 @@ const todayLabel = () =>
 
 const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
   const { user } = useAuth();
-  const userName = user?.displayName ?? user?.email?.split("@")[0] ?? "나비";
+  const userName = user?.displayName || user?.email?.split("@")[0] || "";
   const avatarChar = (userName[0] ?? "나").toUpperCase();
   const { all: txnsAll } = useTransactions();
   const budget = useMonthBudget(txnsAll);
 
   const [tab, setTab] = useState<MobileTab>(initialTab);
   const [stack, setStack] = useState<StackRoute[]>([]);
-  const [openTxn, setOpenTxn] = useState<unknown>(null);
-  const [addTxnOpen, setAddTxnOpen] = useState(false);
-  const [addEventOpen, setAddEventOpen] = useState(false);
-  const [addSubOpen, setAddSubOpen] = useState(false);
+  // 캘린더 탭에서 고른 날 — ＋ 버튼의 "일정 추가" 날짜로도 쓴다.
+  const [calDate, setCalDate] = useState(() => toLocalYmd(new Date()));
+
+  const [addTxn, openAddTxn, closeAddTxn] = useSheetTarget<TxnType>("out");
+  const [txnDetail, openTxnDetail, closeTxnDetail] = useSheetTarget<Txn | null>(null);
+  const [eventSheet, openEventSheet, closeEventSheet] = useSheetTarget<EventSheetTarget>({});
+  const [subSheet, openSubSheet, closeSubSheet] = useSheetTarget<Subscription | undefined>(
+    undefined,
+  );
+  const [stickySheet, openStickySheet, closeStickySheet] = useSheetTarget<
+    StickyNote | undefined
+  >(undefined);
   const [searchOpen, setSearchOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
-  const [timerSetOpen, setTimerSetOpen] = useState(false);
-  const [timerSettings, setTimerSettings] = useState({
-    focus: 25,
-    shortBreak: 5,
-    longBreak: 15,
-    sets: 4,
-    sound: "차임",
-    autoStart: false,
-    vibrate: true,
-  });
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   // 메모 편집 화면. MemoDoc = 기존 메모 열기, "new" = 새 메모, null = 닫힘.
   const [memoTarget, setMemoTarget] = useState<MemoDoc | "new" | null>(null);
-
-  useEffect(() => {
-    setOpenTxnRef(setOpenTxn);
-    return () => setOpenTxnRef(null);
-  }, []);
 
   const stackTop = stack[stack.length - 1];
 
@@ -134,24 +167,63 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
     setStack(route === "menu" ? ["menu"] : ["menu", route]);
   };
 
+  const openEvent = (editing?: CalendarEvent, date?: string) =>
+    openEventSheet({ editing, date });
+
   // FAB(＋) — 보고 있는 화면에 맞는 추가 시트.
   const fabAction: { label: string; run: () => void } =
     !stackTop && tab === "calendar"
-      ? { label: "일정 추가", run: () => setAddEventOpen(true) }
+      ? { label: "일정 추가", run: () => openEvent(undefined, calDate) }
       : stackTop === "subs"
-        ? { label: "구독 추가", run: () => setAddSubOpen(true) }
-        : { label: "거래 기록하기", run: () => setAddTxnOpen(true) };
+        ? { label: "구독 추가", run: () => openSubSheet(undefined) }
+        : { label: "거래 기록하기", run: () => openAddTxn("out") };
+
+  // 검색 결과 → 그 항목의 편집 시트/화면으로.
+  const onSearchPick = (pick: SearchPick) => {
+    setSearchOpen(false);
+    switch (pick.kind) {
+      case "txn":
+        openTxnDetail(pick.txn);
+        break;
+      case "event":
+        setCalDate(pick.event.date);
+        openEvent(pick.event);
+        break;
+      case "sub":
+        openSubSheet(pick.sub);
+        break;
+      case "memo":
+        setMemoTarget(pick.memo);
+        break;
+      case "sticky":
+        openStickySheet(pick.note);
+        break;
+      case "todo":
+        goTab("home");
+        break;
+      case "route":
+        navigate(pick.route);
+        break;
+    }
+  };
 
   let page: ReactNode;
   if (stackTop === "subs") {
     page = (
-      <SubscriptionsScreen onBack={popStack} onAdd={() => setAddSubOpen(true)} />
+      <SubscriptionsScreen
+        onBack={popStack}
+        onAdd={() => openSubSheet(undefined)}
+        onEdit={openSubSheet}
+      />
     );
-  } else if (stackTop === "notif") {
-    page = <NotificationsScreen onBack={popStack} />;
   } else if (stackTop === "profile") {
     page = (
-      <ProfileScreen onBack={popStack} onUpgrade={() => setUpgradeOpen(true)} />
+      <ProfileScreen
+        onBack={popStack}
+        onUpgrade={() => setUpgradeOpen(true)}
+        onEditProfile={() => setEditProfileOpen(true)}
+        onChangePassword={() => setPasswordOpen(true)}
+      />
     );
   } else if (stackTop === "theme") {
     page = <ThemeScreen onBack={popStack} />;
@@ -170,25 +242,41 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
       <MobileHome
         budget={budget}
         onNavigate={navigate}
-        onOpenTxn={setOpenTxn}
+        onOpenTxn={openTxnDetail}
+        onOpenEvent={(ev) => openEvent(ev)}
+        onOpenSub={openSubSheet}
+        onAddTxn={openAddTxn}
       />
     );
   } else if (tab === "ledger") {
-    page = <MobileLedger budget={budget} />;
+    page = (
+      <MobileLedger budget={budget} onOpenTxn={openTxnDetail} onAddTxn={openAddTxn} />
+    );
   } else if (tab === "calendar") {
-    page = <MobileCalendar onAddEvent={() => setAddEventOpen(true)} />;
+    page = (
+      <MobileCalendar
+        date={calDate}
+        onDateChange={setCalDate}
+        onAddEvent={(date) => openEvent(undefined, date)}
+        onEditEvent={(ev) => openEvent(ev)}
+      />
+    );
   } else {
     page = (
       <MobileMemo
         onOpenMemo={(memo) => setMemoTarget(memo)}
         onNewMemo={() => setMemoTarget("new")}
+        onOpenSticky={openStickySheet}
       />
     );
   }
 
+  const headline = BUDGET_HEADLINE[budget.tone];
   const title =
     tab === "home"
-      ? `${userName}님, ${BUDGET_HEADLINE[budget.tone]}`
+      ? userName
+        ? `${userName}님, ${headline}`
+        : headline
       : TAB_TITLE[tab];
   const viewKey = stackTop ? `stack-${stackTop}` : `tab-${tab}`;
 
@@ -208,7 +296,7 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
               type="button"
               className={styles.dfmAvatarBtn}
               onClick={() => navigate("menu")}
-              aria-label="내 메뉴 (구독·알림·프로필·테마·도구)"
+              aria-label="내 메뉴 (구독·프로필·테마·도구)"
             >
               <span aria-hidden="true">{avatarChar}</span>
             </button>
@@ -252,27 +340,57 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
         ))}
       </nav>
 
-      <SheetSlot open={openTxn != null}>
+      <SheetSlot open={txnDetail.open}>
+        {(shown) =>
+          txnDetail.value && (
+            <TxnDetailSheet
+              key={txnDetail.seq}
+              open={shown}
+              txn={txnDetail.value}
+              onClose={closeTxnDetail}
+            />
+          )
+        }
+      </SheetSlot>
+      <SheetSlot open={addTxn.open}>
         {(shown) => (
-          <ReceiptSheet
-            txn={shown ? openTxn : null}
-            onClose={() => setOpenTxn(null)}
+          <AddTxnSheet
+            key={addTxn.seq}
+            open={shown}
+            initialType={addTxn.value}
+            onClose={closeAddTxn}
           />
         )}
       </SheetSlot>
-      <SheetSlot open={addTxnOpen}>
+      <SheetSlot open={eventSheet.open}>
         {(shown) => (
-          <AddTxnSheet open={shown} onClose={() => setAddTxnOpen(false)} />
+          <AddEventSheet
+            key={eventSheet.seq}
+            open={shown}
+            editing={eventSheet.value.editing}
+            initialDate={eventSheet.value.date}
+            onClose={closeEventSheet}
+          />
         )}
       </SheetSlot>
-      <SheetSlot open={addEventOpen}>
+      <SheetSlot open={subSheet.open}>
         {(shown) => (
-          <AddEventSheet open={shown} onClose={() => setAddEventOpen(false)} />
+          <AddSubSheet
+            key={subSheet.seq}
+            open={shown}
+            editing={subSheet.value}
+            onClose={closeSubSheet}
+          />
         )}
       </SheetSlot>
-      <SheetSlot open={addSubOpen}>
+      <SheetSlot open={stickySheet.open}>
         {(shown) => (
-          <AddSubSheet open={shown} onClose={() => setAddSubOpen(false)} />
+          <StickySheet
+            key={stickySheet.seq}
+            open={shown}
+            editing={stickySheet.value}
+            onClose={closeStickySheet}
+          />
         )}
       </SheetSlot>
       <SheetSlot open={searchOpen}>
@@ -280,10 +398,7 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
           <SearchSheet
             open={shown}
             onClose={() => setSearchOpen(false)}
-            onJump={(target: MobileRoute) => {
-              setSearchOpen(false);
-              navigate(target);
-            }}
+            onPick={onSearchPick}
           />
         )}
       </SheetSlot>
@@ -292,14 +407,14 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
           <UpgradeSheet open={shown} onClose={() => setUpgradeOpen(false)} />
         )}
       </SheetSlot>
-      <SheetSlot open={timerSetOpen}>
+      <SheetSlot open={editProfileOpen}>
         {(shown) => (
-          <TimerSettingsSheet
-            open={shown}
-            onClose={() => setTimerSetOpen(false)}
-            settings={timerSettings}
-            onChange={setTimerSettings}
-          />
+          <EditProfileSheet open={shown} onClose={() => setEditProfileOpen(false)} />
+        )}
+      </SheetSlot>
+      <SheetSlot open={passwordOpen}>
+        {(shown) => (
+          <ChangePasswordSheet open={shown} onClose={() => setPasswordOpen(false)} />
         )}
       </SheetSlot>
 
@@ -310,6 +425,8 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
           onClose={() => setMemoTarget(null)}
         />
       )}
+
+      <ToastHost />
     </div>
   );
 };

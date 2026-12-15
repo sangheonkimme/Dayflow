@@ -1,49 +1,51 @@
 import { useMemo, useState } from "react";
-import styles from "@/screens/mobile/mobile.module.css";
-import { SectionHeader } from "@/screens/mobile/shared/SectionHeader";
-import { Ico } from "@/screens/mobile/shared/Ico";
-import { SubHeader } from "@/screens/mobile/shared/SubHeader";
-import { formatWon } from "@/lib/format";
-import { SUBS_CATEGORIES } from "@/lib/categories";
+import { Icon } from "@/components/Icon";
+import { Amount, Button, Chip, EmptyState, IconButton } from "@/components/ui";
 import {
-  useSubscriptions,
+  SUB_CATEGORY_OPTIONS,
+  formatBillingRule,
   monthlyTotal,
   subscriptionColor,
   subscriptionInitial,
+  useSubscriptions,
 } from "@/data/subscriptions";
+import { daysUntilBilling } from "@/screens/mobile/shared/subBilling";
+import { SubHeader } from "@/screens/mobile/shared/SubHeader";
 import type { Subscription } from "@/types";
+import styles from "./Subscriptions.module.css";
 
-type SubsScreenProps = { onBack: () => void; onAdd: () => void };
+const UPCOMING_DAYS = 7;
 
-// 카테고리 아바타 (initial + 카테고리 컬러) — 데스크톱 SubsPage와 동일 언어
-function SubAvatar({ sub, size }: { sub: Subscription; size: number }) {
+export interface SubscriptionsScreenProps {
+  onBack: () => void;
+  onAdd: () => void;
+  /** 구독을 누르면 수정 시트 (상태 변경·삭제 포함) */
+  onEdit: (sub: Subscription) => void;
+}
+
+const catLabel = (id: string) => SUB_CATEGORY_OPTIONS.find((c) => c.id === id)?.label ?? id;
+
+/** 분류 색 + 머리글자 아바타 — PC 구독 페이지와 같은 표현 */
+function SubAvatar({ sub, small }: { sub: Subscription; small?: boolean }) {
   return (
-    <div
-      className={styles.dfmToolIco}
-      style={{
-        width: size,
-        height: size,
-        background: subscriptionColor(sub),
-        borderColor: "var(--line)",
-        color: "var(--on-highlight)",
-        fontWeight: 700,
-        fontSize: size < 34 ? 12 : 13,
-      }}
+    <span
+      className={`${styles.avatar} ${small ? styles.avatarSm : ""}`}
+      style={{ background: subscriptionColor(sub) }}
+      aria-hidden="true"
     >
       {subscriptionInitial(sub)}
-    </div>
+    </span>
   );
 }
 
-export const SubscriptionsScreen = ({ onBack, onAdd }: SubsScreenProps) => {
+export const SubscriptionsScreen = ({ onBack, onAdd, onEdit }: SubscriptionsScreenProps) => {
   const { all, status } = useSubscriptions();
   const [filter, setFilter] = useState("all");
 
-  // ── 파생값: all 기준으로만 재계산(filter 변경 시 재사용) ──
   const active = useMemo(() => all.filter((s) => s.status === "active"), [all]);
   const total = useMemo(() => monthlyTotal(all), [all]);
 
-  // 카테고리별 월 지출 상위 3개 — 하드코딩 엔터/업무/유틸 대체
+  // 분류별 월 구독료 상위 3개
   const topCats = useMemo(() => {
     const byCat = new Map<string, number>();
     for (const s of active) {
@@ -53,273 +55,152 @@ export const SubscriptionsScreen = ({ onBack, onAdd }: SubsScreenProps) => {
     return [...byCat.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
   }, [active]);
 
-  // 데이터에 실제 존재하는 카테고리만 칩으로 노출(정규 순서 유지)
-  const chips = useMemo(
-    () =>
-      SUBS_CATEGORIES.filter(
-        (c) => c.id === "all" || all.some((s) => s.cat === c.id),
-      ),
-    [all],
-  );
+  // 데이터에 있는 분류만 칩으로 (정규 순서, 목록 밖 분류는 뒤에)
+  const chips = useMemo(() => {
+    const used = new Set(all.map((s) => s.cat));
+    const known = SUB_CATEGORY_OPTIONS.filter((c) => used.has(c.id)).map((c) => c.id);
+    const extra = [...used].filter((c) => !known.includes(c));
+    return ["all", ...known, ...extra];
+  }, [all]);
 
-  // 다가오는 7일 결제 — 실제 오늘 기준(월 순환 고려)
+  // 7일 안의 결제 (월·연 결제 모두)
   const upcoming = useMemo(() => {
-    const now = new Date();
-    const todayDate = now.getDate();
-    const daysInMonth = new Date(
-      now.getFullYear(),
-      now.getMonth() + 1,
-      0,
-    ).getDate();
+    const n = new Date();
+    const today = new Date(n.getFullYear(), n.getMonth(), n.getDate());
     return active
-      .filter((s) => s.cycle === "월" && typeof s.day === "number")
-      .map((s) => {
-        const day = s.day as number;
-        const daysAway =
-          day >= todayDate ? day - todayDate : daysInMonth - todayDate + day;
-        return { s, daysAway };
+      .flatMap((s) => {
+        const daysAway = daysUntilBilling(s, today);
+        return daysAway != null && daysAway <= UPCOMING_DAYS ? [{ s, daysAway }] : [];
       })
-      .filter((x) => x.daysAway <= 7)
       .sort((a, b) => a.daysAway - b.daysAway)
       .slice(0, 3);
   }, [active]);
 
   const visible = useMemo(() => {
     const list = filter === "all" ? all : all.filter((s) => s.cat === filter);
-    return [...list].sort((a, b) => (a.day ?? 0) - (b.day ?? 0));
+    return [...list].sort(
+      (a, b) =>
+        Number(a.status === "paused") - Number(b.status === "paused") ||
+        (a.day ?? 0) - (b.day ?? 0),
+    );
   }, [all, filter]);
 
   const addBtn = (
-    <button className={styles.dfmIconBtn} aria-label="추가" onClick={onAdd}>
-      <Ico name="plus" size={18} />
-    </button>
+    <IconButton aria-label="구독 추가" variant="ghost" onClick={onAdd}>
+      <Icon name="plus" size={20} />
+    </IconButton>
   );
 
-  // 빈 상태 — 로딩이 끝났는데도 구독 0건
   if (status !== "loading" && all.length === 0) {
     return (
       <div>
         <SubHeader title="구독 관리" onBack={onBack} action={addBtn} />
-        <div
-          className={styles.dfmCard}
-          style={{ textAlign: "center", padding: "40px 20px" }}
-        >
-          <div
-            className={styles.dfmToolIco}
-            style={{ width: 48, height: 48, margin: "0 auto 12px" }}
-          >
-            <Ico name="tag" size={20} />
-          </div>
-          <b style={{ fontSize: 15, display: "block" }}>아직 구독이 없어요</b>
-          <small
-            style={{
-              fontSize: 12,
-              color: "var(--ink-mute)",
-              display: "block",
-              marginTop: 4,
-            }}
-          >
-            매달 빠져나가는 구독을 추가해 관리해보세요
-          </small>
-          <button
-            onClick={onAdd}
-            style={{
-              marginTop: 16,
-              padding: "10px 18px",
-              borderRadius: 999,
-              border: "none",
-              background: "var(--ink)",
-              color: "var(--bg-paper)",
-              fontSize: 13,
-              fontWeight: 600,
-              cursor: "pointer",
-            }}
-          >
-            + 구독 추가
-          </button>
-        </div>
+        <EmptyState
+          title="아직 구독이 없어요"
+          description="매달 빠져나가는 구독을 추가해 한눈에 관리해 보세요."
+          action={
+            <Button variant="primary" size="md" onClick={onAdd}>
+              <Icon name="plus" size={16} />
+              구독 추가
+            </Button>
+          }
+        />
       </div>
     );
   }
 
   return (
-    <div>
+    <div className={styles.wrap}>
       <SubHeader title="구독 관리" onBack={onBack} action={addBtn} />
 
-      {/* hero summary */}
-      <div
-        className={styles.dfmCard}
-        style={{
-          background: "var(--yellow)",
-          borderColor: "var(--yellow-edge)",
-          marginBottom: 14,
-          position: "relative",
-          overflow: "hidden",
-        }}
-      >
-        <small
-          style={{
-            fontSize: 11,
-            color: "var(--ink-mute)",
-            letterSpacing: "0.06em",
-            textTransform: "uppercase",
-            fontWeight: 700,
-          }}
-        >
-          이번 달 구독료
-        </small>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "baseline",
-            gap: 8,
-            marginTop: 4,
-          }}
-        >
-          <b
-            style={{
-              fontSize: 30,
-              fontFamily: "var(--mono)",
-              letterSpacing: "-0.02em",
-            }}
-          >
-            {formatWon(total)}
-          </b>
-          <span style={{ fontSize: 12, color: "var(--ink-mute)" }}>
-            / 활성 {active.length}개
-          </span>
-        </div>
+      <section className={styles.hero} aria-labelledby="m-subs-total">
+        <h2 id="m-subs-total" className={styles.heroLabel}>
+          매달 나가는 구독료
+        </h2>
+        <p className={styles.heroValue}>
+          <Amount value={total} size="2xl" />
+          <span className={styles.heroSub}>사용 중 {active.length}개</span>
+        </p>
         {topCats.length > 0 && (
-          <div style={{ display: "flex", gap: 14, marginTop: 12, fontSize: 11 }}>
+          <dl className={styles.cats}>
             {topCats.map(([cat, sum]) => (
-              <span key={cat}>
-                <b style={{ fontFamily: "var(--mono)", fontSize: 13 }}>
-                  {formatWon(sum)}
-                </b>
-                <div style={{ color: "var(--ink-mute)" }}>{cat}</div>
-              </span>
+              <div key={cat}>
+                <dt>{catLabel(cat)}</dt>
+                <dd>
+                  <Amount value={sum} size="sm" />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </section>
+
+      {upcoming.length > 0 && (
+        <section aria-labelledby="m-subs-upcoming">
+          <h2 id="m-subs-upcoming" className={styles.sectionTitle}>
+            다가오는 결제
+          </h2>
+          <ul className={styles.list}>
+            {upcoming.map(({ s, daysAway }) => (
+              <li key={s.id}>
+                <button type="button" className={styles.row} onClick={() => onEdit(s)}>
+                  <SubAvatar sub={s} small />
+                  <span className={styles.rowText}>
+                    <b>{s.name}</b>
+                    <small>
+                      {daysAway === 0 ? "오늘" : daysAway === 1 ? "내일" : `${daysAway}일 후`}
+                      {" · "}
+                      {formatBillingRule(s)}
+                    </small>
+                  </span>
+                  <Amount value={s.price} size="sm" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section aria-labelledby="m-subs-all">
+        <h2 id="m-subs-all" className={styles.sectionTitle}>
+          전체 구독
+        </h2>
+        {chips.length > 2 && (
+          <div className={styles.chips} role="group" aria-label="분류">
+            {chips.map((id) => (
+              <Chip key={id} selected={filter === id} onClick={() => setFilter(id)}>
+                {id === "all" ? "전체" : catLabel(id)}
+              </Chip>
             ))}
           </div>
         )}
-      </div>
-
-      {/* upcoming */}
-      {upcoming.length > 0 && (
-        <>
-          <SectionHeader title="다가오는 결제" />
-          <div
-            className={styles.dfmCard}
-            style={{ padding: 0, marginBottom: 14 }}
-          >
-            {upcoming.map(({ s, daysAway }, i) => (
-              <div
-                key={s.id}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 12,
-                  padding: "12px 14px",
-                  borderBottom:
-                    i < upcoming.length - 1 ? "1px dashed var(--line)" : "none",
-                }}
-              >
-                <SubAvatar sub={s} size={32} />
-                <div style={{ flex: 1 }}>
-                  <b style={{ fontSize: 13, display: "block" }}>{s.name}</b>
-                  <small style={{ fontSize: 11, color: "var(--ink-mute)" }}>
-                    {daysAway === 0 ? "오늘" : `${daysAway}일 후`} · 매월 {s.day}
-                    일
-                  </small>
-                </div>
-                <b style={{ fontSize: 13, fontFamily: "var(--mono)" }}>
-                  {formatWon(s.price)}
-                </b>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-
-      {/* filter chips */}
-      <SectionHeader title="전체 구독" />
-      <div
-        style={{
-          display: "flex",
-          gap: 6,
-          marginBottom: 10,
-          overflowX: "auto",
-          paddingBottom: 4,
-        }}
-      >
-        {chips.map((c) => {
-          const on = filter === c.id;
-          return (
-            <button
-              key={c.id}
-              onClick={() => setFilter(c.id)}
-              aria-pressed={on}
-              style={{
-                padding: "7px 13px",
-                borderRadius: 999,
-                fontSize: 12,
-                fontWeight: 600,
-                border: "1px solid " + (on ? "var(--ink)" : "var(--line)"),
-                background: on ? "var(--ink)" : "transparent",
-                color: on ? "var(--bg-paper)" : "var(--ink)",
-                whiteSpace: "nowrap",
-                cursor: "pointer",
-              }}
-            >
-              {c.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* list */}
-      <div className={styles.dfmCard} style={{ padding: 0 }}>
-        {visible.map((s, i) => {
-          const paused = s.status === "paused";
-          return (
-            <div
-              key={s.id}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 12,
-                padding: "14px 14px",
-                borderBottom:
-                  i < visible.length - 1 ? "1px dashed var(--line)" : "none",
-                opacity: paused ? 0.5 : 1,
-              }}
-            >
-              <SubAvatar sub={s} size={36} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <b style={{ fontSize: 13, display: "block" }}>{s.name}</b>
-                <small style={{ fontSize: 11, color: "var(--ink-mute)" }}>
-                  {s.cat} · 매{s.cycle} {s.day}일
-                </small>
-              </div>
-              <div style={{ textAlign: "right" }}>
-                <b
-                  style={{
-                    fontSize: 13,
-                    fontFamily: "var(--mono)",
-                    display: "block",
-                  }}
+        <ul className={styles.list}>
+          {visible.map((s) => {
+            const paused = s.status === "paused";
+            return (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  className={`${styles.row} ${paused ? styles.paused : ""}`}
+                  onClick={() => onEdit(s)}
                 >
-                  {formatWon(s.price)}
-                </b>
-                <small style={{ fontSize: 10, color: "var(--ink-mute)" }}>
-                  {paused ? "일시정지" : s.cycle}
-                </small>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div style={{ height: 16 }}></div>
+                  <SubAvatar sub={s} />
+                  <span className={styles.rowText}>
+                    <b>{s.name}</b>
+                    <small>
+                      {catLabel(s.cat)} · {formatBillingRule(s)}
+                    </small>
+                  </span>
+                  <span className={styles.rowEnd}>
+                    <Amount value={s.price} size="sm" />
+                    <small>{paused ? "일시정지" : s.cycle === "년" ? "1년" : "한 달"}</small>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
     </div>
   );
 };
