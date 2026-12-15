@@ -1,33 +1,40 @@
-/* 환경설정 페이지 전용 스타일 — 전역 pages.css 에서 이전(Phase 4b CSS Module).
-   공유 chrome(timer-btn / field / avatar / muted / row / page-head 등)은 전역 유지.
+/* 환경설정 페이지 전용 스타일 — §3 토큰.
+   공유 chrome(timer-btn / field / row / muted 등)은 전역 유지.
    timer-btn.danger-btn 은 전역 timer-btn 베이스의 modifier 라 pages.css 에 잔존. */
+
+.head {
+  margin-bottom: var(--space-5);
+}
 
 .layout {
   display: grid;
   grid-template-columns: 240px 1fr;
-  gap: 22px;
+  gap: var(--space-5);
   align-items: flex-start;
+  font-size: var(--text-base);
+  color: var(--ink);
 }
 .nav {
-  background: var(--card);
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: 8px;
+  border-radius: var(--radius-lg);
+  padding: var(--space-2);
   display: flex;
   flex-direction: column;
   gap: 2px;
   position: sticky;
-  top: 18px;
+  top: var(--space-4);
 }
 .navItem {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 10px;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
   cursor: pointer;
-  color: var(--ink-soft);
-  font-size: 13px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
   /* button reset (a11y: 진짜 button 으로 키보드 내비/포커스 지원) */
   width: 100%;
   text-align: left;
@@ -40,39 +47,37 @@
   outline-offset: 2px;
 }
 .navItem:hover {
-  background: var(--bg-paper);
+  background: var(--sunken);
   color: var(--ink);
 }
 .navItem.on {
-  background: var(--ink);
-  color: var(--yellow);
-}
-.navItem.on small {
-  color: rgba(255, 226, 122, 0.65);
+  background: var(--sunken);
+  color: var(--ink);
 }
 .navItem b {
   display: block;
-  font-weight: 700;
-  line-height: 1.2;
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
 }
 .navItem small {
   display: block;
-  font-size: 11px;
-  color: var(--ink-mute);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
   margin-top: 2px;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 
 .search {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  margin-bottom: 6px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg-paper);
-  color: var(--ink-mute);
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  margin-bottom: var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink-3);
 }
 .search:focus-within {
   border-color: var(--ink);
@@ -84,63 +89,66 @@
   background: transparent;
   outline: none;
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--ink);
 }
 .empty {
-  padding: 16px 12px;
-  font-size: 12px;
-  color: var(--ink-mute);
+  padding: var(--space-4) var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
   text-align: center;
 }
 
 .main {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-5);
+  min-width: 0;
 }
 .group {
-  background: var(--card);
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: 22px 24px;
+  border-radius: var(--radius-lg);
+  padding: var(--space-5) var(--space-6);
 }
 .group h3 {
-  margin: 0 0 14px;
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  padding-bottom: 12px;
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--line);
 }
 .group.danger {
-  border-color: rgba(226, 92, 77, 0.35);
-  background: #fff5f3;
+  border-color: color-mix(in srgb, var(--alert) 35%, var(--line));
+  background: color-mix(in srgb, var(--alert) 5%, var(--surface));
 }
 .group.danger h3 {
-  color: var(--red);
-  border-bottom-color: rgba(226, 92, 77, 0.25);
+  color: var(--alert);
+  border-bottom-color: color-mix(in srgb, var(--alert) 25%, var(--line));
 }
 
 .settingRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px dashed var(--line);
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
 }
 .settingRow:last-child {
   border-bottom: none;
 }
+.settingLabel {
+  min-width: 0;
+}
 .settingLabel b {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
   display: block;
 }
 .settingLabel small {
-  font-size: 12px;
-  color: var(--ink-mute);
+  font-size: var(--text-sm);
+  color: var(--ink-3);
   margin-top: 2px;
   display: block;
 }
@@ -149,36 +157,63 @@
 }
 
 .setInput {
-  height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  background: var(--bg-paper);
-  border-radius: 8px;
+  height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: var(--radius-sm);
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--text-sm);
   outline: none;
   min-width: 200px;
 }
 textarea.setInput {
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   height: auto;
   resize: vertical;
 }
 .setInput:focus {
   border-color: var(--ink);
 }
+.setInput:disabled {
+  background: var(--sunken);
+  color: var(--ink-3);
+}
+
+/* 이름 입력 + 저장 버튼 한 줄, 그 아래 결과 문구 */
+.inlineForm {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.inlineForm .setInput {
+  flex: 1;
+}
+.status {
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+.status.error {
+  color: var(--alert);
+}
 
 /* Toggle (on/off switch) */
 .toggle {
   width: 42px;
   height: 24px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: var(--line-strong);
   border: none;
   position: relative;
   cursor: pointer;
   transition: background 0.18s;
   padding: 0;
+}
+.toggle:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 .toggle.on {
   background: var(--ink);
@@ -190,57 +225,148 @@ textarea.setInput {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: white;
+  background: var(--surface);
   transition: transform 0.18s;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-sm);
 }
 .toggle.on .toggleThumb {
   transform: translateX(18px);
-  background: var(--yellow);
+  background: var(--on-ink);
 }
 
+.swatches {
+  display: flex;
+  gap: var(--space-2);
+}
 .accSwatch {
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  padding: 0;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   border: 2px solid transparent;
   display: grid;
   place-items: center;
-  color: var(--ink);
+  color: var(--on-highlight);
   transition: transform 0.12s;
 }
 .accSwatch:hover {
   transform: scale(1.05);
 }
+.accSwatch:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
 .accSwatch.on {
   border-color: var(--ink);
-  box-shadow: 0 0 0 2px var(--bg);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.paydayPick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.paydayInput {
+  min-width: 80px;
+  width: 80px;
+  text-align: center;
+  font-weight: var(--weight-bold);
+}
+.unit {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  font-weight: var(--weight-semibold);
 }
 
 .profileHero {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 12px 0 18px;
+  gap: var(--space-4);
+  padding: var(--space-3) 0 var(--space-5);
   border-bottom: 1px solid var(--line);
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
+}
+/* 아바타 — 사진이 없으면 이름 첫 글자를 원 가운데에 */
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--highlight);
+  color: var(--on-highlight);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+.avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.profileMeta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.profileName {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+.profileSub {
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
 }
 
 .planCard {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 14px 16px;
+  gap: var(--space-4);
+  padding: var(--space-4);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg-paper);
-  margin-top: 10px;
+  border-radius: var(--radius-md);
+  background: var(--sunken);
+  margin-top: var(--space-3);
 }
 .planCard.pro {
   border-color: var(--ink);
-  background: linear-gradient(135deg, var(--yellow) 0%, #ffd76a 100%);
+  background: var(--highlight);
+  color: var(--on-highlight);
+}
+.planName {
+  display: block;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+.planDesc {
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+.planCard.pro .planDesc {
+  color: inherit;
+}
+
+/* 비밀번호 변경 폼 */
+.pwForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.pwActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
 }
 
 @media (max-width: 1100px) {
@@ -252,22 +378,44 @@ textarea.setInput {
     flex-direction: row;
     flex-wrap: wrap;
   }
+  .navItem {
+    width: auto;
+  }
 }
 
 /* OAuth 전용 유저 안내 — 앱에서 비번을 바꿀 수 없는 이유 + 대체 경로. */
 .oauthNote {
-  margin: 0 0 14px;
-  padding: 10px 12px;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg-paper);
-  color: var(--ink-mute);
-  font-size: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
   line-height: 1.7;
 }
 .oauthNote a {
   color: var(--ink);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* 계정 삭제 모달 */
+.modalText {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+.modalNote {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+.modalError {
+  margin: 0;
+  color: var(--alert);
+  font-size: var(--text-sm);
 }

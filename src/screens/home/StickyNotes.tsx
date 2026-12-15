@@ -45,7 +45,6 @@ export function StickyNotes({ className }: StickyNotesProps) {
   const addNote = () => {
     if (isFull) return;
     upsert({
-      id: Date.now(),
       color: activeColor,
       title: "새 메모",
       text: "",
@@ -232,7 +231,7 @@ type Pin = PinnedInfo;
 export function PinnedInfoCard({ className }: PinnedInfoCardProps) {
   const { data: pins, upsert, remove } = usePinnedInfo();
   const addPin = () => {
-    upsert({ id: Date.now(), label: "새 항목", value: "내용을 적어 주세요" });
+    upsert({ label: "새 항목", value: "내용을 적어 주세요" });
   };
 
   return (

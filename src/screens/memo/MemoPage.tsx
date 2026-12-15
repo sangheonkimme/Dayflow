@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useRef, useEffect, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import {
   Button,
@@ -37,11 +38,24 @@ const SORT_OPTIONS: ReadonlyArray<{ value: SortKey; label: string }> = [
   { value: "title", label: "가나다" },
 ];
 
+// 휴지통 폴더는 삭제가 바로 지워지는 지금 구조에서 늘 비어 있어 목록에 두지 않는다.
+const VISIBLE_FOLDERS = FOLDERS.filter((f) => f.id !== "trash");
+
+/** "?id=123" → 123. 메모 편집기의 "이 메모 링크 복사"로 만든 주소를 연다 */
+function memoIdFromParam(raw: string | null): number | null {
+  if (!raw) return null;
+  const id = Number(raw);
+  return Number.isFinite(id) ? id : null;
+}
+
 function MemoPage() {
   // 보드 보기가 생기면 setView 와 PageHeader actions 의 세그먼트(보드 | 목록)를 연결한다.
   const [view] = useState<MemoViewMode>("list");
   const [folder, setFolder] = useState("all");
-  const [activeId, setActiveId] = useState<number | null>(null);
+  const searchParams = useSearchParams();
+  const [activeId, setActiveId] = useState<number | null>(() =>
+    memoIdFromParam(searchParams.get("id")),
+  );
   const { all: memos, upsert, remove } = useMemos();
   const facets = useMemoFacets();
   const [search, setSearch] = useState("");
@@ -74,14 +88,12 @@ function MemoPage() {
   const folderCount = (id: string): number => {
     if (id === "all") return facets.totalCount;
     if (id === "starred") return facets.starredCount;
-    if (id === "trash") return 0;
     return facets.folderCount[id] ?? 0;
   };
 
   const filtered = useMemo(() => {
     let list: readonly MemoDoc[] = memos;
     if (folder === "starred") list = list.filter((m) => m.starred);
-    else if (folder === "trash") list = [];
     else if (folder !== "all") list = list.filter((m) => m.folder === folder);
     const q = search.trim().toLowerCase();
     if (q.startsWith("#") && q.length > 1) {
@@ -114,10 +126,10 @@ function MemoPage() {
     onDeleted(m.id);
   };
 
-  const newMemo = () => {
-    const id = Date.now();
-    const m: MemoDoc = {
-      id,
+  const newMemo = async () => {
+    // id 는 저장소가 정한다(Supabase 는 uuid). 직접 만든 숫자 id 로 열면
+    // 저장된 메모와 id 가 달라 방금 만든 메모가 열리지 않는다.
+    const draft: Omit<MemoDoc, "id"> = {
       title: "제목 없는 메모",
       folder: MEMO_REAL_FOLDERS.some((f) => f.id === folder)
         ? folder
@@ -130,9 +142,13 @@ function MemoPage() {
       excerpt: "",
       body: "# 제목 없는 메모\n\n",
     };
-    void upsert(m);
     setSearch(""); // 새 메모가 목록에 바로 보이도록
-    setActiveId(id);
+    try {
+      const saved = await upsert(draft);
+      setActiveId(saved.id);
+    } catch {
+      window.alert("메모를 만들지 못했어요. 잠시 후 다시 시도해 주세요.");
+    }
   };
 
   function onDeleted(id: number) {
@@ -176,7 +192,7 @@ function MemoPage() {
           <Card as="aside" padding="sm" className={styles.folders} aria-label="폴더와 태그">
             <h2 className={styles.sideH}>폴더</h2>
             <ul className={styles.folderList}>
-              {FOLDERS.map((f) => (
+              {VISIBLE_FOLDERS.map((f) => (
                 <li key={f.id}>
                   <button
                     type="button"

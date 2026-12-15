@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { Amount, Badge, Button, Card, EmptyState } from "@/components/ui";
 import { useEvents } from "@/data/events";
+import { expandEvents } from "@/lib/event-occurrences";
 import { useSubscriptions } from "@/data/subscriptions";
 import type { CalendarEvent, EventDraft, Subscription } from "@/types";
 import { dateInMonth, daysBetween, startOfDay, toYmd } from "./BudgetHero";
@@ -83,9 +84,10 @@ export function Upcoming({
     const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + WINDOW_DAYS);
     const items: UpcomingItem[] = [];
 
-    for (const e of events) {
-      const d = parseYmd(e.date);
-      if (d >= start && d < end) items.push({ kind: "event", key: `e-${e.id}`, date: d, event: e });
+    // 반복 일정은 이 기간 안의 발생일로 펼친다 (end 는 포함하지 않음)
+    const lastDay = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1);
+    for (const o of expandEvents(events, todayKey, toYmd(lastDay))) {
+      items.push({ kind: "event", key: `e-${o.event.id}-${o.date}`, date: parseYmd(o.date), event: o.event });
     }
     let beforePay = 0;
     const payday = paydayKey ? parseYmd(paydayKey) : null;

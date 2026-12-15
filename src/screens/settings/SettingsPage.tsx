@@ -1,6 +1,9 @@
 import { useCallback, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Icon } from "@/components/Icon";
+import { PageHeader } from "@/components/ui";
+import type { SetPreference } from "@/data/preferences";
+import type { Tweaks } from "@/types";
 import styles from "@/screens/settings/SettingsPage.module.css";
 import { ProfileSection } from "@/screens/settings/sections/Profile";
 import { AppearanceSection } from "@/screens/settings/sections/Appearance";
@@ -16,7 +19,7 @@ import { AccountSection } from "@/screens/settings/sections/Account";
 const SECTIONS = [
   {
     id: "profile",
-    icon: "home",
+    icon: "user",
     label: "프로필",
     sub: "이름 · 이메일 · 사진",
     keywords: "프로필 이름 이메일 사진 아바타 닉네임",
@@ -26,13 +29,13 @@ const SECTIONS = [
     icon: "sparkle",
     label: "테마 · 외관",
     sub: "다크 모드 · 색상",
-    keywords: "테마 외관 다크 모드 라이트 포인트 컬러 색상 글꼴 폰트 글자 크기 달력",
+    keywords: "테마 외관 다크 모드 라이트 포인트 컬러 색상 글자 크기 달력",
   },
   {
     id: "ledger",
     icon: "wallet",
     label: "가계부 설정",
-    sub: "월급일 · 카테고리 · 통화",
+    sub: "월급일 · 예산 · 통화",
     keywords: "가계부 월급일 급여 카테고리 통화 예산 한도 정기결제 자동분류 주기",
   },
   {
@@ -44,7 +47,7 @@ const SECTIONS = [
   },
   {
     id: "tools",
-    icon: "settings",
+    icon: "timer",
     label: "도구 설정",
     sub: "타이머 · 메모 기본값",
     keywords: "도구 타이머 포모도로 집중 휴식 메모 스티커 기본값",
@@ -58,7 +61,7 @@ const SECTIONS = [
   },
   {
     id: "data",
-    icon: "wallet",
+    icon: "download",
     label: "데이터",
     sub: "백업 · 내보내기 · 삭제",
     keywords: "데이터 백업 내보내기 csv json 다운로드 삭제 탈퇴 계정삭제 export",
@@ -75,7 +78,12 @@ const SECTIONS = [
 const SECTION_IDS = SECTIONS.map((s) => s.id) as readonly string[];
 const DEFAULT_SECTION = "profile";
 
-export const SettingsPage = ({ tweaks, setTweak }: any) => {
+export interface SettingsPageProps {
+  tweaks: Tweaks;
+  setTweak: SetPreference;
+}
+
+export function SettingsPage({ tweaks, setTweak }: SettingsPageProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [query, setQuery] = useState("");
@@ -108,22 +116,11 @@ export const SettingsPage = ({ tweaks, setTweak }: any) => {
 
   return (
     <div data-screen-label="04 환경설정">
-      <div className="page-head">
-        <div>
-          <div className="crumb">메뉴 · 환경설정</div>
-          <h1 className="page-title">
-            환경설정 <span className="hand-sub">— 내 입맛에 맞게</span>
-          </h1>
-          <div className="page-sub">앱 동작과 모양을 자유롭게 바꿔보세요</div>
-        </div>
-        <button
-          className="timer-btn"
-          disabled
-          title="변경 사항은 자동으로 저장돼요"
-        >
-          자동 저장됨
-        </button>
-      </div>
+      <PageHeader
+        className={styles.head}
+        title="환경설정"
+        sub="바꾼 설정은 바로 저장돼요"
+      />
 
       <div className={styles.layout}>
         <aside className={styles.nav} aria-label="환경설정 섹션">
@@ -179,4 +176,4 @@ export const SettingsPage = ({ tweaks, setTweak }: any) => {
       </div>
     </div>
   );
-};
+}

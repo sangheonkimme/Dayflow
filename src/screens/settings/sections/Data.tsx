@@ -34,11 +34,16 @@ export const DataSection = () => {
   const subscriptions = useSubscriptions();
   const pinnedInfo = usePinnedInfo();
 
-  // 거래내역(가계부) → CSV 다운로드
+  // 거래 내역 → CSV 다운로드
   const exportLedgerCsv = () => {
     const csv = buildTransactionsCsv(txns.all);
     triggerDownload(exportFilename("dayflow-ledger", "csv"), csv, "text/csv");
   };
+
+  // 하나라도 불러오는 중이면 빈 배열이 내보내질 수 있어 버튼을 잠근다
+  const anyLoading = [txns, events, memos, stickyNotes, checklist, subscriptions, pinnedInfo].some(
+    (q) => q.isLoading,
+  );
 
   // 전체 도메인 데이터 → JSON 다운로드
   const exportAllJson = () => {
@@ -63,10 +68,11 @@ export const DataSection = () => {
       <div className={styles.group}>
         <h3>백업 · 내보내기</h3>
         <SettingRow label="자동 백업" sub="매일 자정 클라우드에 저장" comingSoon>
-          <ToggleSwitch on={true} />
+          <ToggleSwitch label="자동 백업" on={false} />
         </SettingRow>
-        <SettingRow label="가계부 내보내기" sub="CSV 형식">
+        <SettingRow label="거래 내역 내보내기" sub="CSV 형식 · 전체 기간">
           <button
+            type="button"
             className="timer-btn"
             onClick={exportLedgerCsv}
             disabled={txns.isLoading}
@@ -74,19 +80,27 @@ export const DataSection = () => {
             다운로드
           </button>
         </SettingRow>
-        <SettingRow label="전체 데이터 내보내기" sub="JSON 형식">
-          <button className="timer-btn" onClick={exportAllJson}>
+        <SettingRow label="전체 데이터 내보내기" sub="JSON 형식 · 거래·일정·메모 등 모두">
+          <button
+            type="button"
+            className="timer-btn"
+            onClick={exportAllJson}
+            disabled={anyLoading}
+          >
             다운로드
           </button>
         </SettingRow>
       </div>
       <div className={`${styles.group} ${styles.danger}`}>
         <h3>위험 구역</h3>
-        <SettingRow label="모든 메모 삭제" sub="복구할 수 없습니다" comingSoon>
-          <button className="timer-btn danger-btn">삭제</button>
+        <SettingRow label="모든 메모 삭제" sub="복구할 수 없어요" comingSoon>
+          <button type="button" className="timer-btn danger-btn">
+            삭제
+          </button>
         </SettingRow>
-        <SettingRow label="계정 삭제" sub="모든 데이터가 영구 삭제됩니다">
+        <SettingRow label="계정 삭제" sub="모든 데이터가 영구 삭제돼요">
           <button
+            type="button"
             className="timer-btn danger-btn"
             onClick={() => setDeleteOpen(true)}
             disabled={!authed}

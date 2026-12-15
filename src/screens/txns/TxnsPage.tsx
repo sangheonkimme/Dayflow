@@ -14,7 +14,6 @@ import {
   formatAmount,
 } from "@/components/ui";
 import { DOW, toLocalYmd } from "@/lib/date";
-import { ReceiptUploadModal } from "@/screens/ledger/ReceiptUploadModal";
 import { useTransactions } from "@/data/transactions";
 import type { Txn, TxnDraft } from "@/types";
 import styles from "./TxnsPage.module.css";
@@ -116,7 +115,6 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
   const [activeId, setActiveId] = useState<Txn["id"] | null>(null);
-  const [receiptOpen, setReceiptOpen] = useState(false);
 
   const monthTxns = useMemo(
     () => sortTxns(all.filter((t) => t.date.startsWith(month))),
@@ -192,10 +190,6 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
             >
               <Icon name="download" size={16} />
               CSV 내보내기
-            </Button>
-            <Button onClick={() => setReceiptOpen(true)}>
-              <Icon name="receipt" size={16} />
-              영수증 첨부
             </Button>
             <Button variant="primary" onClick={() => onAdd?.()}>
               <Icon name="plus" size={16} />
@@ -465,7 +459,6 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
               txn={active}
               onAdd={onAdd}
               onEdit={onEditTxn}
-              onReceipt={() => setReceiptOpen(true)}
               onSaveMemo={(t, memo) => upsert({ ...t, memo })}
               onDelete={(t) => {
                 setActiveId(null);
@@ -477,23 +470,17 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
       ) : (
         <TxnsAnalysis all={all} month={month} monthTxns={monthTxns} />
       )}
-
-      <ReceiptUploadModal
-        open={receiptOpen}
-        onClose={() => setReceiptOpen(false)}
-      />
     </div>
   );
 }
 
 // ============================================================
-// 상세 패널 — 선택한 거래 (복제 · 삭제 · 수정 · 메모 · 영수증)
+// 상세 패널 — 선택한 거래 (복제 · 삭제 · 수정 · 메모)
 // ============================================================
 interface TxnDetailProps {
   txn: Txn | null;
   onAdd?: (prefill?: TxnDraft) => void;
   onEdit?: (txn: Txn) => void;
-  onReceipt: () => void;
   onSaveMemo: (txn: Txn, memo: string) => unknown;
   onDelete: (txn: Txn) => unknown;
 }
@@ -502,7 +489,6 @@ function TxnDetail({
   txn,
   onAdd,
   onEdit,
-  onReceipt,
   onSaveMemo,
   onDelete,
 }: TxnDetailProps) {
@@ -565,11 +551,6 @@ function TxnDetail({
           }}
         />
       </Field>
-
-      <Button block onClick={onReceipt}>
-        <Icon name="receipt" size={16} />
-        영수증 첨부하기
-      </Button>
 
       {confirmDel ? (
         <div className={styles.detailActions} role="group" aria-label="삭제 확인">

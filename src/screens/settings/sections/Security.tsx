@@ -70,13 +70,13 @@ export const SecuritySection = () => {
       <div className={styles.group}>
         <h3>앱 잠금</h3>
         <SettingRow label="앱 진입 시 잠금" sub="시작할 때 인증 요구" comingSoon>
-          <ToggleSwitch on={false} />
+          <ToggleSwitch label="앱 진입 시 잠금" on={false} />
         </SettingRow>
-        <SettingRow label="가계부 잠금" sub="가계부 페이지만 별도 잠금" comingSoon>
-          <ToggleSwitch on={true} />
+        <SettingRow label="거래 화면 잠금" sub="거래 화면만 별도 잠금" comingSoon>
+          <ToggleSwitch label="거래 화면 잠금" on={false} />
         </SettingRow>
         <SettingRow label="자동 잠금 시간" comingSoon>
-          <select className={styles.setInput} defaultValue="5">
+          <select className={styles.setInput} defaultValue="5" aria-label="자동 잠금 시간">
             <option value="0">즉시</option>
             <option value="1">1분 후</option>
             <option value="5">5분 후</option>
@@ -105,81 +105,75 @@ export const SecuritySection = () => {
             )}
           </p>
         )}
-        <div className="field">
-          <label htmlFor="sec-current-pw">현재 비밀번호</label>
-          <input
-            id="sec-current-pw"
-            className={styles.setInput}
-            type="password"
-            value={current}
-            onChange={(e) => setCurrent(e.target.value)}
-            placeholder="변경 전 본인 확인"
-            autoComplete="current-password"
-            disabled={formDisabled}
-          />
-        </div>
-        <div className="field" style={{ marginTop: 10 }}>
-          <label htmlFor="sec-new-pw">새 비밀번호</label>
-          <input
-            id="sec-new-pw"
-            className={styles.setInput}
-            type="password"
-            value={pw}
-            onChange={(e) => setPw(e.target.value)}
-            placeholder="6자 이상"
-            autoComplete="new-password"
-            disabled={formDisabled}
-          />
-        </div>
-        <div className="field" style={{ marginTop: 10 }}>
-          <label htmlFor="sec-confirm-pw">새 비밀번호 확인</label>
-          <input
-            id="sec-confirm-pw"
-            className={styles.setInput}
-            type="password"
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            autoComplete="new-password"
-            disabled={formDisabled}
-          />
-        </div>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            marginTop: 12,
-          }}
-        >
-          <button
-            className="timer-btn primary"
-            onClick={submit}
-            disabled={
-              formDisabled || methodsLoading || !current || !pw || !confirm
-            }
-          >
-            {busy ? "변경 중…" : "비밀번호 변경"}
-          </button>
-          {!authed && (
-            <small style={{ color: "var(--ink-soft)" }}>
-              로그인 후 변경할 수 있어요.
-            </small>
-          )}
-          {msg && (
-            <small
-              role="status"
-              aria-live="polite"
-              style={{ color: msg.ok ? "#4a8d5a" : "#c0392b" }}
+        <div className={styles.pwForm}>
+          <div className="field">
+            <label htmlFor="sec-current-pw">현재 비밀번호</label>
+            <input
+              id="sec-current-pw"
+              className={styles.setInput}
+              type="password"
+              value={current}
+              onChange={(e) => setCurrent(e.target.value)}
+              placeholder="변경 전 본인 확인"
+              autoComplete="current-password"
+              disabled={formDisabled}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="sec-new-pw">새 비밀번호</label>
+            <input
+              id="sec-new-pw"
+              className={styles.setInput}
+              type="password"
+              value={pw}
+              onChange={(e) => setPw(e.target.value)}
+              placeholder="6자 이상"
+              autoComplete="new-password"
+              disabled={formDisabled}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="sec-confirm-pw">새 비밀번호 확인</label>
+            <input
+              id="sec-confirm-pw"
+              className={styles.setInput}
+              type="password"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              autoComplete="new-password"
+              disabled={formDisabled}
+            />
+          </div>
+          <div className={styles.pwActions}>
+            <button
+              type="button"
+              className="timer-btn primary"
+              onClick={submit}
+              disabled={
+                formDisabled || methodsLoading || !current || !pw || !confirm
+              }
             >
-              {msg.text}
-            </small>
-          )}
+              {busy ? "변경 중…" : "비밀번호 변경"}
+            </button>
+            {!authed && (
+              <small className={styles.status}>로그인 후 변경할 수 있어요.</small>
+            )}
+            {msg && (
+              <small
+                role="status"
+                aria-live="polite"
+                className={msg.ok ? styles.status : `${styles.status} ${styles.error}`}
+              >
+                {msg.text}
+              </small>
+            )}
+          </div>
         </div>
         <SettingRow label="생체 인증" sub="Face ID / 지문" comingSoon>
-          <ToggleSwitch on={true} />
+          <ToggleSwitch label="생체 인증" on={false} />
         </SettingRow>
         <SettingRow label="2단계 인증" sub="이메일 OTP" comingSoon>
-          <ToggleSwitch on={false} />
+          <ToggleSwitch label="2단계 인증" on={false} />
         </SettingRow>
       </div>
     </>

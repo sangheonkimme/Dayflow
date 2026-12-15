@@ -1,9 +1,17 @@
+import type { ReactNode } from "react";
 import styles from "./SettingRow.module.css";
 import page from "./SettingsPage.module.css";
 
+export interface SettingRowProps {
+  label: ReactNode;
+  sub?: ReactNode;
+  /** 아직 저장 로직이 없는 항목 — "준비중" 배지 + 컨트롤 비활성 처리 */
+  comingSoon?: boolean;
+  children?: ReactNode;
+}
+
 // 환경설정 한 줄 — 라벨 + 보조설명 + 우측 컨트롤
-// comingSoon: 아직 저장 로직이 없는 항목 — "준비중" 뱃지 + 컨트롤 비활성 처리
-export const SettingRow = ({ label, sub, comingSoon, children }: any) => {
+export function SettingRow({ label, sub, comingSoon, children }: SettingRowProps) {
   return (
     <div className={page.settingRow}>
       <div className={page.settingLabel}>
@@ -28,4 +36,4 @@ export const SettingRow = ({ label, sub, comingSoon, children }: any) => {
       </div>
     </div>
   );
-};
+}

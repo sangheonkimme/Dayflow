@@ -3,13 +3,10 @@
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Badge, Button, Card, IconButton } from "@/components/ui";
-import { DOW } from "@/lib/date";
+import { DOW, toLocalYmd } from "@/lib/date";
+import { expandEvents } from "@/lib/event-occurrences";
 import type { CalendarEvent, EventDraft } from "@/types";
-import {
-  useEvents,
-  daysWithEventsInMonth,
-  upcoming as upcomingEvents,
-} from "@/data/events";
+import { useEvents } from "@/data/events";
 import styles from "./MiniCalendar.module.css";
 
 export interface MiniCalendarProps {
@@ -22,6 +19,12 @@ export interface MiniCalendarProps {
 }
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/** "YYYY-MM-DD" → "12/17 (수)" */
+function shortDate(ymd: string): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return `${m}/${d} (${DOW[new Date(y, m - 1, d).getDay()]})`;
+}
 
 function formatTime(e: Pick<CalendarEvent, "startTime" | "endTime">): string {
   if (!e.startTime) return "하루 종일";
@@ -54,18 +57,30 @@ export function MiniCalendar({ onOpen, onEditEvent, className }: MiniCalendarPro
     cells.push({ d: cells.length - daysInMonth - firstDay + 1, muted: true });
 
   const { data: events } = useEvents();
-  const eventDays = useMemo(() => daysWithEventsInMonth(events, yr, mo), [events, yr, mo]);
-  const upcoming = useMemo(() => upcomingEvents(events, 2, new Date()), [events]);
   const monthKey = `${yr}-${pad2(mo + 1)}`;
+  const todayKey = toLocalYmd(today);
+  // 반복 일정은 펼쳐서 센다 (lib/event-occurrences)
+  const monthOcc = useMemo(
+    () => expandEvents(events, `${monthKey}-01`, `${monthKey}-${pad2(daysInMonth)}`),
+    [events, monthKey, daysInMonth],
+  );
+  const eventDays = useMemo(
+    () => new Set(monthOcc.map((o) => Number(o.date.slice(8, 10)))),
+    [monthOcc],
+  );
+  // 임박 일정 2개 — 오늘부터 60일 안에서 찾는다
+  const upcoming = useMemo(() => {
+    const [y, m, d] = todayKey.split("-").map(Number);
+    const until = toLocalYmd(new Date(y, m - 1, d + 60));
+    return expandEvents(events, todayKey, until).slice(0, 2);
+  }, [events, todayKey]);
   const selectedEvents = useMemo(() => {
     if (selectedDay == null) return [];
     const dateStr = `${monthKey}-${pad2(selectedDay)}`;
-    return events
-      .filter((e) => e.date === dateStr)
-      .sort((a, b) => (a.startTime ?? "").localeCompare(b.startTime ?? ""));
-  }, [events, selectedDay, monthKey]);
+    return monthOcc.filter((o) => o.date === dateStr);
+  }, [monthOcc, selectedDay, monthKey]);
   const visibleEvents = selectedDay == null ? upcoming : selectedEvents;
-  const monthEventCount = events.filter((e) => e.date.startsWith(monthKey + "-")).length;
+  const monthEventCount = monthOcc.length;
 
   return (
     <Card
@@ -155,12 +170,15 @@ export function MiniCalendar({ onOpen, onEditEvent, className }: MiniCalendarPro
             {selectedDay != null ? "등록된 일정이 없어요" : "다가오는 일정이 없어요"}
           </p>
         )}
-        {visibleEvents.map((ev, i) => (
-          <div key={ev.id} className="upc">
+        {visibleEvents.map(({ event: ev, date }, i) => (
+          <div key={`${ev.id}-${date}`} className="upc">
             <span className="upc-bar" style={{ background: ev.color || "var(--ink)" }} />
             <div className={styles.evBody}>
               <b className={styles.evTitle}>{ev.title}</b>
-              <span className={styles.evTime}>{formatTime(ev)}</span>
+              <span className={styles.evTime}>
+                {selectedDay == null && date !== todayKey ? `${shortDate(date)} · ` : ""}
+                {formatTime(ev)}
+              </span>
             </div>
             {selectedDay == null && i === 0 && <Badge tone="highlight">곧</Badge>}
             {onEditEvent && (

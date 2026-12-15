@@ -62,65 +62,60 @@ export const DeleteAccountModal = ({
   };
 
   return (
-    <Modal open onClose={busy ? undefined : onClose} className="modal-sm">
-      <h3 style={{ margin: "0 0 8px", fontSize: 17 }}>
-        정말 계정을 삭제할까요?
-      </h3>
-      <p style={{ color: "var(--ink-mute)", fontSize: 13, lineHeight: 1.6 }}>
-        가계부·메모·일정 등 <b>모든 데이터가 영구 삭제</b>되며 복구할 수
-        없어요. 계속하려면 아래에 <b>{CONFIRM_WORD}</b> 를 입력
-        {oauthOnly ? "해주세요." : "하고 현재 비밀번호로 본인 확인을 해주세요."}
-      </p>
-
-      {oauthOnly && (
-        <p
-          style={{
-            color: "var(--ink-mute)",
-            fontSize: 12,
-            lineHeight: 1.6,
-            margin: "0 0 4px",
-          }}
-        >
-          {providerLabel || "소셜"} 계정으로 로그인 중이라 비밀번호가 없어요.
-          로그인된 상태 자체가 본인 확인이라 확인 문구만 입력하면 바로
-          삭제돼요.
-        </p>
-      )}
-
-      <div className="field">
-        <label htmlFor="del-confirm-text">확인 문구</label>
-        <input
-          id="del-confirm-text"
-          className={styles.setInput}
-          value={confirmText}
-          onChange={(e) => setConfirmText(e.target.value)}
-          placeholder={`"${CONFIRM_WORD}" 입력`}
-          disabled={busy || loading}
-          autoComplete="off"
-        />
+    <Modal open onClose={busy ? undefined : onClose}>
+      <div className="modal-head">
+        <div>
+          <h3 id="del-account-title">정말 계정을 삭제할까요?</h3>
+          <small>되돌릴 수 없는 작업이에요</small>
+        </div>
       </div>
-      {!oauthOnly && (
-        <div className="field" style={{ marginTop: 10 }}>
-          <label htmlFor="del-password">현재 비밀번호</label>
+      <div className="modal-body">
+        <p className={styles.modalText}>
+          가계부·메모·일정 등 <b>모든 데이터가 영구 삭제</b>되며 복구할 수
+          없어요. 계속하려면 아래에 <b>{CONFIRM_WORD}</b> 를 입력
+          {oauthOnly ? "해 주세요." : "하고 현재 비밀번호로 본인 확인을 해 주세요."}
+        </p>
+
+        {oauthOnly && (
+          <p className={styles.modalNote}>
+            {providerLabel || "소셜"} 계정으로 로그인 중이라 비밀번호가 없어요.
+            로그인된 상태 자체가 본인 확인이라 확인 문구만 입력하면 바로
+            삭제돼요.
+          </p>
+        )}
+
+        <div className="field">
+          <label htmlFor="del-confirm-text">확인 문구</label>
           <input
-            id="del-password"
-            className={styles.setInput}
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            id="del-confirm-text"
+            value={confirmText}
+            onChange={(e) => setConfirmText(e.target.value)}
+            placeholder={`"${CONFIRM_WORD}" 입력`}
             disabled={busy || loading}
-            autoComplete="current-password"
+            autoComplete="off"
           />
         </div>
-      )}
+        {!oauthOnly && (
+          <div className="field">
+            <label htmlFor="del-password">현재 비밀번호</label>
+            <input
+              id="del-password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={busy || loading}
+              autoComplete="current-password"
+            />
+          </div>
+        )}
 
-      {error && (
-        <small style={{ color: "#c0392b", display: "block", marginTop: 10 }}>
-          {error}
-        </small>
-      )}
-
-      <div style={{ display: "flex", gap: 10, marginTop: 18 }}>
+        {error && (
+          <p className={styles.modalError} role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      <div className="modal-foot">
         <button
           type="button"
           className="timer-btn"
@@ -131,7 +126,7 @@ export const DeleteAccountModal = ({
         </button>
         <button
           type="button"
-          className="timer-btn danger-btn"
+          className="timer-btn danger"
           onClick={submit}
           disabled={!canSubmit}
         >

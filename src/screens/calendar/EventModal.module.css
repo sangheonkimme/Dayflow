@@ -1,0 +1,91 @@
+/* EventModal — §3 토큰. 모달 골격(.modal-head/.field/.time-chip 등)은 Modal.css · styles.css 글로벌을 쓰고,
+   여기서는 진짜 <button> 으로 바꾼 칩들의 초기화와 인라인 스타일을 옮긴 것만 둔다. */
+
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* 색 칩 — 글로벌 .color-chip 모양 그대로, button 기본 여백만 없앤다 */
+.colorChip {
+  padding: 0;
+}
+.colorChip:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.timeHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.allDay {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+/* .field input 의 44px 입력 모양이 체크박스에 붙지 않게 되돌린다 */
+.allDay input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--ink);
+}
+
+.error {
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--alert);
+}
+
+.previewBar {
+  flex-shrink: 0;
+  width: 4px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+}
+.previewTitle {
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+}
+.previewMeta {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+/* 예시 문장 — 글로벌 .nl-example 모양을 button 에 그대로 */
+.exampleBtn {
+  width: 100%;
+  font-family: inherit;
+  text-align: left;
+}
+
+.timeChip {
+  font-family: inherit;
+}
+.timeChip > span {
+  display: block;
+}
+
+.startRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: var(--space-4) 0 6px;
+}
+.startValue {
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+.range {
+  width: 100%;
+  accent-color: var(--ink);
+}

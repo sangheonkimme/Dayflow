@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { Icon } from "@/components/Icon";
+import { Button, PageHeader, Segmented } from "@/components/ui";
 import { PartnerLinks } from "@/components/PartnerLinks";
 import { formatWon } from "@/lib/format";
 import styles from "./SalaryCalcPage.module.css";
@@ -111,30 +112,69 @@ function calcSalary({
   };
 }
 
-const won = (n) => formatWon(Math.max(0, n));
+const won = (n: number) => formatWon(Math.max(0, n));
 
-function NumStepper({ value, onChange, suffix = "명", min = 0 }) {
+type Mode = "yearly" | "monthly";
+type Severance = "separate" | "included";
+
+const MODE_OPTIONS = [
+  { value: "yearly", label: "연봉" },
+  { value: "monthly", label: "월급" },
+] as const;
+const SEVERANCE_OPTIONS = [
+  { value: "separate", label: "별도" },
+  { value: "included", label: "포함" },
+] as const;
+
+const DEFAULT_YEARLY = 50_000_000;
+const DEFAULT_NONTAX_YEARLY = 2_400_000;
+
+function NumStepper({
+  value,
+  onChange,
+  label,
+  suffix = "명",
+  min = 0,
+}: {
+  value: number;
+  onChange: (next: number) => void;
+  /** 화면 낭독기용 항목 이름 (예: "부양가족수") */
+  label: string;
+  suffix?: string;
+  min?: number;
+}) {
   return (
     <div className={styles.numStepper}>
-      <button onClick={() => onChange(Math.max(min, value - 1))} type="button">
+      <button
+        onClick={() => onChange(Math.max(min, value - 1))}
+        type="button"
+        aria-label={`${label} 줄이기`}
+        disabled={value <= min}
+      >
         −
       </button>
-      <span>
+      <span aria-live="polite">
         {value}
         {suffix}
       </span>
-      <button onClick={() => onChange(value + 1)} type="button">
+      <button onClick={() => onChange(value + 1)} type="button" aria-label={`${label} 늘리기`}>
         +
       </button>
     </div>
   );
 }
 
+/** "1,234,000" 같은 입력에서 숫자만 */
+function parseWon(text: string): number {
+  const v = parseInt(text.replace(/[^0-9]/g, ""), 10);
+  return isNaN(v) ? 0 : v;
+}
+
 function SalaryCalcPage() {
-  const [mode, setMode] = useState("yearly"); // yearly / monthly
-  const [amount, setAmount] = useState(50000000); // 연봉 기본값
-  const [severance, setSeverance] = useState("separate"); // separate / included
-  const [nonTax, setNonTax] = useState(2400000);
+  const [mode, setMode] = useState<Mode>("yearly");
+  const [amount, setAmount] = useState(DEFAULT_YEARLY);
+  const [severance, setSeverance] = useState<Severance>("separate");
+  const [nonTax, setNonTax] = useState(DEFAULT_NONTAX_YEARLY);
   const [dependents, setDependents] = useState(1);
   const [kids, setKids] = useState(0);
   const [sme, setSme] = useState(false);
@@ -154,10 +194,18 @@ function SalaryCalcPage() {
     [grossYearly, severance, nonTax, dependents, kids, sme],
   );
 
+  // 연봉 ↔ 월급을 바꾸면 적어 둔 금액도 같은 급여로 환산한다
+  // (그대로 두면 연봉 5천만 원이 월급 5천만 원으로 바뀌어 버린다)
+  const changeMode = (next: Mode) => {
+    if (next === mode) return;
+    setAmount((a) => (next === "monthly" ? Math.round(a / 12) : a * 12));
+    setMode(next);
+  };
+
   const reset = () => {
-    setAmount(50000000);
+    setAmount(DEFAULT_YEARLY);
     setSeverance("separate");
-    setNonTax(2400000);
+    setNonTax(DEFAULT_NONTAX_YEARLY);
     setDependents(1);
     setKids(0);
     setSme(false);
@@ -166,93 +214,70 @@ function SalaryCalcPage() {
 
   return (
     <div data-screen-label="05 연봉 계산기">
-      <div className="page-head">
-        <div>
-          <div className="crumb">메뉴 · 도구</div>
-          <h1 className="page-title">
-            연봉 계산기 <span className="hand-sub">— 실수령액이 얼마지?</span>
-          </h1>
-          <div className="page-sub">
-            2026년 기준 4대 보험 · 소득세를 자동으로 계산해드려요
-          </div>
-        </div>
-        <button className="timer-btn" onClick={reset}>
-          <Icon name="repeat" size={13} /> 초기화
-        </button>
-      </div>
+      <PageHeader
+        className={styles.head}
+        title="연봉 계산기"
+        sub="2025년 요율 기준 4대 보험 · 소득세를 자동으로 계산해요"
+        actions={
+          <Button onClick={reset}>
+            <Icon name="reset" size={16} />
+            초기화
+          </Button>
+        }
+      />
 
       <div className={styles.salaryLayout}>
         {/* ==== LEFT: INPUT ==== */}
         <div className={styles.salaryCol}>
-          <div className={`card card-pad ${styles.salaryCard}`}>
-            <div className={styles.salaryCardHead}>
-              <h3>급여 정보 입력</h3>
-              <button
-                className={styles.salaryReset}
-                onClick={reset}
-                title="초기화"
-              >
-                <Icon name="repeat" size={14} />
-              </button>
+          <section className={styles.salaryCard} aria-labelledby="salary-input-title">
+            <h2 id="salary-input-title" className={styles.cardTitle}>
+              급여 정보 입력
+            </h2>
+
+            <div className={styles.salaryField}>
+              <span className={styles.fieldCap} id="salary-mode-label">
+                연봉/월급 선택
+              </span>
+              <Segmented
+                aria-labelledby="salary-mode-label"
+                block
+                value={mode}
+                onChange={changeMode}
+                options={MODE_OPTIONS}
+              />
             </div>
 
             <div className={styles.salaryField}>
-              <span className={styles.fieldCap}>연봉/월급 선택</span>
-              <div className={styles.salarySeg}>
-                <button
-                  className={mode === "yearly" ? styles.on : ""}
-                  onClick={() => setMode("yearly")}
-                >
-                  연봉
-                </button>
-                <button
-                  className={mode === "monthly" ? styles.on : ""}
-                  onClick={() => setMode("monthly")}
-                >
-                  월급
-                </button>
-              </div>
-            </div>
-
-            <div className={styles.salaryField}>
-              <label>{mode === "yearly" ? "연봉" : "월급"}</label>
+              <label htmlFor="salary-amount">{mode === "yearly" ? "연봉" : "월급"}</label>
               <div className={styles.salaryInputWrap}>
                 <input
+                  id="salary-amount"
                   type="text"
                   inputMode="numeric"
-                  value={amount.toLocaleString()}
-                  onChange={(e) => {
-                    const v = parseInt(
-                      e.target.value.replace(/[^0-9]/g, ""),
-                      10,
-                    );
-                    setAmount(isNaN(v) ? 0 : v);
-                  }}
+                  value={amount.toLocaleString("ko-KR")}
+                  onChange={(e) => setAmount(parseWon(e.target.value))}
                 />
                 <span className={styles.salarySuffix}>원</span>
               </div>
             </div>
-          </div>
+          </section>
 
-          <div className={`card card-pad ${styles.salaryCard}`}>
-            <div className={styles.salaryOptionsLabel}>추가 옵션</div>
+          <section className={styles.salaryCard} aria-labelledby="salary-options-title">
+            <h2 id="salary-options-title" className={styles.cardTitle}>
+              추가 옵션
+            </h2>
 
             <div className={styles.salaryField}>
-              <span className={styles.fieldCap}>퇴직금</span>
-              <div className={styles.salarySeg}>
-                <button
-                  className={severance === "separate" ? styles.on : ""}
-                  onClick={() => setSeverance("separate")}
-                >
-                  별도
-                </button>
-                <button
-                  className={severance === "included" ? styles.on : ""}
-                  onClick={() => setSeverance("included")}
-                >
-                  포함
-                </button>
-              </div>
+              <span className={styles.fieldCap} id="salary-severance-label">
+                퇴직금
+              </span>
+              <Segmented
+                aria-labelledby="salary-severance-label"
+                block
+                value={severance}
+                onChange={setSeverance}
+                options={SEVERANCE_OPTIONS}
+              />
             </div>
 
             <div className={styles.salaryField}>
@@ -262,30 +287,25 @@ function SalaryCalcPage() {
                   id="salary-nontax"
                   type="text"
                   inputMode="numeric"
-                  value={nonTax.toLocaleString()}
-                  onChange={(e) => {
-                    const v = parseInt(
-                      e.target.value.replace(/[^0-9]/g, ""),
-                      10,
-                    );
-                    setNonTax(isNaN(v) ? 0 : v);
-                  }}
+                  aria-describedby="salary-nontax-hint"
+                  value={nonTax.toLocaleString("ko-KR")}
+                  onChange={(e) => setNonTax(parseWon(e.target.value))}
                 />
                 <span className={styles.salarySuffix}>원</span>
               </div>
-              <small className={styles.salaryHint}>
-                월 {Math.floor(nonTax / 12).toLocaleString()}
+              <small id="salary-nontax-hint" className={styles.salaryHint}>
+                월 {Math.floor(nonTax / 12).toLocaleString("ko-KR")}원
               </small>
             </div>
 
             <div className={styles.salaryField}>
               <span className={styles.fieldCap}>부양가족수 (본인 포함)</span>
-              <NumStepper value={dependents} onChange={setDependents} min={1} />
+              <NumStepper label="부양가족수" value={dependents} onChange={setDependents} min={1} />
             </div>
 
             <div className={styles.salaryField}>
               <span className={styles.fieldCap}>8세 이상 20세 이하 자녀수</span>
-              <NumStepper value={kids} onChange={setKids} />
+              <NumStepper label="자녀수" value={kids} onChange={setKids} />
             </div>
 
             <label className={styles.salaryCheck}>
@@ -294,16 +314,17 @@ function SalaryCalcPage() {
                 checked={sme}
                 onChange={(e) => setSme(e.target.checked)}
               />
-              <span className={styles.salaryCheckBox}></span>
               <span>중소기업 취업자 소득세 감면</span>
             </label>
-          </div>
+          </section>
         </div>
 
         {/* ==== RIGHT: PAYSLIP ==== */}
         <div className={styles.salaryCol}>
-          <div className={`card card-pad ${styles.salaryCard}`}>
-            <h3 className={styles.payslipTitle}>급여명세서</h3>
+          <section className={styles.salaryCard} aria-labelledby="salary-payslip-title">
+            <h2 id="salary-payslip-title" className={styles.cardTitle}>
+              급여명세서
+            </h2>
 
             <div className={styles.payslipGross}>
               <div className={styles.pgLabel}>
@@ -315,65 +336,49 @@ function SalaryCalcPage() {
               </div>
             </div>
 
-            <div className={styles.payslipSectionTitle}>공제내역</div>
+            <h3 className={styles.payslipSectionTitle}>공제내역</h3>
 
-            <div className={styles.payslipGroup}>
+            <dl className={styles.payslipGroup}>
               <div className={`${styles.pgRow} ${styles.pgRowHead}`}>
-                <span>4대 보험</span>
-                <b className={styles.blue}>{won(r.insurance)} 원</b>
+                <dt>4대 보험</dt>
+                <dd>{won(r.insurance)} 원</dd>
               </div>
               <div className={`${styles.pgRow} ${styles.sub}`}>
-                <span>
-                  국민연금 (4.5%) <i className={styles.qmark}>?</i>
-                </span>
-                <span>{won(r.np)} 원</span>
+                <dt>국민연금 (4.5%)</dt>
+                <dd>{won(r.np)} 원</dd>
               </div>
               <div className={`${styles.pgRow} ${styles.sub}`}>
-                <span>
-                  건강보험 (3.545%) <i className={styles.qmark}>?</i>
-                </span>
-                <span>{won(r.hi)} 원</span>
+                <dt>건강보험 (3.545%)</dt>
+                <dd>{won(r.hi)} 원</dd>
               </div>
               <div className={`${styles.pgRow} ${styles.sub}`}>
-                <span>
-                  장기요양보험료 (12.95%) <i className={styles.qmark}>?</i>
-                </span>
-                <span>{won(r.ltc)} 원</span>
+                <dt>장기요양보험료 (건강보험료의 12.95%)</dt>
+                <dd>{won(r.ltc)} 원</dd>
               </div>
               <div className={`${styles.pgRow} ${styles.sub}`}>
-                <span>
-                  고용보험 (0.9%) <i className={styles.qmark}>?</i>
-                </span>
-                <span>{won(r.ei)} 원</span>
+                <dt>고용보험 (0.9%)</dt>
+                <dd>{won(r.ei)} 원</dd>
               </div>
-            </div>
+            </dl>
 
-            <div className={styles.payslipGroup}>
+            <dl className={styles.payslipGroup}>
               <div className={`${styles.pgRow} ${styles.pgRowHead}`}>
-                <span>소득세</span>
-                <b className={styles.purple}>
-                  {won(r.incomeTax + r.localTax)} 원
-                </b>
+                <dt>소득세</dt>
+                <dd>{won(r.incomeTax + r.localTax)} 원</dd>
               </div>
               <div className={`${styles.pgRow} ${styles.sub}`}>
-                <span>
-                  소득세 (기본) <i className={styles.qmark}>?</i>
-                </span>
-                <span>{won(r.baseIncomeTax)} 원</span>
+                <dt>간이세액 (공제 전)</dt>
+                <dd>{won(r.baseIncomeTax)} 원</dd>
               </div>
               <div className={`${styles.pgRow} ${styles.sub}`}>
-                <span>
-                  소득세 <i className={styles.qmark}>?</i>
-                </span>
-                <span>{won(r.incomeTax)} 원</span>
+                <dt>소득세 (가족·감면 반영)</dt>
+                <dd>{won(r.incomeTax)} 원</dd>
               </div>
               <div className={`${styles.pgRow} ${styles.sub}`}>
-                <span>
-                  지방소득세 (10%) <i className={styles.qmark}>?</i>
-                </span>
-                <span>{won(r.localTax)} 원</span>
+                <dt>지방소득세 (10%)</dt>
+                <dd>{won(r.localTax)} 원</dd>
               </div>
-            </div>
+            </dl>
 
             <div className={styles.payslipTotal}>
               <span>공제총액</span>
@@ -381,10 +386,8 @@ function SalaryCalcPage() {
             </div>
 
             <div className={styles.payslipNote}>
-              <div>
-                * 실제 공제액은 회사 및 개인 상황에 따라 다를 수 있습니다.
-              </div>
-              <div>* 2026년 기준 세율이 적용되었습니다.</div>
+              <p>실제 공제액은 회사 및 개인 상황에 따라 다를 수 있어요.</p>
+              <p>4대 보험은 2025년 요율, 소득세는 간이세액표를 단순화한 추정치예요.</p>
             </div>
 
             <div className={styles.payslipNet}>
@@ -393,7 +396,7 @@ function SalaryCalcPage() {
                 {won(r.net)} <span>원</span>
               </b>
             </div>
-          </div>
+          </section>
         </div>
       </div>
 

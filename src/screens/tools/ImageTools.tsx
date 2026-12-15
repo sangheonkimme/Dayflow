@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { PageHeader } from "@/components/ui";
 import { CropEditor } from "./CropEditor";
 import { PdfEditor } from "./PdfEditor";
 import styles from "./ImageTools.module.css";
@@ -80,15 +81,11 @@ function CropEmpty({ onPick }: { onPick: (file: File) => void }) {
 
   return (
     <div className={styles.toolPage}>
-      <div className="page-head">
-        <div>
-          <div className="crumb">도구 · 이미지 자르기</div>
-          <h1 className="page-title">
-            이미지 자르기 <span className="hand-sub">— 시작해보세요</span>
-          </h1>
-          <div className="page-sub">JPG · PNG · WebP · GIF 지원 · 한 번에 한 장씩</div>
-        </div>
-      </div>
+      <PageHeader
+        className={styles.head}
+        title="이미지 자르기"
+        sub="JPG · PNG · WebP · GIF 지원 · 한 번에 한 장씩"
+      />
 
       {/* 영역 클릭은 마우스 편의 — 키보드 접근은 내부 '파일 선택' 버튼이 담당 */}
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events */}
@@ -106,7 +103,7 @@ function CropEmpty({ onPick }: { onPick: (file: File) => void }) {
           const f = e.dataTransfer.files[0];
           if (f && f.type.startsWith("image/")) onPick(f);
         }}
-        style={isDragOver ? { background: "rgba(255, 215, 100, 0.12)" } : undefined}
+        data-dragover={isDragOver || undefined}
       >
         <input
           ref={inputRef}
@@ -198,15 +195,11 @@ function PdfEmpty({ onPick }: { onPick: (files: File[]) => void }) {
 
   return (
     <div className={styles.toolPage}>
-      <div className="page-head">
-        <div>
-          <div className="crumb">도구 · 이미지 → PDF</div>
-          <h1 className="page-title">
-            이미지를 PDF로 <span className="hand-sub">— 시작해보세요</span>
-          </h1>
-          <div className="page-sub">JPG · PNG · WebP · GIF 지원 · 여러 장 한꺼번에</div>
-        </div>
-      </div>
+      <PageHeader
+        className={styles.head}
+        title="이미지를 PDF로"
+        sub="JPG · PNG · WebP · GIF 지원 · 여러 장 한꺼번에"
+      />
 
       {/* 영역 클릭은 마우스 편의 — 키보드 접근은 내부 '파일 선택' 버튼이 담당 */}
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events */}
@@ -226,7 +219,7 @@ function PdfEmpty({ onPick }: { onPick: (files: File[]) => void }) {
           );
           if (fs.length) onPick(fs);
         }}
-        style={isDragOver ? { background: "rgba(255, 215, 100, 0.12)" } : undefined}
+        data-dragover={isDragOver || undefined}
       >
         <input
           ref={inputRef}
@@ -290,11 +283,7 @@ function PdfEmpty({ onPick }: { onPick: (files: File[]) => void }) {
 function PdfCanvasPage() {
   const [files, setFiles] = useState<File[]>([]);
   return files.length > 0 ? (
-    <PdfEditor
-      initialFiles={files}
-      onAddFiles={(more) => setFiles((prev) => [...prev, ...more])}
-      onClear={() => setFiles([])}
-    />
+    <PdfEditor initialFiles={files} onClear={() => setFiles([])} />
   ) : (
     <PdfEmpty onPick={setFiles} />
   );

@@ -1,6 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PDFDocument, PageSizes } from "pdf-lib";
+import { Icon } from "@/components/Icon";
+import { Button, PageHeader } from "@/components/ui";
 import styles from "./ImageTools.module.css";
 
 interface PdfItem {
@@ -12,8 +14,9 @@ interface PdfItem {
 }
 
 interface Props {
+  /** 빈 화면에서 고른 첫 이미지들. 이후 추가·삭제·순서는 편집기 안에서 관리한다 */
   initialFiles: File[];
-  onAddFiles: (files: File[]) => void;
+  /** 전체 삭제 — 빈 화면으로 돌아간다 */
   onClear: () => void;
 }
 
@@ -25,7 +28,45 @@ const PAPERS = [
 
 type PaperId = (typeof PAPERS)[number]["id"];
 
-export function PdfEditor({ initialFiles, onAddFiles, onClear }: Props) {
+/** 파일 하나를 미리보기 URL + 원본 크기로. 이미지로 읽지 못하면 reject */
+function loadItem(file: File): Promise<PdfItem> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () =>
+      resolve({
+        id: `${file.name}-${file.lastModified}-${Math.random().toString(36).slice(2, 7)}`,
+        file,
+        url,
+        w: img.naturalWidth,
+        h: img.naturalHeight,
+      });
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error(file.name));
+    };
+    img.src = url;
+  });
+}
+
+/** 읽은 것과 읽지 못한 파일 이름을 나눠 돌려준다 (하나가 깨져도 나머지는 쓴다) */
+async function loadItems(files: File[]): Promise<{ items: PdfItem[]; failed: string[] }> {
+  const results = await Promise.allSettled(files.map(loadItem));
+  const items: PdfItem[] = [];
+  const failed: string[] = [];
+  results.forEach((r, i) => {
+    if (r.status === "fulfilled") items.push(r.value);
+    else failed.push(files[i].name);
+  });
+  return { items, failed };
+}
+
+const failedMessage = (names: string[]) =>
+  names.length === 0
+    ? null
+    : `${names.join(", ")} — 이미지로 읽지 못해 목록에서 뺐어요.`;
+
+export function PdfEditor({ initialFiles, onClear }: Props) {
   const [items, setItems] = useState<PdfItem[]>([]);
   const [paper, setPaper] = useState<PaperId>("a4");
   const [orient, setOrient] = useState<"portrait" | "landscape">("portrait");
@@ -35,59 +76,55 @@ export function PdfEditor({ initialFiles, onAddFiles, onClear }: Props) {
     return `document_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.pdf`;
   });
   const [generating, setGenerating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  // 만든 미리보기 URL — 지우거나 화면을 떠날 때 정리한다
+  const urlsRef = useRef(new Set<string>());
 
-  // initialFiles → PdfItem[] 로 변환 (이미지 크기 측정 포함)
+  // 처음 고른 파일들 (빈 화면에서 넘어올 때 한 번)
   useEffect(() => {
     let cancelled = false;
-    const urls: string[] = [];
-    Promise.all(
-      initialFiles.map(
-        (file) =>
-          new Promise<PdfItem>((resolve, reject) => {
-            const url = URL.createObjectURL(file);
-            urls.push(url);
-            const img = new Image();
-            img.onload = () =>
-              resolve({
-                id: `${file.name}-${file.lastModified}-${Math.random().toString(36).slice(2, 7)}`,
-                file,
-                url,
-                w: img.naturalWidth,
-                h: img.naturalHeight,
-              });
-            img.onerror = () => reject(new Error(`이미지 로드 실패: ${file.name}`));
-            img.src = url;
-          }),
-      ),
-    ).then((loaded) => {
-      if (!cancelled) setItems(loaded);
+    void loadItems(initialFiles).then(({ items: loaded, failed }) => {
+      if (cancelled) {
+        loaded.forEach((it) => URL.revokeObjectURL(it.url));
+        return;
+      }
+      loaded.forEach((it) => urlsRef.current.add(it.url));
+      setItems(loaded);
+      setError(failedMessage(failed));
     });
     return () => {
       cancelled = true;
-      // cleanup 은 items 가 새로 set 될 때 이전 url 들이 dangling. dev 에서 short-lived 이므로 무시.
-      // (제거 시점은 onClear 또는 unmount)
-      urls.forEach((u) => {
-        // no-op: items 가 사용 중이라 즉시 revoke 하면 안 됨.
-        void u;
-      });
     };
-    // initialFiles 참조 변경 시에만 재실행
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialFiles]);
 
-  // unmount 시 URL 정리
+  // 화면을 떠날 때 남은 URL 정리
   useEffect(() => {
+    const urls = urlsRef.current;
     return () => {
-      items.forEach((it) => URL.revokeObjectURL(it.url));
+      urls.forEach((u) => URL.revokeObjectURL(u));
+      urls.clear();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 더 추가 — 지금 목록(순서·삭제 반영) 뒤에 붙인다
+  const addFiles = useCallback(async (files: File[]) => {
+    const images = files.filter((f) => f.type.startsWith("image/"));
+    const skipped = files.filter((f) => !f.type.startsWith("image/")).map((f) => f.name);
+    const { items: loaded, failed } = await loadItems(images);
+    loaded.forEach((it) => urlsRef.current.add(it.url));
+    setItems((prev) => [...prev, ...loaded]);
+    setError(failedMessage([...skipped, ...failed]));
   }, []);
 
   const removeItem = (id: string) => {
     setItems((prev) => {
       const target = prev.find((p) => p.id === id);
-      if (target) URL.revokeObjectURL(target.url);
+      if (target) {
+        URL.revokeObjectURL(target.url);
+        urlsRef.current.delete(target.url);
+      }
       return prev.filter((p) => p.id !== id);
     });
   };
@@ -108,6 +145,7 @@ export function PdfEditor({ initialFiles, onAddFiles, onClear }: Props) {
   const handleGenerate = async () => {
     if (items.length === 0) return;
     setGenerating(true);
+    setError(null);
     try {
       const blob = await buildPdf(items, paper, orient);
       const safeName = filename.trim() || "document.pdf";
@@ -115,61 +153,62 @@ export function PdfEditor({ initialFiles, onAddFiles, onClear }: Props) {
       downloadBlob(blob, finalName);
     } catch (e) {
       console.error("[PdfEditor] generate failed", e);
-      alert("PDF 생성에 실패했어요. 이미지를 다시 확인해주세요.");
+      setError("PDF 를 만들지 못했어요. 깨진 이미지가 없는지 확인하고 다시 해 보세요.");
     } finally {
       setGenerating(false);
     }
   };
 
   const totalBytes = items.reduce((acc, it) => acc + it.file.size, 0);
+  const pickMore = () => fileInputRef.current?.click();
 
   return (
     <div className={styles.toolPage}>
-      <div className="page-head">
-        <div>
-          <div className="crumb">도구 · 이미지 → PDF</div>
-          <h1 className="page-title">
-            이미지를 PDF로 <span className="hand-sub">— 한 권으로 묶어요</span>
-          </h1>
-          <div className="page-sub">
-            {items.length}장 업로드됨 · 원본 {fmtSize(totalBytes)}
-          </div>
-        </div>
-        <div className="row" style={{ gap: 8 }}>
-          <button className="timer-btn" onClick={onClear} type="button">
-            전체 삭제
-          </button>
-          <label className="timer-btn" style={{ cursor: "pointer" }}>
-            + 더 추가
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              hidden
-              onChange={(e) => {
-                const fs = Array.from(e.target.files ?? []);
-                if (fs.length) onAddFiles(fs);
-                e.currentTarget.value = "";
-              }}
-            />
-          </label>
-          <button
-            className="timer-btn primary"
-            onClick={handleGenerate}
-            disabled={items.length === 0 || generating}
-            type="button"
-          >
-            {generating ? "생성 중…" : "↓ PDF 만들기"}
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        className={styles.head}
+        title="이미지를 PDF로"
+        sub={`${items.length}장 · 원본 ${fmtSize(totalBytes)}`}
+        actions={
+          <>
+            <Button onClick={onClear}>전체 삭제</Button>
+            <Button onClick={pickMore}>
+              <Icon name="plus" size={16} />더 추가
+            </Button>
+            <Button
+              variant="primary"
+              onClick={handleGenerate}
+              disabled={items.length === 0 || generating}
+            >
+              <Icon name="download" size={16} />
+              {generating ? "만드는 중…" : "PDF 만들기"}
+            </Button>
+          </>
+        }
+      />
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          const fs = Array.from(e.target.files ?? []);
+          if (fs.length) void addFiles(fs);
+          e.currentTarget.value = "";
+        }}
+      />
+      {error && (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      )}
 
       <div className={styles.pdfUploaded}>
-        <section className={styles.upStrip}>
+        <section className={styles.upStrip} aria-labelledby="pdf-strip-title">
           <div className={styles.stripH}>
-            <span className={styles.railH} style={{ marginBottom: 0 }}>
+            <h2 id="pdf-strip-title" className={styles.railH} style={{ marginBottom: 0 }}>
               업로드된 이미지
-            </span>
+            </h2>
             <small className="muted">드래그로 순서 변경 · × 로 제거</small>
           </div>
           <div className={styles.stripRow}>
@@ -184,11 +223,14 @@ export function PdfEditor({ initialFiles, onAddFiles, onClear }: Props) {
                 style={{ cursor: "grab" }}
               >
                 <span className={styles.stripNum}>{i + 1}</span>
-                <span className={styles.stripGrip}>⋮⋮</span>
+                <span className={styles.stripGrip} aria-hidden="true">
+                  ⋮⋮
+                </span>
                 <button
                   className={styles.stripX}
                   onClick={() => removeItem(it.id)}
-                  title="제거"
+                  aria-label={`${it.file.name} 빼기`}
+                  title="빼기"
                   type="button"
                 >
                   ×
@@ -196,13 +238,8 @@ export function PdfEditor({ initialFiles, onAddFiles, onClear }: Props) {
                 <img
                   src={it.url}
                   alt={it.file.name}
-                  style={{
-                    width: "100%",
-                    aspectRatio: it.w > it.h ? "3/2" : "3/4",
-                    objectFit: "cover",
-                    borderRadius: 6,
-                    border: "1px solid rgba(0,0,0,0.12)",
-                  }}
+                  className={styles.stripImg}
+                  style={{ aspectRatio: it.w > it.h ? "3/2" : "3/4" }}
                 />
                 <div className={styles.stripMeta}>
                   <b>{it.file.name}</b>
@@ -212,37 +249,35 @@ export function PdfEditor({ initialFiles, onAddFiles, onClear }: Props) {
                 </div>
               </div>
             ))}
-            <label className={`${styles.stripCard} ${styles.add}`} style={{ cursor: "pointer" }}>
-              <div className={styles.addPlus}>+</div>
+            <button
+              type="button"
+              className={`${styles.stripCard} ${styles.add}`}
+              onClick={pickMore}
+            >
+              <span className={styles.addPlus} aria-hidden="true">
+                +
+              </span>
               <small>이미지 추가</small>
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                hidden
-                onChange={(e) => {
-                  const fs = Array.from(e.target.files ?? []);
-                  if (fs.length) onAddFiles(fs);
-                  e.currentTarget.value = "";
-                }}
-              />
-            </label>
+            </button>
           </div>
         </section>
 
         <section className={styles.upBottom}>
           <div className={styles.upSettings}>
-            <div className={styles.railH}>PDF 설정</div>
+            <h2 className={styles.railH}>PDF 설정</h2>
 
             <div className={styles.setBlock}>
-              <div className={styles.setLabel}>용지 크기</div>
-              <div className={styles.paperRow}>
+              <div className={styles.setLabel} id="pdf-paper-label">
+                용지 크기
+              </div>
+              <div className={styles.paperRow} role="group" aria-labelledby="pdf-paper-label">
                 {PAPERS.map((p) => (
                   <button
                     key={p.id}
                     className={
                       paper === p.id ? `${styles.paperCard} ${styles.on}` : styles.paperCard
                     }
+                    aria-pressed={paper === p.id}
                     onClick={() => setPaper(p.id)}
                     type="button"
                   >
@@ -255,30 +290,37 @@ export function PdfEditor({ initialFiles, onAddFiles, onClear }: Props) {
             </div>
 
             <div className={styles.setBlock}>
-              <div className={styles.setLabel}>방향</div>
-              <div className={styles.orientRow}>
+              <div className={styles.setLabel} id="pdf-orient-label">
+                방향
+              </div>
+              <div className={styles.orientRow} role="group" aria-labelledby="pdf-orient-label">
                 <button
                   className={orient === "portrait" ? styles.on : ""}
+                  aria-pressed={orient === "portrait"}
                   onClick={() => setOrient("portrait")}
                   type="button"
                   disabled={paper === "or"}
                 >
-                  ┃ 세로
+                  세로
                 </button>
                 <button
                   className={orient === "landscape" ? styles.on : ""}
+                  aria-pressed={orient === "landscape"}
                   onClick={() => setOrient("landscape")}
                   type="button"
                   disabled={paper === "or"}
                 >
-                  ━ 가로
+                  가로
                 </button>
               </div>
             </div>
 
             <div className={styles.setBlock}>
-              <div className={styles.setLabel}>파일명</div>
+              <label className={styles.setLabel} htmlFor="pdf-filename">
+                파일명
+              </label>
               <input
+                id="pdf-filename"
                 className={styles.railInput}
                 value={filename}
                 onChange={(e) => setFilename(e.target.value)}
@@ -290,8 +332,8 @@ export function PdfEditor({ initialFiles, onAddFiles, onClear }: Props) {
             <div className={styles.prevH}>
               미리보기{" "}
               <small>
-                · {paper === "or" ? "원본" : paper.toUpperCase()}{" "}
-                {orient === "portrait" ? "세로" : "가로"}
+                · {paper === "or" ? "원본" : paper === "lt" ? "Letter" : "A4"}{" "}
+                {paper === "or" ? "" : orient === "portrait" ? "세로" : "가로"}
               </small>
             </div>
             <div className={styles.prevStack}>
@@ -307,23 +349,16 @@ export function PdfEditor({ initialFiles, onAddFiles, onClear }: Props) {
                 >
                   <span className={styles.prevNo}>{i + 1}</span>
                   <div className={styles.prevPad}>
-                    <img
-                      src={it.url}
-                      alt=""
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "contain",
-                        borderRadius: 4,
-                      }}
-                    />
+                    <img src={it.url} alt="" className={styles.prevImg} />
                   </div>
                 </div>
               ))}
             </div>
             <div className={styles.prevFoot}>
-              <span className={styles.hand}>총 {items.length}쪽</span>
-              <span className="muted">{items.length === 0 ? "이미지를 추가하세요" : "내보내기 준비됨"}</span>
+              <span>총 {items.length}쪽</span>
+              <span className="muted">
+                {items.length === 0 ? "이미지를 추가해 주세요" : "내보내기 준비됐어요"}
+              </span>
             </div>
           </div>
         </section>

@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Topbar } from "@/components/Shell";
 import { useTransactions } from "@/data/transactions";
 import { useSubscriptions } from "@/data/subscriptions";
+import { preferredPayday } from "@/lib/payday";
 import type { SetPreference } from "@/data/preferences";
 import type { EventDraft, Tweaks, Txn } from "@/types";
 import { BudgetHero, budgetHeadline, computeHomeBudget } from "./BudgetHero";
@@ -45,7 +46,11 @@ export function HomePage({
 }: HomePageProps) {
   const { all: txns } = useTransactions();
   const { all: subs } = useSubscriptions();
-  const budget = useMemo(() => computeHomeBudget(txns, subs), [txns, subs]);
+  const paydaySetting = preferredPayday(tweaks);
+  const budget = useMemo(
+    () => computeHomeBudget(txns, subs, new Date(), paydaySetting),
+    [txns, subs, paydaySetting],
+  );
 
   return (
     <>

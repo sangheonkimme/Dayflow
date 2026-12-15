@@ -278,7 +278,10 @@ export function inferPayday(
 ): boolean {
   if (typeof txn.payday === "boolean") return txn.payday;
   if (txn.type !== "in") return false;
-  return /월급|급여/.test(txn.label ?? "") || txn.cat === "급여";
+  // 입력 폼의 수입 분류는 "월급", 예전 데이터·DB 기본 분류는 "급여".
+  return (
+    /월급|급여/.test(txn.label ?? "") || txn.cat === "월급" || txn.cat === "급여"
+  );
 }
 
 void TRANSACTION_CATEGORIES; // 향후 카테고리 색상 derive 용도 reserve

@@ -265,7 +265,7 @@ function MemoEditorInner({
     },
   ];
 
-  // ── 공유 링크 ──
+  // ── 메모 링크 ── (나만 열 수 있는 바로가기. MemoPage 가 ?id= 를 읽어 이 메모를 연다)
   const [copied, setCopied] = useState(false);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copyShareLink = async () => {
@@ -273,7 +273,7 @@ function MemoEditorInner({
     try {
       await navigator.clipboard.writeText(url);
     } catch {
-      window.prompt("아래 링크를 복사하세요", url);
+      window.prompt("아래 링크를 복사해 주세요", url);
       return;
     }
     setCopied(true);
@@ -378,8 +378,8 @@ function MemoEditorInner({
           <IconButton
             size="sm"
             variant="ghost"
-            aria-label={copied ? "링크를 복사했어요" : "공유 링크 복사"}
-            title={copied ? "복사했어요" : "공유 링크 복사"}
+            aria-label={copied ? "링크를 복사했어요" : "이 메모 링크 복사"}
+            title={copied ? "복사했어요" : "이 메모로 바로 오는 링크 복사 (로그인한 나만 열 수 있어요)"}
             onClick={copyShareLink}
           >
             <Icon name={copied ? "check" : "link"} size={16} />

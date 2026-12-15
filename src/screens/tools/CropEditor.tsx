@@ -1,18 +1,29 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Cropper, { type Area, type Point } from "react-easy-crop";
+import { Icon } from "@/components/Icon";
+import { Button, PageHeader } from "@/components/ui";
 import styles from "./ImageTools.module.css";
 
-// 비율 프리셋. 자유는 undefined.
-const RATIO_PRESETS: { id: string; label: string; sub: string; aspect?: number }[] = [
-  { id: "free", label: "자유", sub: "비율 고정 X", aspect: undefined },
+interface RatioPreset {
+  id: string;
+  label: string;
+  sub: string;
+  /** 자유는 undefined */
+  aspect?: number;
+  /** SNS 프리셋 — 내보낼 때 이 크기(px)로 맞춘다 */
+  size?: { w: number; h: number };
+}
+
+const RATIO_PRESETS: RatioPreset[] = [
+  { id: "free", label: "자유", sub: "비율 고정 X" },
   { id: "1:1", label: "1 : 1", sub: "정사각", aspect: 1 },
   { id: "4:3", label: "4 : 3", sub: "기본", aspect: 4 / 3 },
   { id: "16:9", label: "16 : 9", sub: "와이드", aspect: 16 / 9 },
   { id: "9:16", label: "9 : 16", sub: "스토리", aspect: 9 / 16 },
-  { id: "ig", label: "인스타", sub: "1080×1080", aspect: 1 },
-  { id: "yt", label: "유튜브", sub: "1280×720", aspect: 16 / 9 },
-  { id: "fb", label: "페북커버", sub: "1640×624", aspect: 1640 / 624 },
+  { id: "ig", label: "인스타", sub: "1080×1080", aspect: 1, size: { w: 1080, h: 1080 } },
+  { id: "yt", label: "유튜브", sub: "1280×720", aspect: 16 / 9, size: { w: 1280, h: 720 } },
+  { id: "fb", label: "페북커버", sub: "1640×624", aspect: 1640 / 624, size: { w: 1640, h: 624 } },
 ];
 
 const FORMATS: { id: "jpeg" | "png" | "webp"; label: string; mime: string; ext: string }[] = [
@@ -38,6 +49,7 @@ export function CropEditor({ file, onClear }: Props) {
   const [quality, setQuality] = useState(92);
   const [pixels, setPixels] = useState<Area | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // file → object URL + 원본 크기 측정
   useEffect(() => {
@@ -56,8 +68,9 @@ export function CropEditor({ file, onClear }: Props) {
     setZoom(1);
   }, [ratioId]);
 
-  const aspect = RATIO_PRESETS.find((p) => p.id === ratioId)?.aspect;
-  const format = FORMATS.find((f) => f.id === formatId)!;
+  const preset = RATIO_PRESETS.find((p) => p.id === ratioId) ?? RATIO_PRESETS[0];
+  const aspect = preset.aspect;
+  const format = FORMATS.find((f) => f.id === formatId) ?? FORMATS[0];
   const usesQuality = formatId !== "png";
 
   const onCropComplete = useCallback((_: Area, areaPixels: Area) => {
@@ -75,13 +88,22 @@ export function CropEditor({ file, onClear }: Props) {
   const handleExport = async () => {
     if (!imageSrc || !pixels) return;
     setExporting(true);
+    setError(null);
     try {
-      const blob = await renderCroppedBlob(imageSrc, pixels, rotation, flip, format.mime, quality / 100);
+      const blob = await renderCroppedBlob(
+        imageSrc,
+        pixels,
+        rotation,
+        flip,
+        format.mime,
+        quality / 100,
+        preset.size,
+      );
       const baseName = file.name.replace(/\.[^.]+$/, "");
       downloadBlob(blob, `${baseName}_cropped.${format.ext}`);
     } catch (e) {
       console.error("[CropEditor] export failed", e);
-      alert("내보내기에 실패했어요. 다른 이미지로 시도해보세요.");
+      setError("내보내기에 실패했어요. 다른 형식을 고르거나 다른 이미지로 다시 해 보세요.");
     } finally {
       setExporting(false);
     }
@@ -93,38 +115,31 @@ export function CropEditor({ file, onClear }: Props) {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
-  const outW = pixels ? Math.round(pixels.width) : 0;
-  const outH = pixels ? Math.round(pixels.height) : 0;
+  const outW = preset.size?.w ?? (pixels ? Math.round(pixels.width) : 0);
+  const outH = preset.size?.h ?? (pixels ? Math.round(pixels.height) : 0);
 
   return (
     <div className={styles.toolPage}>
-      <div className="page-head">
-        <div>
-          <div className="crumb">도구 · 이미지 자르기</div>
-          <h1 className="page-title">
-            이미지 자르기 <span className="hand-sub">— 깔끔하게 잘라내요</span>
-          </h1>
-          <div className="page-sub">
-            {file.name} ·{" "}
-            {imgSize ? `${imgSize.w} × ${imgSize.h} px` : "불러오는 중…"} · {fmtSize(file.size)}
-          </div>
-        </div>
-        <div className="row" style={{ gap: 8 }}>
-          <button className="timer-btn" onClick={handleReset}>
-            초기화
-          </button>
-          <button className="timer-btn" onClick={onClear}>
-            다른 이미지
-          </button>
-          <button
-            className="timer-btn primary"
-            onClick={handleExport}
-            disabled={!pixels || exporting}
-          >
-            {exporting ? "내보내는 중…" : "↓ 내보내기"}
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        className={styles.head}
+        title="이미지 자르기"
+        sub={`${file.name} · ${imgSize ? `${imgSize.w} × ${imgSize.h} px` : "불러오는 중…"} · ${fmtSize(file.size)}`}
+        actions={
+          <>
+            <Button onClick={handleReset}>초기화</Button>
+            <Button onClick={onClear}>다른 이미지</Button>
+            <Button variant="primary" onClick={handleExport} disabled={!pixels || exporting}>
+              <Icon name="download" size={16} />
+              {exporting ? "내보내는 중…" : "내보내기"}
+            </Button>
+          </>
+        }
+      />
+      {error && (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      )}
 
       <div className={styles.cropShell}>
         {/* LEFT — control rail */}
@@ -139,6 +154,7 @@ export function CropEditor({ file, onClear }: Props) {
                     ratioId === p.id ? `${styles.ratioCard} ${styles.on}` : styles.ratioCard
                   }
                   onClick={() => setRatioId(p.id)}
+                  aria-pressed={ratioId === p.id}
                   type="button"
                 >
                   <b>{p.label}</b>
@@ -160,6 +176,7 @@ export function CropEditor({ file, onClear }: Props) {
               <button
                 className={flip ? styles.on : ""}
                 onClick={() => setFlip((f) => !f)}
+                aria-pressed={flip}
                 type="button"
               >
                 ⇆ 좌우반전
@@ -170,6 +187,7 @@ export function CropEditor({ file, onClear }: Props) {
                 type="range"
                 min="0"
                 max="360"
+                aria-label="회전 각도"
                 value={rotation}
                 onChange={(e) => setRotation(+e.target.value)}
               />
@@ -181,6 +199,7 @@ export function CropEditor({ file, onClear }: Props) {
                 min="0.5"
                 max="3"
                 step="0.01"
+                aria-label="확대"
                 value={zoom}
                 onChange={(e) => setZoom(+e.target.value)}
               />
@@ -194,11 +213,19 @@ export function CropEditor({ file, onClear }: Props) {
           <div className={styles.stageToolbar}>
             <span className={styles.stageMeta}>미리보기 (드래그로 이동 · 스크롤로 줌)</span>
             <div className={styles.stageZoom}>
-              <button onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.1).toFixed(2)))} type="button">
+              <button
+                onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.1).toFixed(2)))}
+                aria-label="축소"
+                type="button"
+              >
                 −
               </button>
               <span>{Math.round(zoom * 100)}%</span>
-              <button onClick={() => setZoom((z) => Math.min(3, +(z + 0.1).toFixed(2)))} type="button">
+              <button
+                onClick={() => setZoom((z) => Math.min(3, +(z + 0.1).toFixed(2)))}
+                aria-label="확대"
+                type="button"
+              >
                 +
               </button>
               <span className={styles.div} />
@@ -238,7 +265,7 @@ export function CropEditor({ file, onClear }: Props) {
           </div>
           <div className={styles.stageFoot}>
             <span>
-              출력 {outW} × {outH} {aspect ? `· ${ratioId}` : "· 자유"}
+              출력 {outW} × {outH} · {preset.label.replace(/\s/g, "")}
             </span>
             <span>{format.label.toUpperCase()}</span>
           </div>
@@ -252,6 +279,7 @@ export function CropEditor({ file, onClear }: Props) {
               <button
                 key={f.id}
                 className={formatId === f.id ? styles.on : ""}
+                aria-pressed={formatId === f.id}
                 onClick={() => setFormatId(f.id)}
                 type="button"
               >
@@ -262,10 +290,11 @@ export function CropEditor({ file, onClear }: Props) {
           {usesQuality && (
             <div className={styles.quality}>
               <div className={styles.qRow}>
-                <span>품질</span>
+                <label htmlFor="crop-quality">품질</label>
                 <b>{quality}</b>
               </div>
               <input
+                id="crop-quality"
                 type="range"
                 min="40"
                 max="100"
@@ -283,10 +312,10 @@ export function CropEditor({ file, onClear }: Props) {
             disabled={!pixels || exporting}
             type="button"
           >
-            {exporting ? "내보내는 중…" : `↓ ${format.label}로 저장`}
+            {exporting ? "내보내는 중…" : `${format.label}로 저장`}
           </button>
           <div className={styles.tipCard}>
-            <span className={styles.hand}>팁 ✎</span>
+            <b>팁</b>
             <p>SNS용은 1080px 너비 + 품질 88~92가 가장 안정적이에요.</p>
           </div>
         </aside>
@@ -321,6 +350,8 @@ async function renderCroppedBlob(
   flip: boolean,
   mime: string,
   quality: number,
+  /** 주면 잘라낸 영역을 이 크기로 맞춰 그린다 (SNS 프리셋) */
+  size?: { w: number; h: number },
 ): Promise<Blob> {
   const image = await loadImage(imageSrc);
   // 1) 회전/플립 적용한 큰 캔버스에 원본을 먼저 그림
@@ -337,10 +368,11 @@ async function renderCroppedBlob(
 
   // 2) 크롭 영역만 잘라낸 최종 캔버스
   const out = document.createElement("canvas");
-  out.width = Math.max(1, Math.round(pixels.width));
-  out.height = Math.max(1, Math.round(pixels.height));
+  out.width = size?.w ?? Math.max(1, Math.round(pixels.width));
+  out.height = size?.h ?? Math.max(1, Math.round(pixels.height));
   const octx = out.getContext("2d");
   if (!octx) throw new Error("canvas context unavailable");
+  octx.imageSmoothingQuality = "high";
   octx.drawImage(
     big,
     Math.round(pixels.x),

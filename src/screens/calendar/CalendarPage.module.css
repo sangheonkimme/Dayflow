@@ -1,19 +1,75 @@
 /* ============================================================
    CALENDAR PAGE — module
-   페이지 전용 .big-cell hover 보강.
-
-   주: flows.css 의 .day-panel* / .dpd-* / .dp-* / .day-action / .da-ico
-   계열은 어떤 컴포넌트에서도 사용되지 않는 죽은 시안 스타일이라
-   Phase 4b 에서 제거함 (사용처 grep: 0건).
+   큰 달력의 칸(.big-cell)은 pages.css 의 글로벌 모양을 쓰고,
+   여기서는 칸을 진짜 <button> 으로 쓰기 위한 초기화와 hover 만 보탠다.
    ============================================================ */
 
-/* big-cell hover (페이지 전용 보강) — 모듈 로컬 wrapper 로 스코프 */
+.head {
+  margin-bottom: var(--space-5);
+}
+
+.monthNav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.monthLabel {
+  min-width: 7.5em;
+  padding: 0 var(--space-2);
+  text-align: center;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
 .bigCalScope :global(.big-cell) {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
   cursor: pointer;
   transition: background 0.12s;
 }
 .bigCalScope :global(.big-cell):hover:not(:global(.muted)) {
-  background: var(--bg-paper);
-  outline: 1px solid var(--ink-soft);
+  background: var(--sunken);
+  outline: 1px solid var(--ink-2);
   outline-offset: -1px;
+}
+.bigCalScope :global(.big-cell):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  z-index: 2;
+}
+
+.dayTitle {
+  margin: 0;
+}
+.dayDow {
+  color: var(--ink-3);
+  font-weight: var(--weight-medium);
+}
+
+.dayList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.dayItem {
+  flex: 1;
+  min-width: 0;
+}
+
+.legendBlock {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.legendTitle {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--ink);
 }

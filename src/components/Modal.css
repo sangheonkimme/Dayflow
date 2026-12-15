@@ -37,18 +37,6 @@
 }
 
 /* ============== MODAL B+C HYBRID (빠른 기록 · 빠른 일정) ============== */
-/* 화면 전용 배지 — 마크업에서 지우는 중. 그 전까지만 토큰으로 보이게. */
-.badge-zap {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 var(--space-2);
-  background: var(--highlight);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-  line-height: var(--leading-normal);
-  color: var(--on-highlight);
-}
 /* 한 줄 입력 — 시안(MobileAdd) 의 "한 줄로 적기" 입력 */
 .big-input {
   width: 100%;
@@ -404,18 +392,6 @@
 }
 
 /* ============== EDIT MODAL ============== */
-/* 화면 전용 배지 — 마크업에서 지우는 중. 그 전까지만 토큰으로 보이게(§4 Badge neutral). */
-.badge-edit {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 var(--space-2);
-  background: var(--sunken);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-  line-height: var(--leading-normal);
-  color: var(--ink);
-}
 .modal-foot.edit {
   justify-content: flex-end;
   align-items: center;

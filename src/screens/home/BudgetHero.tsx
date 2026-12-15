@@ -33,7 +33,7 @@ export interface HomeBudget {
   remaining: number;
   /** 예산 사용률(%) — 100 을 넘을 수 있다 */
   usedPct: number;
-  /** 급여 기록으로 다음 급여일을 추정했는지. false 면 nextPayday 는 이번 달 말일 */
+  /** 급여일을 아는지 (환경설정의 월급일 또는 급여 기록으로 추정). false 면 nextPayday 는 이번 달 말일 */
   paydayKnown: boolean;
   nextPayday: Date;
   daysToPayday: number;
@@ -73,10 +73,15 @@ export function monthlyFixedCost(subs: readonly Subscription[]): number {
   return total;
 }
 
+/**
+ * @param paydaySetting 환경설정의 월급일(일, 1–31). null 이면 가장 최근 급여 입금일로 추정한다.
+ *   (lib/payday 의 preferredPayday)
+ */
 export function computeHomeBudget(
   txns: readonly Txn[],
   subs: readonly Subscription[],
   now: Date = new Date(),
+  paydaySetting: number | null = null,
 ): HomeBudget {
   const today = startOfDay(now);
   const todayKey = toYmd(today);
@@ -99,15 +104,17 @@ export function computeHomeBudget(
   const remaining = budget - expense;
   const usedPct = budget > 0 ? Math.round((expense / budget) * 100) : 0;
 
-  // 다음 급여일: 가장 최근 급여 입금의 "일" 로 추정. 기록이 없으면 이번 달 말일.
+  // 다음 급여일: 환경설정의 월급일, 없으면 가장 최근 급여 입금의 "일" 로 추정.
+  // 둘 다 없으면 이번 달 말일.
   const y = today.getFullYear();
   const m = today.getMonth();
+  const payDay =
+    paydaySetting ?? (lastPay ? Number(lastPay.date.slice(8, 10)) || 1 : null);
   let nextPayday: Date;
   let prevPayday: Date;
-  if (lastPay) {
-    const payDay = Number(lastPay.date.slice(8, 10)) || 1;
+  if (payDay != null) {
     const thisPay = dateInMonth(y, m, payDay);
-    const paidToday = lastPay.date >= toYmd(thisPay);
+    const paidToday = lastPay != null && lastPay.date >= toYmd(thisPay);
     // 오늘이 급여일이어도 아직 입금 기록이 없으면 오늘을 급여일로 본다.
     nextPayday =
       today < thisPay || (today.getTime() === thisPay.getTime() && !paidToday)
@@ -148,7 +155,7 @@ export function computeHomeBudget(
     expense,
     remaining,
     usedPct,
-    paydayKnown: lastPay != null,
+    paydayKnown: payDay != null,
     nextPayday,
     daysToPayday,
     elapsedPct,

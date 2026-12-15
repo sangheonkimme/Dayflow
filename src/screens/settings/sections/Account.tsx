@@ -5,32 +5,33 @@ import { useCheckout } from "@/lib/payments/useCheckout";
 import { priceCompactLabel } from "@/lib/payments/pricing";
 
 export const AccountSection = () => {
-  const { isPro } = useUserPlan();
+  const { isPro, isLoading } = useUserPlan();
   const { busy, notice, start } = useCheckout();
 
   return (
     <div className={styles.group}>
       <h3>현재 플랜</h3>
 
-      {isPro ? (
+      {isLoading ? (
+        <div className={styles.planCard} role="status">
+          <span className={styles.planDesc}>플랜을 확인하고 있어요…</span>
+        </div>
+      ) : isPro ? (
         <div className={`${styles.planCard} ${styles.pro}`}>
           <div>
-            <b style={{ fontSize: 18 }}>Pro 플랜</b>
-            <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-              무제한 기록 · 광고 제거 · 우선 지원
-            </div>
+            <b className={styles.planName}>Pro 플랜</b>
+            <div className={styles.planDesc}>무제한 기록 · 광고 제거 · 우선 지원</div>
           </div>
           <span className="tag">이용 중</span>
         </div>
       ) : (
         <div className={styles.planCard}>
           <div>
-            <b style={{ fontSize: 18 }}>무료 플랜</b>
-            <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-              스티커 3개 · 기본 도구
-            </div>
+            <b className={styles.planName}>무료 플랜</b>
+            <div className={styles.planDesc}>스티커 3개 · 기본 도구</div>
           </div>
           <button
+            type="button"
             className="timer-btn primary"
             onClick={() => start("year")}
             disabled={busy}
@@ -41,11 +42,7 @@ export const AccountSection = () => {
       )}
 
       {notice && (
-        <div
-          className="muted"
-          role="status"
-          style={{ fontSize: 12, marginTop: 8 }}
-        >
+        <div className={styles.status} role="status">
           {notice}
         </div>
       )}

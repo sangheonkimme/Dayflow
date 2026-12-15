@@ -94,7 +94,11 @@ export default function AppLayout({
   // TweaksPanel 은 디자인/프로토타입용 개발 도구. 데이터모드·모바일강제 같은
   // 개발 전용 토글이 들어 있고, 사용자용 항목(다크/액센트/달력)은 Settings 로
   // 일원화됐다. production 빌드에선 mount 하지 않는다(중복 진입점 제거).
-  const showDevTweaks = process.env.NODE_ENV !== "production";
+  // 예외: NEXT_PUBLIC_SHOW_TWEAKS=1 로 빌드하면 production 빌드에서도 띄운다
+  // (로그인 없이 데모 데이터로 화면을 확인하는 QA·미리보기 빌드용).
+  const showDevTweaks =
+    process.env.NODE_ENV !== "production" ||
+    process.env.NEXT_PUBLIC_SHOW_TWEAKS === "1";
 
   // 데이터 소스 mode + userId 갱신.
   useEffect(() => {
