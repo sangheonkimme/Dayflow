@@ -96,7 +96,7 @@ component → useXxx() (TanStack Query) → Repository → Store (useSyncExterna
 
 ### 인증 / 보호
 
-- `proxy.ts` (레포 루트, export `proxy()`) 가 `/dashboard/*` 진입 전 세션 갱신 + 미인증 시 `/login?next=...` redirect. env 미설정 시 통과.
+- `proxy.ts` (레포 루트, export `proxy()`) 가 `/dashboard/*` 진입 전 세션 갱신 + 미인증 시 `/login?next=...` redirect. `/` 는 세션 쿠키가 있는 요청만 검사해 로그인 사용자를 `/dashboard` 로 redirect (쿠키 없으면 Supabase 호출 없이 통과). env 미설정 시 통과.
 - 클라: `useAuth()` 가 supabase.auth.onAuthStateChange 구독, status: 'unknown'|'authed'|'guest'.
 - **Google OAuth (PKCE)** — PC/모바일 로그인 버튼 → `signInWithOAuth` → `app/auth/callback/route.ts` 가 `exchangeCodeForSession` 으로 세션 쿠키 세팅 후 `next` 로 리다이렉트 (open redirect 방지: 내부 경로만 허용).
 - Server Actions (`app/(auth)/_actions.ts`) — `signInAction` / `signUpAction` / `sendPasswordResetAction` / `signOutAction`. 폼 wire-up 은 점진 (현재는 useAuth 클라 훅 사용 중).
