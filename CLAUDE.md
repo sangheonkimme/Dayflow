@@ -69,14 +69,15 @@ app/
 
 - `landing/LandingPage.tsx`
 - `auth/` — `PcLogin`/`MobileLogin`, `PcSignup`/`MobileSignup`, `PcForgot`/`MobileForgot`(`mode="request" | "reset"`), 공유 `useAuthForms`·`authRoute`·`Field`·`Btn`·`PasswordStrength`·`AgreeCheck`·`SignupSent`
-- `home/` — `HomePage`, `BudgetHero`, `Upcoming`, `RecentTxns`, `Checklist`, `StickyNotes`, `MiniCalendar`, `FocusTimer`, `timers/*`
+- `home/` — `HomePage`, `BudgetHero`, `Upcoming`, `RecentTxns`, `Checklist`, `StickyNotes.tsx`(`DeskBoard` "내 보드" = 스티커·오늘의 한 줄·자주 쓰는 정보를 한 판에. `DailyLogCard`·`PinnedInfoCard` 는 모바일 홈에서도 씀), `MiniCalendar`, `FocusTimer`, `timers/*`
 - `txns/TxnsPage.tsx` (내역 | 분석 탭) + `ledger/TxnModal.tsx`
 - `calendar/` — `CalendarPage`, `EventModal`
+  - 두 모달 모두 "한 줄 입력 + 폼 하나(추가·수정 공용)" 구조. 폼 뼈대는 `src/components/ModalForm.module.css` 공용.
 - `memo/` — `MemoPage`(폴더·목록·에디터 3단), `MemoEditor`(PC·모바일 공용)
 - `subs/` — `SubsPage`, `SubFormModal`(추가·수정 공용)
 - `settings/` — `SettingsPage` + `sections/*`. 저장 로직이 없는 항목은 `SettingRow` 의 `comingSoon` 으로 "준비중" 표시 + 비활성.
 - `salary/`, `loan/`, `tools/`
-- `mobile/` — `MobileApp`(탭 홈/거래/＋/캘린더/메모), `tabs/*`, `sheets/*`(공용 `Sheet`·`useSheet`·`useSheetAction`), `screens/*`, `shared/*`
+- `mobile/` — `MobileApp`(탭 홈/거래/＋/캘린더/메모), `tabs/*`, `sheets/*`(공용 `Sheet`·`useSheet`·`useSheetAction`), `screens/*`, `shared/*`. 내 메뉴에서 구독·테마·월급일·계산기(PC 화면 재사용)·프로필(계정 삭제 포함)로 들어간다.
 
 공용: `src/components/ui/`(Button, IconButton, Segmented, Chip, Card, PageHeader, Amount, Badge, Field, EmptyState), `Shell.tsx`(AppFrame/Sidebar/Topbar), `Modal.tsx`, `Icon.tsx`, `SearchOverlay/`.
 
@@ -121,7 +122,7 @@ component → useXxx() (TanStack Query) → Repository → Store (useSyncExterna
 ## 스타일
 
 - 토큰은 `src/styles/styles.css` 에 정의: `--paper/--surface/--sunken/--line/--line-strong/--ink/--ink-2/--ink-3/--on-ink/--highlight/--on-highlight/--income/--alert`, 글자 `--text-hero…--text-xs`, 모서리 `--radius-sm/md/lg/pill`, 간격 `--space-1…7`. 옛 이름(`--bg`, `--card`, `--ink-mute`, `--red` …)은 별칭으로 남아 있다.
-- 글꼴: Pretendard(`next/font/local`, `--font-sans`). Gaegu(`--hand`)는 로고와 스티커 메모에만. 숫자는 `tabular-nums`. 실제 고정폭은 `--code`.
+- 글꼴: Pretendard(`next/font/local`, `--font-sans`). Gaegu(`--hand`)는 로고에만(스티커 메모도 본문 글꼴). 숫자는 `tabular-nums`. 실제 고정폭은 `--code`.
 - 글로벌 CSS 는 `styles.css`(토큰·셸·모달 바탕), `pages.css`(공유 page chrome), `mobile.css`, `landing.css`(`.landing-root` 스코프 — 일부 클래스는 아직 전역) 뿐이다.
 - **새 글로벌 클래스 금지.** 컴포넌트 옆 `*.module.css` 를 쓴다. 새 CSS 에 hex 를 직접 쓰지 않고 토큰을 쓴다.
 - 화면 머리는 `PageHeader`, 버튼·칩·세그먼트·입력은 `src/components/ui` 를 쓴다. 아이콘은 `Icon`. UI 에 이모지를 아이콘처럼 쓰지 않는다.
