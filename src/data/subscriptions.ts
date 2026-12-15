@@ -10,28 +10,13 @@ import {
   useRepositoryQuery,
   type RepositoryQueryView,
 } from "@/data/useRepositoryQuery";
-import { seedDay, toFullDot } from "@/data/seed-clock";
-
-export interface SubscriptionUsage {
-  /** Subscription.id */
-  subscriptionId: number | string;
-  /** Display string ("2025.08.12 (90일 전)" etc.) */
-  lastUsed: string;
-  /** 5 most recent months, oldest → newest */
-  monthlyMinutes: number[];
-  avgPerWeek: number;
-  /** Names of overlapping subscriptions */
-  overlap: string[];
-}
+import { seedDay, toMonthDot } from "@/data/seed-clock";
 
 // 데모(mock) 전용 — 다음 결제일이 오늘부터 30일 안에 고르게 퍼지도록 오늘 기준으로 계산한다.
 /** 월 결제: 오늘 기준 n일 뒤의 일(日) */
 const billDay = (offset: number) => seedDay(offset).getDate();
-/** 연 결제: `day` 에 결제 월을 담는다 (화면 표기 "매년 N월") */
-const billMonth = (offset: number) => seedDay(offset).getMonth() + 1;
-/** 사용 기록 표기 ("2026.11.04 (어제)") */
-const usedLabel = (daysAgo: number, rel: string) =>
-  `${toFullDot(seedDay(-daysAgo))} (${rel})`;
+/** 연 결제: 결제 월·일을 `next`("MM.DD")에 담는다 */
+const billNext = (offset: number) => toMonthDot(seedDay(offset));
 
 export const SUBSCRIPTION_SEEDS: Subscription[] = [
   {
@@ -172,35 +157,12 @@ export const SUBSCRIPTION_SEEDS: Subscription[] = [
     cat: "기타",
     price: 22000,
     cycle: "년",
-    day: billMonth(27),
+    day: billDay(27),
+    next: billNext(27),
     color: "#c9bd9f",
     initial: "D",
     status: "active",
     started: "2020.04",
-  },
-];
-
-export const SUBSCRIPTION_USAGE_SEEDS: SubscriptionUsage[] = [
-  {
-    subscriptionId: 7,
-    lastUsed: usedLabel(90, "90일 전"),
-    monthlyMinutes: [240, 180, 60, 0, 0],
-    avgPerWeek: 0,
-    overlap: ["Netflix"],
-  },
-  {
-    subscriptionId: 3,
-    lastUsed: usedLabel(1, "어제"),
-    monthlyMinutes: [1820, 1640, 1500, 980, 760],
-    avgPerWeek: 12,
-    overlap: ["Figma Pro"],
-  },
-  {
-    subscriptionId: 4,
-    lastUsed: usedLabel(0, "오늘"),
-    monthlyMinutes: [2200, 2400, 2600, 2800, 3000],
-    avgPerWeek: 28,
-    overlap: ["Adobe CC"],
   },
 ];
 
@@ -219,6 +181,11 @@ export function subscriptionColor(
   return "var(--ink-soft)";
 }
 
+/** 폼·필터에서 고르는 구독 카테고리("전체" 제외). */
+export const SUB_CATEGORY_OPTIONS = SUBS_CATEGORIES.filter(
+  (c) => c.id !== "all",
+);
+
 export function subscriptionInitial(
   sub: Pick<Subscription, "initial" | "name">,
 ): string {
@@ -236,6 +203,28 @@ export function formatNextBilling(
     return `${String(month).padStart(2, "0")}.${String(sub.day).padStart(2, "0")}`;
   }
   return "—";
+}
+
+/** 연 결제의 결제 월(1~12). `next`("MM.DD")에서 읽는다. 모르면 undefined. */
+export function billingMonth(
+  sub: Pick<Subscription, "cycle" | "next">,
+): number | undefined {
+  if (sub.cycle !== "년" || !sub.next) return undefined;
+  const mm = Number(sub.next.split(".")[0]);
+  return mm >= 1 && mm <= 12 ? mm : undefined;
+}
+
+/** 결제 규칙 표기 — "매월 7일" / "매년 3월 15일". */
+export function formatBillingRule(
+  sub: Pick<Subscription, "cycle" | "day" | "next">,
+): string {
+  if (sub.cycle === "년") {
+    const month = billingMonth(sub);
+    if (month && sub.day) return `매년 ${month}월 ${sub.day}일`;
+    if (month) return `매년 ${month}월`;
+    return "매년";
+  }
+  return sub.day ? `매월 ${sub.day}일` : "매월";
 }
 
 export function formatStarted(sub: Pick<Subscription, "started">): string {
@@ -259,8 +248,6 @@ export function monthlyTotal(subs: readonly Subscription[]): number {
 // ─────────────────────────────────────────────
 export interface SubscriptionsView extends RepositoryQueryView<Subscription> {
   all: readonly Subscription[];
-  /** Static-for-now; supabase swap point. */
-  usage: readonly SubscriptionUsage[];
 }
 
 export function useSubscriptions(status?: SubStatus): SubscriptionsView {
@@ -273,7 +260,7 @@ export function useSubscriptions(status?: SubStatus): SubscriptionsView {
     return all.filter((s) => s.status === status);
   }, [all, status]);
   return useMemo(
-    () => ({ ...view, data, all, usage: SUBSCRIPTION_USAGE_SEEDS }),
+    () => ({ ...view, data, all }),
     [view, data, all],
   );
 }

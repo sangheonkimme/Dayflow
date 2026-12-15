@@ -1,744 +1,219 @@
-/* ===== SUBSCRIPTIONS PAGE (CSS Module) ===== */
+/* ===== SubsPage — 정기구독 ===== */
 
-/* Hero — monthly total + upcoming 7 days */
-.subsHero {
-  display: grid;
-  grid-template-columns: 320px 1fr;
-  gap: 14px;
-}
-.subsHeroL,
-.subsHeroR {
-  border-radius: var(--radius-md);
-  padding: 18px 22px;
-  position: relative;
-  overflow: hidden;
-}
-.subsHeroL {
-  background: linear-gradient(165deg, #fff7d6 0%, var(--yellow) 100%);
-  border: 1px solid var(--yellow-edge);
+.page {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-}
-.subsHeroR {
-  background: var(--card);
-  border: 1px solid var(--line);
-}
-.subsHeroLbl {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-mute);
-}
-.subsHeroL .subsHeroLbl {
-  color: rgba(0, 0, 0, 0.55);
-}
-.subsHeroVal {
-  font-family: var(--mono);
-  font-size: 36px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  margin-top: 4px;
-  color: var(--ink);
-  line-height: 1.05;
-}
-.subsHeroSub {
-  margin-top: 8px;
-  font-size: 12px;
-  color: rgba(0, 0, 0, 0.6);
-}
-.subsHeroSub b {
-  font-family: var(--mono);
-}
-.subsHeroStamp {
-  position: absolute;
-  top: 14px;
-  right: 16px;
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  padding: 3px 8px;
-  border: 1.5px solid rgba(0, 0, 0, 0.35);
-  border-radius: 4px;
-  color: rgba(0, 0, 0, 0.55);
-  transform: rotate(4deg);
-  background: rgba(255, 255, 255, 0.3);
+  gap: var(--space-5);
 }
 
-/* Next 7 days strip */
-.next7 {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 6px;
+.loading {
+  margin: 0;
+  padding: var(--space-6) 0;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  text-align: center;
 }
-.next7Cell {
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 8px 6px;
+
+.label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+/* ── 요약: 매달 합계 + 앞으로 7일 ───────────────────── */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr);
+  gap: var(--space-6);
+  align-items: center;
+}
+.heroMain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.heroValue {
+  line-height: 1.1;
+}
+.heroSub {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.heroSub b {
+  color: var(--ink);
+  font-weight: 700;
+}
+.heroWeek {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.weekTotal {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.weekCell {
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-height: 86px;
-  position: relative;
+  gap: var(--space-1);
+  min-height: 84px;
+  padding: var(--space-2) var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
 }
-.next7Cell.has {
-  background: var(--card-elev);
+.weekToday {
+  border-color: var(--ink);
 }
-.next7Cell.today {
-  background: var(--yellow);
-  border-color: var(--yellow-edge);
-  box-shadow: 0 4px 12px rgba(232, 200, 74, 0.35);
+.weekDow {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: 600;
 }
-.next7Dow {
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--ink-mute);
-  letter-spacing: 0.06em;
-}
-.next7Cell.today .next7Dow {
-  color: rgba(0, 0, 0, 0.65);
-}
-.next7Num {
-  font-family: var(--mono);
-  font-size: 18px;
-  font-weight: 800;
+.weekNum {
   color: var(--ink);
-  letter-spacing: -0.03em;
-  margin-top: 2px;
+  font-size: var(--text-md);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
-.next7Pills {
+.weekPills {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 3px;
-  margin-top: auto;
-  padding-top: 6px;
+  gap: 2px;
 }
-.next7Pill {
+.pill {
+  display: inline-grid;
+  place-items: center;
   width: 20px;
   height: 20px;
-  border-radius: 5px;
-  display: grid;
-  place-items: center;
-  font-size: 9px;
-  font-weight: 800;
+  border-radius: var(--radius-pill);
+  /* 카테고리 색 위 글자 — 밝은 색·어두운 색 모두에서 읽히도록 흰 글자 + 얇은 그림자 */
   color: white;
-  font-family: var(--mono);
-  letter-spacing: -0.02em;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-}
-.next7More {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
-  padding: 2px 5px;
-  background: var(--ink);
-  color: var(--yellow);
-  border-radius: 4px;
+  text-shadow: 0 0 2px rgb(0 0 0 / 0.45);
+}
+.more {
+  color: var(--ink-3);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 20px;
 }
 
-/* Subs list */
-.subsList {
+/* ── 목록 ───────────────────────────────────────────── */
+.list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-.subCard {
-  display: grid;
-  grid-template-columns: 44px 1fr auto auto;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  transition: all 0.12s;
-}
-.subCard:hover {
-  background: #fff;
-  border-color: var(--line-strong);
-  transform: translateX(2px);
-}
-.subCard.paused {
-  opacity: 0.55;
-}
-.subMark {
-  width: 44px;
-  height: 44px;
-  border-radius: 11px;
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-  font-size: 16px;
-  color: white;
-  letter-spacing: -0.02em;
-  font-family: var(--sans);
-  box-shadow: var(--shadow-sm);
-}
-.subNameRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.subNameRow h4 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-.subMeta {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  font-size: 11px;
-  color: var(--ink-mute);
-  margin-top: 3px;
-}
-.subCat {
-  font-size: 11px;
-  font-weight: 600;
-}
-.subPrice {
-  text-align: right;
-  min-width: 90px;
-}
-.subPriceVal {
-  font-family: var(--mono);
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-.subPriceCycle {
-  font-size: 10px;
-  color: var(--ink-mute);
-}
-.subEdit {
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  border-radius: 7px;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  color: var(--ink-soft);
-  transition: all 0.12s;
-}
-.subEdit:hover {
-  background: var(--ink);
-  color: var(--yellow);
-  border-color: var(--ink);
-}
-
-/* Insight card */
-.insightCard {
-  background: linear-gradient(180deg, #fffdf6 0%, #fff5e3 100%);
-  border-color: var(--line-strong);
-  position: relative;
-}
-.insightStamp {
-  position: absolute;
-  top: 14px;
-  right: 18px;
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 800;
-  padding: 3px 9px;
-  border: 1.5px solid var(--red);
-  color: var(--red);
-  border-radius: 4px;
-  transform: rotate(-3deg);
-  letter-spacing: 0.12em;
-}
-.insightCard h3 {
-  margin: 0 0 14px;
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-.insightList {
-  list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  list-style: none;
 }
-.insightList li {
+.list > li + li {
+  border-top: 1px solid var(--line);
+}
+.row {
   display: grid;
-  grid-template-columns: 10px 1fr auto;
-  gap: 12px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  padding: 12px 14px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-.iDot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  margin-top: 2px;
-}
-.insightList li > div {
-  font-size: 13px;
-}
-.insightList li small {
-  display: block;
-  font-size: 11px;
-  color: var(--ink-mute);
-  margin-top: 2px;
-}
-.insightList li small b {
-  font-family: var(--mono);
-  color: var(--ink);
-  font-weight: 700;
-}
-
-/* ============== SUB EDIT MODAL ============== */
-.subEditPreview {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px;
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.subEditName {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-.subEditPrice {
-  margin-top: 2px;
-  display: flex;
-  align-items: baseline;
-}
-
-/* Day picker (1..31 or 1..12) */
-.dayPicker {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
-}
-.dayPicker .dayCell {
-  aspect-ratio: 1;
-  border: 1px solid var(--line);
-  background: var(--bg-paper);
-  border-radius: 6px;
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  color: var(--ink);
-  transition: all 0.1s;
-}
-.dayPicker .dayCell:hover {
-  border-color: var(--ink);
-}
-.dayPicker .dayCell:global(.on) {
-  background: var(--ink);
-  color: var(--yellow);
-  border-color: var(--ink);
-}
-
-/* Status segmented control */
-.statusSeg {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 6px;
-}
-.statusSeg button {
-  height: 40px;
-  border: 1px solid var(--line);
-  background: var(--bg-paper);
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  color: var(--ink-soft);
-  transition: all 0.1s;
-}
-.statusSeg button:hover {
-  border-color: var(--ink-soft);
-}
-.statusSeg button:global(.on) {
-  background: var(--ink);
-  color: var(--yellow);
-  border-color: var(--ink);
-}
-.ssDot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-.statusHint {
-  display: block;
-  margin-top: 6px;
-  font-size: 11px;
-  color: var(--ink-mute);
-}
-
-/* Analyze CTA */
-.analyzeBtn {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  background: linear-gradient(135deg, #fffdf6 0%, #fff5e3 100%);
-  border: 1px solid var(--yellow-edge);
-  border-radius: 12px;
-  cursor: pointer;
-  text-align: left;
-  font-family: inherit;
-  transition: all 0.12s;
-}
-.analyzeBtn:hover {
-  border-color: var(--ink);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(232, 200, 74, 0.25);
-}
-.analyzeTtl {
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-}
-.analyzeSub {
-  font-size: 11px;
-  color: var(--ink-mute);
-  margin-top: 2px;
-}
-
-/* ============== SAVE TIP MODAL ============== */
-.saveTipModal {
-  max-width: 540px;
-}
-
-.badgeSavings {
-  display: inline-block;
-  padding: 3px 8px;
-  font-size: 10px;
-  font-weight: 800;
-  background: var(--red);
-  color: #fff;
-  border-radius: 4px;
-  letter-spacing: 0.04em;
-}
-
-/* Hero */
-.savingsHero {
-  background: linear-gradient(165deg, #fff7d6 0%, var(--yellow) 100%);
-  border: 1px solid var(--yellow-edge);
-  border-radius: 12px;
-  padding: 18px 22px;
-  position: relative;
-  overflow: hidden;
-}
-.savingsHeroLbl {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: rgba(0, 0, 0, 0.55);
-}
-.savingsHeroVal {
-  font-family: var(--mono);
-  font-size: 32px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  margin-top: 4px;
-  color: var(--ink);
-}
-.savingsHeroSub {
-  margin-top: 4px;
-  font-size: 12px;
-  color: rgba(0, 0, 0, 0.6);
-}
-.savingsHeroStamp {
-  position: absolute;
-  top: 14px;
-  right: 16px;
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  padding: 3px 8px;
-  border: 1.5px solid var(--red);
-  color: var(--red);
-  border-radius: 4px;
-  transform: rotate(4deg);
-  background: rgba(255, 255, 255, 0.5);
-}
-
-/* Block heads */
-.blockHead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-.blockTtl {
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-}
-.blockSub {
-  font-size: 11px;
-  color: var(--ink-mute);
-  margin-top: 2px;
-}
-.blockStatVal {
-  font-family: var(--mono);
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  color: var(--ink);
-  text-align: right;
-}
-.blockStatVal span {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ink-mute);
-  margin-left: 4px;
-  letter-spacing: 0;
-}
-
-/* Usage chart */
-.usageBlock {
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 14px 16px;
-}
-.usageBars {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  height: 110px;
-  padding-top: 18px;
-}
-.usageCol {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-.usageBarWrap {
-  flex: 1;
-  display: flex;
-  align-items: flex-end;
-  position: relative;
-}
-.usageBar {
+  gap: var(--space-4);
   width: 100%;
-  background: var(--ink-soft);
-  border-radius: 5px 5px 0 0;
-  position: relative;
-  min-height: 4px;
-  opacity: 0.55;
+  min-height: 64px;
+  padding: var(--space-3) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-.usageBar.zero {
-  background: var(--line);
-  opacity: 1;
+.row:hover {
+  background: var(--sunken);
 }
-.usageBar.now {
-  background: var(--red);
-  opacity: 1;
+.row:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
 }
-.usageVal {
-  position: absolute;
-  top: -16px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--ink-soft);
+.rowPaused .mark,
+.rowPaused .rowPrice {
+  opacity: 0.5;
 }
-.usageBar.now .usageVal {
-  color: var(--red);
-  font-weight: 800;
-}
-.usageLbl {
-  text-align: center;
-  margin-top: 6px;
-  font-size: 10px;
-  color: var(--ink-mute);
-  font-family: var(--mono);
-}
-.usageWarn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 10px 12px;
-  background: #fff5f3;
-  border: 1px dashed var(--red);
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--red);
+.rowPaused .rowName {
+  color: var(--ink-2);
 }
 
-/* Overlap section */
-.overlapBlock {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 14px 16px;
-}
-.overlapRow {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-  margin-top: 4px;
-}
-.overlapCard {
-  flex: 1;
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 6px;
-}
-.overlapCard .subMark {
-  width: 36px;
-  height: 36px;
-  font-size: 13px;
-  border-radius: 9px;
-}
-.overlapName {
-  font-size: 12px;
-  font-weight: 700;
-}
-.overlapPrice {
-  font-family: var(--mono);
-  font-size: 13px;
-  font-weight: 800;
-}
-.overlapPrice span {
-  font-size: 10px;
-  font-weight: 500;
-  color: var(--ink-mute);
-}
-.overlapUse {
-  font-size: 10px;
-  color: var(--ink-mute);
-  font-family: var(--mono);
-}
-.overlapVs {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--ink-mute);
-  letter-spacing: 0.1em;
-  padding: 0 4px;
-}
-.overlapRec {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 10px 12px;
-  background: linear-gradient(135deg, #fffdf6 0%, #fff5e3 100%);
-  border: 1px solid var(--yellow-edge);
-  border-radius: 8px;
-  font-size: 12px;
-}
-.overlapRec b {
-  font-weight: 800;
-}
-
-/* Action list */
-.actionList {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.actionRow {
-  display: grid;
-  grid-template-columns: 36px 1fr auto auto;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-.actionRow.recommended {
-  background: #fff5f3;
-  border-color: var(--red);
-  box-shadow: 0 2px 8px rgba(196, 74, 61, 0.12);
-}
-.actionIcon {
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
+.mark {
   display: grid;
   place-items: center;
-  font-size: 16px;
-  font-weight: 800;
-}
-.actionTtl {
-  font-size: 13px;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  color: white;
+  font-size: var(--text-md);
   font-weight: 700;
-  letter-spacing: -0.01em;
+  text-shadow: 0 0 2px rgb(0 0 0 / 0.45);
+}
+.rowText {
   display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.rowName {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-}
-.recTag {
-  font-size: 9px;
-  font-weight: 800;
-  background: var(--red);
-  color: #fff;
-  padding: 2px 6px;
-  border-radius: 3px;
-  letter-spacing: 0.04em;
-}
-.actionSub {
-  font-size: 11px;
-  color: var(--ink-mute);
-  margin-top: 2px;
-}
-.actionSavings {
-  text-align: right;
-}
-.actionAmt {
-  font-family: var(--mono);
-  font-size: 13px;
-  font-weight: 800;
+  gap: var(--space-2);
   color: var(--ink);
-  letter-spacing: -0.02em;
+  font-size: var(--text-md);
+  font-weight: 600;
 }
-.actionAmtSub {
-  font-size: 10px;
-  color: var(--ink-mute);
-  margin-top: 1px;
+.rowMeta {
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rowPrice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.rowCycle {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
 }
 
-@media (max-width: 1100px) {
-  .subsHero {
-    grid-template-columns: 1fr;
-  }
-  .next7 {
-    grid-template-columns: repeat(7, 1fr);
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
