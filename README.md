@@ -1,8 +1,8 @@
 # Dayflow
 
 가계부 · 캘린더 · 메모 · 구독 관리를 한곳에 모은 개인 생산성 웹 앱.
-홈 대시보드에서 자산 흐름, 일정, 스티키 메모, 체크리스트, 미니 캘린더를 한눈에 보고,
-이미지 크롭·PDF 같은 부가 도구까지 제공한다.
+홈에서 이번 달 남은 예산, 다가오는 결제·일정, 최근 거래, 할 일을 한눈에 보고,
+이미지 자르기·PDF 만들기 같은 무료 도구도 쓸 수 있다. 운영: https://www.dayflow.cloud
 
 ## 기술 스택
 
@@ -142,34 +142,45 @@ curl -i -X POST http://localhost:3000/api/webhooks/toss \
 
 ```
 app/                  Next.js App Router (라우트·layout·RSC prefetch)
-├ (auth)/             login / signup / forgot / onboarding
-├ auth/callback/      Supabase OAuth(PKCE) 콜백
-├ dashboard/          ledger · calendar · memo · subs · txns · settings ...
-├ tools/              crop · pdf
+├ (auth)/             login / signup / forgot / reset-password
+├ auth/callback/      Supabase 콜백 (Google OAuth · 가입 확인 · 비밀번호 재설정)
+├ api/                checkout · webhooks(lemonsqueezy, toss)
+├ dashboard/          홈 · txns(거래) · calendar · memo · subs · settings · salary · loan
+├ tools/              crop · pdf (로그인 없이 사용)
 └ page.tsx            랜딩
-proxy.ts              /dashboard/* 진입 가드 (Next 16 컨벤션, 레포 루트)
+proxy.ts              / 와 /dashboard/* 진입 가드 (Next 16 컨벤션, 레포 루트)
 src/
-├ screens/            라우트별 클라이언트 UI (1 파일 1 페이지)
+├ screens/            라우트별 클라이언트 UI (PC 화면 + mobile/ 모바일 셸)
+├ components/ui/      공용 UI (Button · Card · PageHeader · Field …)
 ├ server/             RSC fetcher · 세션 헬퍼 · prefetch
 ├ data/               3-tier 데이터 레이어 (Query → Repository → Store → DataSource)
-├ lib/supabase/       브라우저 / 서버 / legacy 클라이언트
-└ styles/             글로벌 CSS (Phase 4b 점진 마이그레이션 중)
-supabase/migrations/  적용된 SQL 마이그레이션
-docs/                 마이그레이션·스키마·수익화 기획 문서
+├ lib/                날짜·금액·인증·결제 helper, supabase 클라이언트
+└ styles/             글로벌 CSS (토큰 · 셸 · 랜딩)
+supabase/migrations/  SQL 마이그레이션 (원격 적용은 수동)
+docs/                 UI 스펙 · 스키마 · 수익화 기획 문서
 ```
 
 > 데이터 흐름: `component → useXxx() (TanStack Query) → Repository → Store → DataSource (mock | supabase)`
 
 ## 배포
 
-Vercel 에 연결돼 있으며 `framework: nextjs`, region `icn1` (서울). main 브랜치 푸시 시 자동 배포.
-Vercel 프로젝트 환경 변수에 `NEXT_PUBLIC_SUPABASE_*` 를 동일하게 설정해야 한다.
+Vercel 에 연결돼 있다 (`framework: nextjs`, region `icn1`). **`main` 푸시가 운영 배포**(https://www.dayflow.cloud), 그 외 브랜치는 Preview 배포다. Preview 주소는 Vercel 로그인이 있어야 열린다.
+Vercel 프로젝트 환경 변수에 `NEXT_PUBLIC_SUPABASE_*` 와 결제 키를 설정해야 한다.
+
+### 운영 전 Supabase 설정
+
+코드만으로는 끝나지 않는 항목이다. Supabase 대시보드에서 직접 맞춘다.
+
+- **Auth → URL Configuration**: Site URL 을 `https://www.dayflow.cloud` 로. Redirect URLs 에 `https://www.dayflow.cloud/**`, 로컬 개발 주소(`http://localhost:3000/**`), Preview 주소 패턴을 추가. 목록에 없는 주소로는 로그인·메일 링크가 돌아오지 못하고 Site URL 로 떨어진다.
+- **Auth → SMTP**: 기본 메일러는 프로젝트 전체에 시간당 몇 통만 보낸다. 가입 확인·비밀번호 재설정 메일을 쓰려면 SMTP 를 연결한다.
+- **Auth → Email Templates** (권장): 링크를 `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password` (재설정), `…&type=signup` (가입 확인) 형태로 바꾸면 메일을 다른 브라우저에서 열어도 동작한다.
+- **마이그레이션**: `supabase/migrations/` 의 새 파일은 자동 적용되지 않는다. `supabase db push` 또는 SQL Editor 로 적용한다. `0013_protect_profile_plan.sql` 은 사용자가 자기 플랜을 직접 바꾸지 못하게 막으므로 결제를 열기 전에 반드시 적용한다.
 
 ## 문서
 
-상세 설계·진행 상황은 [`CLAUDE.md`](./CLAUDE.md) 와 `docs/` 참고:
+작업 규칙은 [`CLAUDE.md`](./CLAUDE.md), 상세는 `docs/` 참고:
 
-- `docs/nextjs-migration-plan.md` — Next.js 마이그레이션 Phase 0~5
+- `docs/redesign-2026-12.md` — UI 스펙(토큰 · 공용 컴포넌트 · 화면별 규칙 · 진행 상황)
 - `docs/supabase-plan.md` / `docs/schema-alignment.md` — DB 스키마 · 도메인 매핑
-- `docs/monetization-plan.md` — 추가기능 로드맵 + 수익화 기획
-- `docs/css-global-audit.md` — 글로벌 CSS leak 감사
+- `docs/supabase-e2e-checklist.md` — Supabase 연동 수동 점검표
+- `docs/monetization-plan.md` — 수익화 기획

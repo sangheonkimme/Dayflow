@@ -106,14 +106,11 @@
 
 | 화면 | 동작 | 근거 |
 | --- | --- | --- |
-| PC 폭 `/forgot` | API를 호출하지 않는다. 단계 화면만 바뀐다(이메일 기본값 `nabi@dayflow.app`) | `src/screens/auth/PcForgot.tsx` |
-| 모바일 폭 `/forgot` 1단계 | `resetPasswordForEmail(email, { redirectTo: 현재 origin })`를 호출한 뒤 다음 단계로 넘어간다 | `src/screens/auth/MobileForgot.tsx`, `src/data/auth.ts` |
-| 모바일 '새 비밀번호' 단계 | API를 호출하지 않는다 | `MobileForgot.tsx` |
-| 메일 링크로 복귀 | `PASSWORD_RECOVERY` 처리 코드가 없다. 앱 안에서 새 비밀번호를 정할 경로가 없다(설정 > 보안은 현재 비밀번호를 요구) | `src/screens/settings/sections/Security.tsx` |
+| `/forgot` (PC·모바일) | `resetPasswordForEmail(email, { redirectTo: origin + "/auth/callback?next=/reset-password" })` 호출 후 "메일을 보냈어요" 화면. 60초 뒤 다시 보내기 가능 | `src/screens/auth/PcForgot.tsx`, `MobileForgot.tsx`(`mode="request"`), `src/data/auth.ts` |
+| 메일 링크로 복귀 | `/auth/callback` 이 `code`(PKCE) 또는 `token_hash` 를 세션으로 바꾸고 `/reset-password` 로 보낸다. 실패하면 `/forgot?error=link_expired \| other_browser` | `app/auth/callback/route.ts` |
+| `/reset-password` | 세션이 있으면 새 비밀번호 폼(8자 이상, 확인 일치) → `supabase.auth.updateUser({ password })` → 완료 화면에서 `/dashboard`. 세션이 없으면 "링크가 만료됐어요" + 다시 요청 | `app/(auth)/reset-password/page.tsx`, `PcForgot`/`MobileForgot`(`mode="reset"`) |
 
-- [ ] 모바일 폭 `/forgot`에서 이메일을 입력하고 전송하면 다음 단계로 넘어간다. 메일이 실제로 오는지도 기록한다(SMTP는 확인 불가).
-- [ ] PC 폭 `/forgot`에서는 메일이 오지 않는 것이 현재 동작이다.
-- [ ] 메일 링크를 누르면 `/`로 돌아온다. 세션이 생겨 `/dashboard`로 이동하는지 기록한다.
+점검할 것: (1) 메일이 실제로 오는지(SMTP·시간당 한도), (2) 링크가 운영 도메인의 `/auth/callback` 으로 돌아오는지(Redirect URLs), (3) 요청한 브라우저가 아닌 곳에서 열었을 때 안내가 뜨는지.
 
 ### 2.5 로그아웃 · 계정 전환 · 데이터 모드
 
