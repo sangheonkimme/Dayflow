@@ -1,0 +1,63 @@
+/* 모달 안 폼의 공용 뼈대 — 일정(EventModal) · 거래(TxnModal) 가 같이 쓴다.
+   모달 골격(.modal-head/.modal-body/.modal-foot)은 글로벌 chrome. */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+/* 라벨 + 칩/세그먼트 묶음 (Field 로 감쌀 수 없는 여러 버튼) */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.cap {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* 선택 입력을 펼치는 글자 버튼 ("메모 적기") */
+.more {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-1);
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  margin-left: calc(var(--space-2) * -1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+.more:hover {
+  background: var(--sunken);
+  color: var(--ink);
+}
+.more:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* 바닥 줄 */
+.del {
+  color: var(--alert);
+}
+.spacer {
+  flex: 1;
+}

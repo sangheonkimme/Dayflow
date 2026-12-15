@@ -1,24 +1,21 @@
 /* TxnModal — §3 토큰. 지출은 --ink + "−", 수입은 --income + "+". */
-.amountDisplay {
+/* 금액 — 입력칸 자체가 큰 숫자다. Field 상자의 기본 글자 크기를 이긴다. */
+.amountInput.amountInput {
   font-size: var(--text-xl);
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-xl);
   font-variant-numeric: tabular-nums;
   text-align: right;
-  padding: var(--space-3) var(--space-4);
-  background: var(--sunken);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  color: var(--ink);
 }
-.amountDisplay.in {
+.amountInput.in {
   color: var(--income);
 }
 
-.chipRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+.when {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  align-items: start;
 }
 
 .parsedMemo {

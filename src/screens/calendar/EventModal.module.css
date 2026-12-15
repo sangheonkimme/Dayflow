@@ -1,36 +1,42 @@
-/* EventModal — §3 토큰. 모달 골격(.modal-head/.field/.time-chip 등)은 Modal.css · styles.css 글로벌을 쓰고,
-   여기서는 진짜 <button> 으로 바꾼 칩들의 초기화와 인라인 스타일을 옮긴 것만 둔다. */
+/* EventModal — §3 토큰. 모달 골격(.modal-head/.modal-body/.modal-foot)은 글로벌 chrome 을 쓴다. */
 
-.chipRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-/* 색 칩 — 글로벌 .color-chip 모양 그대로, button 기본 여백만 없앤다 */
-.colorChip {
-  padding: 0;
-}
-.colorChip:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+/* 날짜 · 시작 · 끝 한 줄. 좁으면 날짜가 한 줄을 다 쓰고 시간이 아래로 내려간다. */
+.when {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.4fr) minmax(110px, 1fr) minmax(110px, 1fr);
+  gap: var(--space-3);
+  align-items: start;
 }
 
-.timeHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: var(--radius-pill);
+  vertical-align: middle;
 }
+
+@media (max-width: 520px) {
+  .when {
+    grid-template-columns: 1fr 1fr;
+  }
+  .whenDate {
+    grid-column: 1 / -1;
+  }
+}
+
 .allDay {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--text-xs);
+  align-self: flex-start;
+  margin-top: calc(var(--space-2) * -1);
+  font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   color: var(--ink-2);
   cursor: pointer;
 }
-/* .field input 의 44px 입력 모양이 체크박스에 붙지 않게 되돌린다 */
 .allDay input {
   width: 16px;
   height: 16px;
@@ -39,11 +45,6 @@
   accent-color: var(--ink);
 }
 
-.error {
-  margin-top: var(--space-1);
-  font-size: var(--text-xs);
-  color: var(--alert);
-}
 
 .previewBar {
   flex-shrink: 0;
@@ -66,26 +67,4 @@
   width: 100%;
   font-family: inherit;
   text-align: left;
-}
-
-.timeChip {
-  font-family: inherit;
-}
-.timeChip > span {
-  display: block;
-}
-
-.startRow {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin: var(--space-4) 0 6px;
-}
-.startValue {
-  font-size: var(--text-md);
-  font-weight: var(--weight-bold);
-}
-.range {
-  width: 100%;
-  accent-color: var(--ink);
 }

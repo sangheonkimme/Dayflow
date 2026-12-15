@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Modal } from "@/components/Modal";
-import { Chip, MINUS_SIGN, Segmented } from "@/components/ui";
+import { Button, Chip, Field, MINUS_SIGN, Segmented } from "@/components/ui";
 import { toLocalYmd } from "@/lib/date";
 import type { TxnDraft } from "@/types";
+import form from "@/components/ModalForm.module.css";
 import styles from "./TxnModal.module.css";
 
 type TxnKind = "in" | "out";
@@ -50,19 +51,18 @@ function parseTxn(input: string, type: TxnKind) {
 }
 
 // ============================================================
-// TXN MODAL — 빠른 기록 · 자세히 입력 · 수정
+// TXN MODAL — 빠른 기록(한 줄) · 기록 폼(추가·수정 공용)
 // ============================================================
+// 결제 수단은 저장되는 필드가 아니라서 입력받지 않는다.
 export interface TxnModalProps {
   onClose: () => void;
-  /** 있으면 수정 모드. id 가 없으면(복제) 새 기록으로 저장된다. */
+  /** 있으면 폼으로 연다. id 가 없으면(복제) 새 기록으로 저장된다. */
   editing?: TxnDraft;
   onDelete?: (txn: TxnDraft) => void;
   onSave?: (txn: TxnDraft) => void;
   /** 상단 빠른 기록 입력에서 넘어온 한 줄 (§8.5) */
   initialQuickText?: string;
 }
-
-type Mode = "edit" | "quick" | "detailed";
 
 export function TxnModal({
   onClose,
@@ -71,30 +71,30 @@ export function TxnModal({
   onSave,
   initialQuickText,
 }: TxnModalProps) {
-  const [mode, setMode] = useState<Mode>(editing ? "edit" : "quick");
+  // 빠른 기록에서 "자세히 입력"으로 넘어올 때 해석한 내용을 들고 온다.
+  const [draft, setDraft] = useState<TxnDraft | null>(editing ?? null);
+  // 폼에서 되돌아왔을 때 적던 한 줄이 남아 있게 한다.
+  const [quickText, setQuickText] = useState(initialQuickText ?? "");
+  const fromQuick = !editing;
   return (
     <Modal open={true} onClose={onClose}>
-      {mode === "edit" && editing && (
-        <TxnEdit
+      {draft ? (
+        <TxnForm
           onClose={onClose}
-          editing={editing}
+          draft={draft}
           onDelete={onDelete}
           onSave={onSave}
+          onBack={fromQuick ? () => setDraft(null) : undefined}
         />
-      )}
-      {mode === "quick" && (
+      ) : (
         <TxnQuick
           onClose={onClose}
           onSave={onSave}
-          onDetailed={() => setMode("detailed")}
-          initialText={initialQuickText}
-        />
-      )}
-      {mode === "detailed" && (
-        <TxnDetailed
-          onClose={onClose}
-          onSave={onSave}
-          onBack={() => setMode("quick")}
+          initialText={quickText}
+          onDetailed={(next, text) => {
+            setQuickText(text);
+            setDraft(next);
+          }}
         />
       )}
     </Modal>
@@ -103,214 +103,195 @@ export function TxnModal({
 
 function CloseButton({ onClose }: { onClose: () => void }) {
   return (
-    <button
-      type="button"
-      className="icon-btn"
-      style={{ width: 32, height: 32 }}
-      onClick={onClose}
-      aria-label="닫기"
-    >
+    <button type="button" className="modal-close" onClick={onClose} aria-label="닫기">
       <Icon name="x" size={16} />
     </button>
   );
 }
 
+const nowHm = () => {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
 // ─────────────────────────────────────────────
-// 수정
+// 기록 폼 — 추가 · 수정 공용
 // ─────────────────────────────────────────────
-function TxnEdit({
+function TxnForm({
   onClose,
-  editing,
+  draft,
   onDelete,
   onSave,
+  onBack,
 }: {
   onClose: () => void;
-  editing: TxnDraft;
+  draft: TxnDraft;
   onDelete?: (txn: TxnDraft) => void;
   onSave?: (txn: TxnDraft) => void;
+  /** 빠른 기록에서 넘어왔을 때만 — 되돌아가는 버튼을 보인다. */
+  onBack?: () => void;
 }) {
-  const isNew = editing.id == null;
-  const [type, setType] = useState<TxnKind>(
-    editing.type === "in" ? "in" : "out",
-  );
-  const [amt, setAmt] = useState(Math.abs(editing.amount || 0).toString());
-  const [cat, setCat] = useState(
-    editing.cat || (editing.type === "in" ? "월급" : "식비"),
-  );
-  const [memo, setMemo] = useState(editing.label || "");
-  const [note, setNote] = useState(editing.note || "");
-  const [date, setDate] = useState(editing.date || toLocalYmd(new Date()));
-  const [time, setTime] = useState(editing.time || "12:00");
+  const formId = useId();
+  const isExisting = draft.id != null;
+  const [type, setType] = useState<TxnKind>(draft.type === "in" ? "in" : "out");
+  // 숫자만 들고 있고, 화면에는 천 단위 쉼표를 붙여 보여 준다.
+  const [amt, setAmt] = useState(draft.amount ? String(Math.abs(draft.amount)) : "");
+  const [cat, setCat] = useState(draft.cat || (draft.type === "in" ? IN_CATS[0] : OUT_CATS[0]));
+  const [label, setLabel] = useState(draft.label || "");
+  const [note, setNote] = useState(draft.note || "");
+  const [date, setDate] = useState(draft.date || toLocalYmd(new Date()));
+  // 기존 기록은 원래 값 유지 — 시간 없는 기록에 시간이 몰래 붙으면 안 된다.
+  const [time, setTime] = useState(draft.time || (isExisting ? "" : nowHm()));
+  const [showNote, setShowNote] = useState(!!draft.note);
   const [confirmDel, setConfirmDel] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+
   const list = type === "in" ? IN_CATS : OUT_CATS;
-  const numeric = Math.abs(parseInt(amt, 10) || 0);
+  const numeric = parseInt(amt, 10) || 0;
+  const amountError = submitted && numeric <= 0 ? "금액을 적어 주세요." : "";
+
+  // 지출 ↔ 수입을 바꾸면 분류 목록도 바뀐다 — 없는 분류가 남지 않게 첫 항목으로.
+  const changeType = (next: TxnKind) => {
+    setType(next);
+    const nextList = next === "in" ? IN_CATS : OUT_CATS;
+    if (!nextList.includes(cat)) setCat(nextList[0]);
+  };
+
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitted(true);
+    if (numeric <= 0) return;
+    onSave?.({
+      ...draft,
+      type,
+      amount: type === "out" ? -numeric : numeric,
+      cat,
+      // 내용을 비우면 분류 이름으로 저장한다(빠른 기록과 같은 규칙).
+      label: label.trim() || cat,
+      note: note.trim(),
+      date,
+      time: time || undefined,
+    });
+    onClose();
+  };
 
   return (
     <>
       <div className="modal-head">
         <div>
-          <h3>{isNew ? "기록 추가" : "기록 수정"}</h3>
+          <h3>{isExisting ? "기록 수정" : "기록 추가"}</h3>
           <small>
-            {isNew
-              ? "복사한 내용을 고쳐서 새로 저장해요"
-              : "기존 기록의 정보를 바꾸거나 삭제할 수 있어요"}
+            {isExisting
+              ? "내용을 바꾸거나 삭제할 수 있어요"
+              : onBack
+                ? "금액만 적어도 저장돼요"
+                : "복사한 내용을 고쳐서 새로 저장해요"}
           </small>
         </div>
         <CloseButton onClose={onClose} />
       </div>
-      <div
-        className="modal-body"
-        style={{ gap: 14, maxHeight: "70vh", overflowY: "auto" }}
-      >
+
+      <form id={formId} className={`modal-body ${form.form}`} onSubmit={save} noValidate>
         <Segmented
           aria-label="유형"
           block
           value={type}
-          onChange={setType}
+          onChange={changeType}
           options={TYPE_OPTIONS}
         />
-        <div
-          className={`${styles.amountDisplay} ${
-            type === "in" ? styles.in : ""
-          }`}
-        >
-          {signedWon(type, numeric)}
-        </div>
-        <div className="field">
-          <label htmlFor="txn-amount">금액</label>
+
+        <Field label="금액" error={amountError} trailing="원">
           <input
-            id="txn-amount"
-            type="number"
+            className={`${styles.amountInput} ${type === "in" ? styles.in : ""}`}
             inputMode="numeric"
-            value={amt}
-            onChange={(e) => setAmt(e.target.value)}
+            autoComplete="off"
+            placeholder="0"
+            value={amt ? Number(amt).toLocaleString("ko-KR") : ""}
+            onChange={(e) => setAmt(e.target.value.replace(/\D/g, "").slice(0, 12))}
             autoFocus
           />
-        </div>
-        <div className="field-row">
-          <div className="field">
-            <label htmlFor="txn-date">날짜</label>
-            <input
-              id="txn-date"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="txn-time">시간</label>
-            <input
-              id="txn-time"
-              type="time"
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-            />
-          </div>
-        </div>
-        <div className="field">
-          <span className="field-cap" id="txn-cat-label">
+        </Field>
+
+        <Field label="내용">
+          <input
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            placeholder={type === "in" ? "예: 12월 월급" : "예: 점심, 스타벅스"}
+            maxLength={60}
+            autoComplete="off"
+          />
+        </Field>
+
+        <div className={form.group}>
+          <span id={`${formId}-cat`} className={form.cap}>
             분류
           </span>
-          <div
-            className={styles.chipRow}
-            role="group"
-            aria-labelledby="txn-cat-label"
-          >
+          <div className={form.chipRow} role="group" aria-labelledby={`${formId}-cat`}>
             {list.map((c) => (
-              <Chip
-                key={c}
-                size="sm"
-                selected={cat === c}
-                onClick={() => setCat(c)}
-              >
+              <Chip key={c} size="sm" selected={cat === c} onClick={() => setCat(c)}>
                 {c}
               </Chip>
             ))}
           </div>
         </div>
-        <div className="field">
-          <label htmlFor="txn-memo">내용</label>
-          <input
-            id="txn-memo"
-            value={memo}
-            onChange={(e) => setMemo(e.target.value)}
-          />
+
+        <div className={styles.when}>
+          <Field label="날짜">
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </Field>
+          <Field label="시간">
+            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+          </Field>
         </div>
-        <div className="field">
-          <label htmlFor="txn-note">메모</label>
-          <input
-            id="txn-note"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="부가 설명"
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="txn-method">결제 수단</label>
-          <select id="txn-method" defaultValue="card">
-            <option value="card">신용카드 — 신한 1234</option>
-            <option value="cash">현금</option>
-            <option value="bank">계좌이체 — 카카오뱅크</option>
-            <option value="pay">간편결제 — 카카오페이</option>
-          </select>
-        </div>
-      </div>
+
+        {showNote ? (
+          <Field label="메모">
+            <input
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="덧붙일 설명"
+              maxLength={120}
+            />
+          </Field>
+        ) : (
+          <button type="button" className={form.more} onClick={() => setShowNote(true)}>
+            <Icon name="plus" size={14} /> 메모 적기
+          </button>
+        )}
+      </form>
+
       <div className="modal-foot edit">
         {confirmDel ? (
           <>
             <span className="del-confirm-label">정말 삭제할까요?</span>
-            <button
-              type="button"
-              className="timer-btn"
-              onClick={() => setConfirmDel(false)}
-            >
-              아니요
-            </button>
-            <button
-              type="button"
-              className="timer-btn danger"
+            <Button onClick={() => setConfirmDel(false)}>아니요</Button>
+            <Button
+              variant="danger"
               onClick={() => {
-                onDelete?.(editing);
+                onDelete?.(draft);
                 onClose();
               }}
             >
               네, 삭제
-            </button>
+            </Button>
           </>
         ) : (
           <>
-            {!isNew && (
-              <button
-                type="button"
-                className="timer-btn ghost-danger"
-                onClick={() => setConfirmDel(true)}
-              >
+            {isExisting && (
+              <Button variant="ghost" className={form.del} onClick={() => setConfirmDel(true)}>
                 <Icon name="trash" size={14} /> 삭제
-              </button>
+              </Button>
             )}
-            <div style={{ flex: 1 }} />
-            <button type="button" className="timer-btn" onClick={onClose}>
-              취소
-            </button>
-            <button
-              type="button"
-              className="timer-btn primary"
-              onClick={() => {
-                onSave?.({
-                  ...editing,
-                  type,
-                  amount: type === "out" ? -numeric : numeric,
-                  cat,
-                  label: memo,
-                  note,
-                  date,
-                  time,
-                });
-                onClose();
-              }}
-            >
-              저장하기
-            </button>
+            {onBack && (
+              <Button variant="ghost" onClick={onBack}>
+                한 줄로 적기
+              </Button>
+            )}
+            <div className={form.spacer} />
+            <Button onClick={onClose}>취소</Button>
+            <Button variant="primary" type="submit" form={formId}>
+              {isExisting ? "저장하기" : "추가하기"}
+            </Button>
           </>
         )}
       </div>
@@ -334,15 +315,19 @@ function TxnQuick({
 }: {
   onClose: () => void;
   onSave?: (txn: TxnDraft) => void;
-  onDetailed: () => void;
+  /** 자세히 입력 — 지금까지 해석한 내용과 적던 한 줄을 넘긴다. */
+  onDetailed: (draft: TxnDraft, text: string) => void;
   initialText?: string;
 }) {
   const [type, setType] = useState<TxnKind>("out");
   const [val, setVal] = useState<string>(initialText ?? "");
   const parsed = parseTxn(val, type);
 
+  // 금액이 읽혀야 저장할 수 있다 — "점심"만 적고 0원이 저장되는 일을 막는다.
+  const canSave = !!val.trim() && parsed.amount > 0;
+
   const save = () => {
-    if (!val.trim()) return;
+    if (!canSave) return;
     onSave?.({
       type,
       amount: type === "out" ? -parsed.amount : parsed.amount,
@@ -353,12 +338,25 @@ function TxnQuick({
     onClose();
   };
 
+  const openForm = () =>
+    onDetailed(
+      val.trim()
+        ? {
+            type,
+            amount: type === "out" ? -parsed.amount : parsed.amount,
+            cat: parsed.cat,
+            label: parsed.memo === "—" ? "" : parsed.memo,
+          }
+        : { type },
+      val,
+    );
+
   return (
     <>
       <div className="modal-head">
         <div>
           <h3>빠른 기록</h3>
-          <small>한 줄로 적으면 알아서 분류해드려요</small>
+          <small>한 줄로 적으면 금액과 분류를 알아서 채워요</small>
         </div>
         <CloseButton onClose={onClose} />
       </div>
@@ -381,8 +379,7 @@ function TxnQuick({
           }
           autoFocus
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing && val.trim())
-              save();
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) save();
           }}
         />
 
@@ -402,7 +399,7 @@ function TxnQuick({
             자주 쓴 항목
           </div>
           <div
-            className={styles.chipRow}
+            className={form.chipRow}
             role="group"
             aria-labelledby="txn-quick-recent"
           >
@@ -420,239 +417,13 @@ function TxnQuick({
         </div>
       </div>
       <div className="modal-foot">
-        <button type="button" className="timer-btn" onClick={onDetailed}>
+        <Button variant="ghost" onClick={openForm}>
           자세히 입력
-          <Icon name="chevronRight" size={14} />
-        </button>
-        <button
-          type="button"
-          className="timer-btn primary"
-          onClick={save}
-          disabled={!val.trim()}
-        >
-          저장 (Enter)
-        </button>
-      </div>
-    </>
-  );
-}
-
-// ─────────────────────────────────────────────
-// 자세히 입력 (3단계)
-// ─────────────────────────────────────────────
-function TxnDetailed({
-  onClose,
-  onSave,
-  onBack,
-}: {
-  onClose: () => void;
-  onSave?: (txn: TxnDraft) => void;
-  onBack: () => void;
-}) {
-  const [step, setStep] = useState(0);
-  const [type, setType] = useState<TxnKind>("out");
-  const [amt, setAmt] = useState("0");
-  const [cat, setCat] = useState("");
-  const [memo, setMemo] = useState("");
-  const [date, setDate] = useState(() => toLocalYmd(new Date()));
-  const [time, setTime] = useState("12:00");
-
-  const save = () => {
-    const numeric = parseInt(amt, 10) || 0;
-    if (numeric === 0 || !cat) return;
-    onSave?.({
-      type,
-      amount: type === "out" ? -numeric : numeric,
-      cat,
-      label: memo || cat,
-      date,
-      time,
-    });
-    onClose();
-  };
-  const cats = type === "in" ? IN_CATS : OUT_CATS;
-
-  const press = (k: string) => {
-    if (k === "back") setAmt((a) => a.slice(0, -1) || "0");
-    else setAmt((a) => (a === "0" ? k : a + k));
-  };
-
-  const next = () => {
-    if (step === 0 && amt === "0") return;
-    if (step === 1 && !cat) return;
-    setStep((s) => Math.min(s + 1, 2));
-  };
-  const back = () => (step === 0 ? onBack() : setStep((s) => s - 1));
-  const numeric = parseInt(amt, 10) || 0;
-
-  return (
-    <>
-      <div className="modal-head">
-        <div>
-          <h3>기록 추가</h3>
-          <small>
-            {step + 1} / 3 단계 ·{" "}
-            {step === 0
-              ? "금액 입력"
-              : step === 1
-                ? "분류 선택"
-                : "메모 입력"}
-          </small>
-        </div>
-        <CloseButton onClose={onClose} />
-      </div>
-      <div className="step-progress">
-        <div className={"step-pill " + (step >= 0 ? "active" : "")} />
-        <div className={"step-pill " + (step >= 1 ? "active" : "")} />
-        <div className={"step-pill " + (step >= 2 ? "active" : "")} />
-      </div>
-
-      {step === 0 && (
-        <div className="step-content">
-          <Segmented
-            aria-label="유형"
-            size="lg"
-            block
-            value={type}
-            onChange={(v) => {
-              setType(v);
-              setCat("");
-            }}
-            options={TYPE_OPTIONS}
-          />
-          <div className="step-num-display">
-            <div className="step-num-label">
-              얼마를 {type === "in" ? "받았나요" : "썼나요"}?
-            </div>
-            <div
-              className={
-                "step-num" + (amt === "0" ? " empty" : "") + " " + type
-              }
-            >
-              {signedWon(type, numeric)}
-            </div>
-          </div>
-          <div className="numpad">
-            {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((n) => (
-              <button type="button" key={n} onClick={() => press(n)}>
-                {n}
-              </button>
-            ))}
-            <button type="button" className="util" onClick={() => press("000")}>
-              000
-            </button>
-            <button type="button" onClick={() => press("0")}>
-              0
-            </button>
-            <button
-              type="button"
-              className="util"
-              aria-label="한 자리 지우기"
-              onClick={() => press("back")}
-            >
-              <Icon name="chevronLeft" size={16} /> 지움
-            </button>
-          </div>
-        </div>
-      )}
-
-      {step === 1 && (
-        <div className="step-content" style={{ paddingBottom: 20 }}>
-          <div className="step-num-label" style={{ marginBottom: 16 }}>
-            어떤 분류인가요?
-          </div>
-          <div className="cat-grid">
-            {cats.map((c) => (
-              <button
-                type="button"
-                key={c}
-                className={"cat-tile" + (cat === c ? " on" : "")}
-                aria-pressed={cat === c}
-                onClick={() => setCat(c)}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-          <div className="field" style={{ marginTop: 18 }}>
-            <span className="field-cap">날짜 / 시간</span>
-            <div className="field-row">
-              <input
-                type="date"
-                aria-label="날짜"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-              />
-              <input
-                type="time"
-                aria-label="시간"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {step === 2 && (
-        <div className="step-content" style={{ paddingBottom: 20 }}>
-          <div className="step-num-label" style={{ marginBottom: 16 }}>
-            마지막으로 메모와 결제수단
-          </div>
-          <div className="field">
-            <label htmlFor="txn-step-memo">내용 / 메모</label>
-            <input
-              id="txn-step-memo"
-              placeholder={
-                type === "in" ? "예: 11월 급여" : "예: 점심 — 김밥천국"
-              }
-              value={memo}
-              onChange={(e) => setMemo(e.target.value)}
-              autoFocus
-            />
-          </div>
-          <div className="field" style={{ marginTop: 14 }}>
-            <label htmlFor="txn-step-method">결제 수단</label>
-            <select id="txn-step-method" defaultValue="card">
-              <option value="card">신용카드 — 신한 1234</option>
-              <option value="cash">현금</option>
-              <option value="bank">계좌이체 — 카카오뱅크</option>
-              <option value="pay">간편결제 — 카카오페이</option>
-            </select>
-          </div>
-          <div className="step-summary">
-            <div className="ss-row">
-              <span>금액</span>
-              <b className={type}>{signedWon(type, numeric)}</b>
-            </div>
-            <div className="ss-row">
-              <span>분류</span>
-              <b>{cat}</b>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="modal-foot">
-        <button type="button" className="timer-btn" onClick={back}>
-          <Icon name="chevronLeft" size={14} />
-          {step === 0 ? "빠른 기록" : "이전"}
-        </button>
-        {step < 2 ? (
-          <button
-            type="button"
-            className="timer-btn primary"
-            onClick={next}
-            disabled={(step === 0 && amt === "0") || (step === 1 && !cat)}
-          >
-            다음
-            <Icon name="chevronRight" size={14} />
-          </button>
-        ) : (
-          <button type="button" className="timer-btn primary" onClick={save}>
-            저장하기
-          </button>
-        )}
+        </Button>
+        <div className={form.spacer} />
+        <Button variant="primary" onClick={save} disabled={!canSave}>
+          저장
+        </Button>
       </div>
     </>
   );
