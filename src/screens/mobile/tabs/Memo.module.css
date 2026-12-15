@@ -74,8 +74,7 @@
 }
 .stickyTitle {
   margin-bottom: var(--space-1);
-  font-family: var(--hand);
-  font-size: var(--text-lg);
+  font-size: var(--text-md);
   font-weight: var(--weight-bold);
   line-height: var(--leading-snug);
 }
@@ -83,9 +82,9 @@
   display: -webkit-box;
   flex: 1;
   overflow: hidden;
-  font-family: var(--hand);
-  font-size: var(--text-md);
-  line-height: var(--leading-snug);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
   white-space: pre-line;
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;

@@ -1,5 +1,6 @@
-/* ===== 스티커 메모 · 오늘의 한 줄 · 자주 쓰는 정보 — docs/redesign-2026-12.md §5.2 =====
-   종이 장식(테이프·손글씨)은 스티커에만 남긴다. 스티커 위 글자는 --on-highlight (다크에서도 어두움). */
+/* ===== 내 보드 (스티커 메모 · 오늘의 한 줄 · 자주 쓰는 정보) — docs/redesign-2026-12.md §5.2 =====
+   홈에서는 세 가지를 한 판(.surface)에 붙여 둔다. 테이프는 보드에 붙은 것(스티커·종이)에만 쓴다.
+   스티커 위 글자는 --on-highlight (다크에서도 어두움). */
 
 .count {
   font-size: var(--text-sm);
@@ -7,10 +8,59 @@
   white-space: nowrap;
 }
 
-/* ---------- 스티커 메모 ---------- */
-.notesCard {
+/* ---------- 보드 ---------- */
+.deskBoard {
   min-width: 0;
 }
+
+/* 판 — 점 무늬가 깔린 바닥. 위쪽 여백은 테이프가 삐져나올 자리. */
+.surface {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-3) var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--sunken);
+  background-image: radial-gradient(circle, var(--line-strong) 1px, transparent 1.5px);
+  background-size: 18px 18px;
+}
+
+/* 아랫줄 — 종이 두 장. 좁아지면 한 장씩 쌓인다. */
+.papers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-3);
+  align-items: stretch;
+}
+
+.paper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-paper);
+  container-type: inline-size;
+}
+.paperHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 36px;
+  margin-bottom: var(--space-2);
+}
+.paperTitle {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  color: var(--ink);
+}
+
+/* ---------- 스티커 메모 ---------- */
 
 .colorPick {
   display: flex;
@@ -58,10 +108,14 @@
 .board {
   list-style: none;
   margin: 0;
-  padding: var(--space-2) 0 0;
+  padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: var(--space-4);
+  /* 최대 3열 — 자리가 되면 3장이 한 줄을 꽉 채우고, 좁아지면 한 장 200px 이상을 지키며 접힌다. */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(200px, calc((100% - 2 * var(--space-3)) / 3)), 1fr)
+  );
+  gap: var(--space-4) var(--space-3);
 }
 
 .sticky {
@@ -86,7 +140,8 @@
 }
 
 /* 테이프 — 기울임은 테이프에만(부모에 rotate 를 주면 Chromium 한글 IME 가 깨진다). */
-.sticky::before {
+.sticky::before,
+.paper::before {
   content: "";
   position: absolute;
   top: -8px;
@@ -103,6 +158,9 @@
 }
 .sticky:nth-child(3)::before {
   transform: translateX(-50%) rotate(-1deg);
+}
+.paper:nth-child(2)::before {
+  transform: translateX(-50%) rotate(1.5deg);
 }
 
 .stickyHead {
@@ -128,15 +186,25 @@
   flex: 1;
   height: 36px;
   font-family: var(--sans);
-  font-size: var(--text-base);
-  font-weight: var(--weight-semibold);
-}
-.stickyText {
-  resize: none;
-  font-family: var(--hand);
-  font-size: var(--text-lg);
+  font-size: var(--text-md);
   font-weight: var(--weight-bold);
-  line-height: var(--leading-snug);
+}
+/* 본문은 읽는 글이라 손글씨 대신 본문 글꼴을 쓴다(계정·명령어 같은 내용도 읽혀야 한다).
+   높이는 내용에 맞춰 늘어나고(StickyCard 가 계산), 12줄쯤부터 얇은 스크롤이 생긴다. */
+.stickyText {
+  flex: 1 1 auto;
+  min-height: 66px;
+  max-height: 264px;
+  resize: none;
+  overflow-y: auto;
+  font-family: var(--sans);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--on-highlight) 30%, transparent)
+    transparent;
 }
 .stickyTitle:focus-visible,
 .stickyText:focus-visible {
@@ -182,6 +250,8 @@
   display: flex;
   justify-content: space-between;
   gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-2);
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
   color: var(--on-highlight);
@@ -217,13 +287,59 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  container-type: inline-size;
 }
 
+/* 기분 6개를 고르게 편다 — 좁으면 3개씩 두 줄, 넓으면 한 줄. (한 개만 다음 줄로 떨어지지 않게) */
 .moodPick {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
   margin-bottom: var(--space-3);
+}
+.moodPick > * {
+  justify-content: center;
+}
+@container (min-width: 400px) {
+  .moodPick {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* 줄 노트 — 종이에 바로 적는다. 줄 간격(24px)과 밑줄 간격을 맞춘다. */
+.lineText {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 72px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: linear-gradient(transparent 23px, var(--line) 23px);
+  background-size: 100% 24px;
+  background-attachment: local;
+  resize: none;
+  font-family: inherit;
+  font-size: var(--text-base);
+  line-height: 24px;
+  color: var(--ink);
+  outline: none;
+}
+.lineText::placeholder {
+  color: var(--ink-3);
+}
+.lineText:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+.lineFoot {
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  text-align: right;
 }
 
 .pinList {
@@ -234,32 +350,24 @@
   flex-direction: column;
 }
 
+/* 한 줄에 정보 하나. 항목 사이 구분선은 두지 않는다. */
 .pin {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-  min-height: 52px;
-  border-bottom: 1px solid var(--line);
-}
-.pin:last-child {
-  border-bottom: none;
-}
-
-.pinBody {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
+  min-height: 40px;
 }
 
 .pinText,
 .pinInput {
   display: block;
   box-sizing: border-box;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
   margin: 0;
-  padding: 0 var(--space-1);
+  padding: var(--space-1) var(--space-2);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -280,12 +388,6 @@
   background: var(--surface);
 }
 
-.pinLabel {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-  line-height: var(--leading-normal);
-  color: var(--ink-3);
-}
 .pinValue {
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
@@ -321,5 +423,12 @@
   .stickyClose,
   .pinActions {
     opacity: 1;
+  }
+  /* iOS 는 16px 보다 작은 입력에 포커스하면 화면을 확대한다. */
+  .stickyTitle,
+  .stickyText,
+  .lineText,
+  .pinInput {
+    font-size: 16px;
   }
 }

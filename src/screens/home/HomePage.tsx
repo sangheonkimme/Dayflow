@@ -11,7 +11,7 @@ import { BudgetHero, budgetHeadline, computeHomeBudget } from "./BudgetHero";
 import { Upcoming } from "./Upcoming";
 import { RecentTxns } from "./RecentTxns";
 import { Checklist } from "./Checklist";
-import { StickyNotes, DailyLogCard, PinnedInfoCard } from "./StickyNotes";
+import { DeskBoard } from "./StickyNotes";
 import { MiniCalendar } from "./MiniCalendar";
 import { FocusTimer } from "./FocusTimer";
 import styles from "./HomePage.module.css";
@@ -73,21 +73,18 @@ export function HomePage({
           />
         </div>
 
-        {/* 스티커는 넓은 왼쪽 열에서 3장이 한 줄로 놓여 높이가 가장 낮다 → 최근 거래 아래에 둔다 */}
+        {/* 왼쪽: 최근 거래 + 내 보드(스티커·오늘의 한 줄·자주 쓰는 정보를 한 판에). 오른쪽: 할 일 + 달력 */}
         <div className={styles.row}>
           <div className={styles.side}>
             <RecentTxns onEditTxn={onEditTxn} onAdd={onAddTxn} />
-            <StickyNotes />
+            <DeskBoard />
           </div>
-          <Checklist />
-        </div>
-
-        <div className={styles.desk}>
-          <DailyLogCard />
-          <PinnedInfoCard />
-          {tweaks.showCalendar && (
-            <MiniCalendar onOpen={onOpenCalendar} onEditEvent={onEditEvent} />
-          )}
+          <div className={styles.side}>
+            <Checklist />
+            {tweaks.showCalendar && (
+              <MiniCalendar onOpen={onOpenCalendar} onEditEvent={onEditEvent} />
+            )}
+          </div>
         </div>
       </div>
     </>

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/Icon";
 import { Button, Card, Chip, EmptyState, Field, IconButton } from "@/components/ui";
+import { toLocalYmd } from "@/lib/date";
 import { useDraftField } from "@/lib/useDraftField";
 import type { StickyColor, StickyNote } from "@/types";
 import {
@@ -25,19 +26,59 @@ const COLORS: ReadonlyArray<{ value: StickyColor; label: string }> = [
 ];
 
 interface ClassNameProps {
-  /** 바깥 Card 에 합쳐지는 className (그리드 배치용) */
+  /** 바깥 래퍼에 합쳐지는 className (그리드 배치용) */
   className?: string;
+}
+
+interface PaperProps extends ClassNameProps {
+  /** 보드 위에 붙는 종이로 그린다(홈 보드). 없으면 혼자 서는 카드(모바일). */
+  onBoard?: boolean;
 }
 
 const join = (...names: Array<string | undefined | false>) =>
   names.filter(Boolean).join(" ");
 
-// ============================================================
-// 스티커 메모 — 압축형, 최대 3장
-// ============================================================
-export type StickyNotesProps = ClassNameProps;
+/** 카드 또는 보드 위 종이 — 머리줄(제목 + 오른쪽 동작)과 본문. */
+function Panel({
+  onBoard,
+  heading,
+  actions,
+  className,
+  children,
+}: PaperProps & { heading: string; actions?: ReactNode; children: ReactNode }) {
+  const headingId = useId();
+  if (!onBoard) {
+    return (
+      <Card
+        as="section"
+        padding="sm"
+        className={join(styles.deskCard, className)}
+        heading={heading}
+        actions={actions}
+      >
+        {children}
+      </Card>
+    );
+  }
+  return (
+    <section className={join(styles.paper, className)} aria-labelledby={headingId}>
+      <div className={styles.paperHead}>
+        <h3 id={headingId} className={styles.paperTitle}>
+          {heading}
+        </h3>
+        {actions}
+      </div>
+      {children}
+    </section>
+  );
+}
 
-export function StickyNotes({ className }: StickyNotesProps) {
+// ============================================================
+// 내 보드 — 스티커 메모(최대 3장) · 오늘의 한 줄 · 자주 쓰는 정보를 한 판에 붙여 둔다
+// ============================================================
+export type DeskBoardProps = ClassNameProps;
+
+export function DeskBoard({ className }: DeskBoardProps) {
   const { data: notes, upsert, remove } = useStickyNotes();
   const [activeColor, setActiveColor] = useState<StickyColor>("yellow");
   const isFull = notes.length >= MAX_STICKIES;
@@ -66,14 +107,14 @@ export function StickyNotes({ className }: StickyNotesProps) {
     <Card
       as="section"
       padding="sm"
-      className={join(styles.notesCard, className)}
-      heading="스티커 메모"
+      className={join(styles.deskBoard, className)}
+      heading="내 보드"
       actions={
         <>
           <span className={styles.count}>
-            {notes.length} / {MAX_STICKIES}
+            스티커 {notes.length} / {MAX_STICKIES}
           </span>
-          <div className={styles.colorPick} role="group" aria-label="새 메모 색">
+          <div className={styles.colorPick} role="group" aria-label="새 스티커 색">
             {COLORS.map((c) => (
               <button
                 key={c.value}
@@ -86,25 +127,36 @@ export function StickyNotes({ className }: StickyNotesProps) {
               />
             ))}
           </div>
-          <Button size="sm" onClick={addNote} disabled={isFull}>
+          <Button
+            size="sm"
+            onClick={addNote}
+            disabled={isFull}
+            title={isFull ? "스티커는 3장까지 붙일 수 있어요" : undefined}
+          >
             <Icon name="plus" size={16} />
-            추가
+            스티커
           </Button>
         </>
       }
     >
-      {notes.length === 0 ? (
-        <button type="button" className={styles.emptySlot} onClick={addNote}>
-          <Icon name="plus" size={16} />
-          스티커 메모 붙이기
-        </button>
-      ) : (
-        <ul className={styles.board}>
-          {notes.map((n) => (
-            <StickyCard key={n.id} note={n} onRemove={remove} onPatch={patchNote} />
-          ))}
-        </ul>
-      )}
+      <div className={styles.surface}>
+        {notes.length === 0 ? (
+          <button type="button" className={styles.emptySlot} onClick={addNote}>
+            <Icon name="plus" size={16} />
+            스티커 메모 붙이기
+          </button>
+        ) : (
+          <ul className={styles.board}>
+            {notes.map((n) => (
+              <StickyCard key={n.id} note={n} onRemove={remove} onPatch={patchNote} />
+            ))}
+          </ul>
+        )}
+        <div className={styles.papers}>
+          <DailyLogCard onBoard />
+          <PinnedInfoCard onBoard />
+        </div>
+      </div>
     </Card>
   );
 }
@@ -125,6 +177,15 @@ function StickyCard({ note, onRemove, onPatch }: StickyCardProps) {
     value: note.text,
     onCommit: (next) => onPatch(note.id, { text: next }),
   });
+
+  // 본문 높이를 내용에 맞춘다. 상한(max-height)을 넘으면 CSS 가 스크롤로 바꾼다.
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [textField.value]);
 
   return (
     <li className={join(styles.sticky, styles[note.color])}>
@@ -147,6 +208,7 @@ function StickyCard({ note, onRemove, onPatch }: StickyCardProps) {
         </button>
       </div>
       <textarea
+        ref={textRef}
         className={styles.stickyText}
         value={textField.value}
         onChange={(e) => textField.setDraft(e.target.value)}
@@ -166,9 +228,9 @@ function StickyCard({ note, onRemove, onPatch }: StickyCardProps) {
 // ============================================================
 // 오늘의 한 줄 (daily-log)
 // ============================================================
-export type DailyLogCardProps = ClassNameProps;
+export type DailyLogCardProps = PaperProps;
 
-export function DailyLogCard({ className }: DailyLogCardProps) {
+export function DailyLogCard({ className, onBoard }: DailyLogCardProps) {
   const { entry, setOneLine, setMood } = useDailyLog();
   const mood = entry?.mood ?? "fire";
   const {
@@ -178,20 +240,26 @@ export function DailyLogCard({ className }: DailyLogCardProps) {
   } = useDraftField<string>({ value: entry?.oneLine ?? "", onCommit: setOneLine });
 
   const now = new Date();
+  const count = `${draft.length} / ${MAX_ONE_LINE}`;
+  const placeholder = "오늘 어땠어요? 한 줄로 남겨 보세요";
 
   return (
-    <Card
-      as="section"
-      padding="sm"
-      className={join(styles.deskCard, className)}
+    <Panel
+      onBoard={onBoard}
+      className={className}
       heading="오늘의 한 줄"
       actions={
-        <time className={styles.count} dateTime={now.toISOString().slice(0, 10)}>
+        // toISOString 은 UTC 라 오전 9시 전엔 어제가 된다 — 로컬 날짜를 쓴다.
+        <time className={styles.count} dateTime={toLocalYmd(now)}>
           {now.getMonth() + 1}월 {now.getDate()}일
         </time>
       }
     >
-      <div className={styles.moodPick} role="group" aria-label="오늘 기분">
+      <div
+        className={styles.moodPick}
+        role="group"
+        aria-label="오늘 기분"
+      >
         {MOODS.map((m) => (
           <Chip
             key={m.value}
@@ -203,42 +271,68 @@ export function DailyLogCard({ className }: DailyLogCardProps) {
           </Chip>
         ))}
       </div>
-      <Field
-        label="오늘의 한 줄"
-        hideLabel
-        hint={`${draft.length} / ${MAX_ONE_LINE}`}
-      >
-        <textarea
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          placeholder="오늘 어땠어요? 한 줄로 남겨 보세요"
-          maxLength={MAX_ONE_LINE}
-          rows={2}
-        />
-      </Field>
-    </Card>
+      {onBoard ? (
+        // 종이 자체가 입력칸이다 — 상자 안에 상자를 또 두지 않는다.
+        <>
+          <textarea
+            className={styles.lineText}
+            aria-label="오늘의 한 줄"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            placeholder={placeholder}
+            maxLength={MAX_ONE_LINE}
+            rows={3}
+          />
+          <div className={styles.lineFoot}>{count}</div>
+        </>
+      ) : (
+        <Field label="오늘의 한 줄" hideLabel hint={count}>
+          <textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            placeholder={placeholder}
+            maxLength={MAX_ONE_LINE}
+            rows={2}
+          />
+        </Field>
+      )}
+    </Panel>
   );
 }
 
 // ============================================================
 // 자주 쓰는 정보 (pinned-info)
 // ============================================================
-export type PinnedInfoCardProps = ClassNameProps;
+export type PinnedInfoCardProps = PaperProps;
 
 type Pin = PinnedInfo;
 
-export function PinnedInfoCard({ className }: PinnedInfoCardProps) {
+/** 예전 데이터는 라벨과 내용이 따로 있다. 한 줄로 합쳐 보여 준다. */
+function pinLine(pin: Pin): string {
+  const label = pin.label?.trim();
+  if (!label || label === "새 항목") return pin.value;
+  return pin.value ? `${label} / ${pin.value}` : label;
+}
+
+export function PinnedInfoCard({ className, onBoard }: PinnedInfoCardProps) {
   const { data: pins, upsert, remove } = usePinnedInfo();
-  const addPin = () => {
-    upsert({ label: "새 항목", value: "내용을 적어 주세요" });
+  // 방금 추가한 항목 — 바로 입력 상태로 연다.
+  const [freshId, setFreshId] = useState<Pin["id"] | null>(null);
+  const addPin = async () => {
+    try {
+      const saved = await upsert({ label: "", value: "" });
+      setFreshId(saved.id);
+    } catch {
+      // 저장 실패 — 목록이 그대로라 사용자가 다시 누를 수 있다.
+    }
   };
 
   return (
-    <Card
-      as="section"
-      padding="sm"
-      className={join(styles.deskCard, className)}
+    <Panel
+      onBoard={onBoard}
+      className={className}
       heading="자주 쓰는 정보"
       actions={
         <Button size="sm" variant="ghost" onClick={addPin}>
@@ -259,25 +353,27 @@ export function PinnedInfoCard({ className }: PinnedInfoCardProps) {
             <PinRow
               key={p.id}
               pin={p}
+              startEditing={p.id === freshId}
               onRemove={() => remove(p.id)}
               onUpdate={(next) => upsert(next)}
             />
           ))}
         </ul>
       )}
-    </Card>
+    </Panel>
   );
 }
 
 interface PinRowProps {
   pin: Pin;
+  /** 방금 추가한 항목이면 입력 상태로 시작한다. */
+  startEditing?: boolean;
   onRemove: () => void;
   onUpdate: (next: Pin) => void;
 }
 
-function PinRow({ pin, onRemove, onUpdate }: PinRowProps) {
-  // editing: null(보기) | "label"(라벨 편집) | "value"(내용 편집)
-  const [editing, setEditing] = useState<null | "label" | "value">(null);
+function PinRow({ pin, startEditing = false, onRemove, onUpdate }: PinRowProps) {
+  const [editing, setEditing] = useState(startEditing);
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
@@ -287,30 +383,28 @@ function PinRow({ pin, onRemove, onUpdate }: PinRowProps) {
     [],
   );
 
-  const labelField = useDraftField<string>({
-    value: pin.label,
+  const line = pinLine(pin);
+  const field = useDraftField<string>({
+    value: line,
     onCommit: (next) => {
-      if (next !== pin.label) onUpdate({ ...pin, label: next });
-    },
-  });
-  const valueField = useDraftField<string>({
-    value: pin.value,
-    onCommit: (next) => {
-      if (next !== pin.value) onUpdate({ ...pin, value: next });
+      const text = next.trim();
+      // 한 줄로 합쳐 저장한다(라벨은 비운다).
+      if (text) onUpdate({ ...pin, label: "", value: text });
     },
   });
 
   const copy = () => {
-    void navigator.clipboard?.writeText(pin.value);
+    void navigator.clipboard?.writeText(line);
     setCopied(true);
     if (copiedTimer.current) clearTimeout(copiedTimer.current);
     copiedTimer.current = setTimeout(() => setCopied(false), 1100);
   };
 
   const close = () => {
-    labelField.commit();
-    valueField.commit();
-    setEditing(null);
+    setEditing(false);
+    // 비워 두고 나가면 항목을 지운다 — 빈 줄이 남지 않게.
+    if (!field.value.trim()) onRemove();
+    else field.commit();
   };
 
   const onEditKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -319,57 +413,34 @@ function PinRow({ pin, onRemove, onUpdate }: PinRowProps) {
 
   return (
     <li className={styles.pin}>
-      <div className={styles.pinBody}>
-        {editing === "label" ? (
-          <input
-            className={join(styles.pinInput, styles.pinLabel)}
-            value={labelField.value}
-            onChange={(e) => labelField.setDraft(e.target.value)}
-            onBlur={close}
-            onKeyDown={onEditKey}
-            placeholder="라벨"
-            aria-label="라벨"
-            autoFocus
-          />
-        ) : (
-          <button
-            type="button"
-            className={join(styles.pinText, styles.pinLabel)}
-            onClick={() => setEditing("label")}
-            title="눌러서 라벨 고치기"
-          >
-            {pin.label || "라벨 없음"}
-          </button>
-        )}
-        {editing === "value" ? (
-          <input
-            className={join(styles.pinInput, styles.pinValue)}
-            value={valueField.value}
-            onChange={(e) => valueField.setDraft(e.target.value)}
-            onBlur={close}
-            onKeyDown={onEditKey}
-            placeholder="내용"
-            aria-label={`${pin.label} 내용`}
-            autoFocus
-          />
-        ) : (
-          <button
-            type="button"
-            className={join(styles.pinText, styles.pinValue)}
-            onClick={() => setEditing("value")}
-            title="눌러서 내용 고치기"
-          >
-            {pin.value || "내용 없음"}
-          </button>
-        )}
-      </div>
-      {editing == null && (
+      {editing ? (
+        <input
+          className={join(styles.pinInput, styles.pinValue)}
+          value={field.value}
+          onChange={(e) => field.setDraft(e.target.value)}
+          onBlur={close}
+          onKeyDown={onEditKey}
+          placeholder="예: 노트북 비밀번호 / 1234"
+          aria-label="자주 쓰는 정보"
+          autoFocus
+        />
+      ) : (
+        <button
+          type="button"
+          className={join(styles.pinText, styles.pinValue)}
+          onClick={() => setEditing(true)}
+          title="눌러서 고치기"
+        >
+          {line}
+        </button>
+      )}
+      {!editing && (
         <div className={styles.pinActions}>
           <IconButton
             size="sm"
             variant="ghost"
             onClick={copy}
-            aria-label={copied ? "복사했어요" : `${pin.label} 복사`}
+            aria-label={copied ? "복사했어요" : `"${line}" 복사`}
           >
             <Icon name={copied ? "check" : "copy"} size={16} />
           </IconButton>
@@ -378,7 +449,7 @@ function PinRow({ pin, onRemove, onUpdate }: PinRowProps) {
             variant="ghost"
             className={styles.pinDel}
             onClick={onRemove}
-            aria-label={`${pin.label} 삭제`}
+            aria-label={`"${line}" 삭제`}
           >
             <Icon name="trash" size={16} />
           </IconButton>

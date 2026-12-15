@@ -173,9 +173,8 @@
 .stickyText {
   overflow: hidden;
   min-width: 0;
-  font-family: var(--hand);
-  font-size: var(--text-lg);
-  font-weight: var(--weight-bold);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
