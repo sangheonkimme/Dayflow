@@ -18,5 +18,5 @@ export default function Page() {
     }
   }, [auth.status, mode, router]);
 
-  return <LandingPage onGoToAuth={() => router.push("/login")} />;
+  return <LandingPage />;
 }

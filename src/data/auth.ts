@@ -8,6 +8,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { authErrorMessage, type AuthErrorLike } from "@/lib/auth/errors";
+import { authCallbackUrl, RESET_PASSWORD_PATH } from "@/lib/auth/flow";
 
 export interface AuthUser {
   id: string;
@@ -31,7 +33,10 @@ export interface AuthView {
   /** OAuth (Google). 성공 시 provider 로 리다이렉트되므로 호출 시점엔 return 후 화면 떠남.
    *  실패면 AuthResult 로 반환. */
   signInWithGoogle: (next?: string) => Promise<AuthResult>;
+  /** 재설정 메일 발송. 링크는 /auth/callback 을 거쳐 /reset-password 로 돌아온다. */
   sendPasswordReset: (email: string) => Promise<AuthResult>;
+  /** 가입 인증 메일 재발송 (메일을 못 받았거나 링크가 만료된 경우). */
+  resendSignupConfirmation: (email: string) => Promise<AuthResult>;
   /** 로그인 세션에서 비밀번호 변경. */
   updatePassword: (newPassword: string) => Promise<AuthResult>;
   /** 현재 비밀번호로 본인 재인증(비번 변경·탈퇴 등 민감 작업 전 게이트). */
@@ -46,6 +51,8 @@ export interface AuthResult {
   ok: boolean;
   /** 실패 시 사용자 메시지(한국어). */
   message?: string;
+  /** 실패 시 Supabase 오류 코드 (화면 분기용 — 예: email_not_confirmed 면 인증 메일 재발송 버튼). */
+  code?: string;
   /** 가입 시 이메일 확인 필요한 경우. */
   needsEmailConfirmation?: boolean;
 }
@@ -76,20 +83,20 @@ function saveMock(user: AuthUser | null) {
 }
 
 // ─────────────────────────────────────────────
-// 한국어 에러 메시지 매핑
+// 실패 결과 (한국어 메시지 + 코드). 원문은 콘솔에만 남긴다.
 // ─────────────────────────────────────────────
-function translateError(rawMessage: string): string {
-  const m = rawMessage.toLowerCase();
-  if (m.includes("invalid login credentials"))
-    return "이메일 또는 비밀번호가 올바르지 않아요.";
-  if (m.includes("email not confirmed"))
-    return "이메일 인증을 먼저 완료해주세요.";
-  if (m.includes("user already registered")) return "이미 가입된 이메일이에요.";
-  if (m.includes("password should be"))
-    return "비밀번호가 너무 짧아요. 6자 이상으로 설정해주세요.";
-  if (m.includes("rate limit")) return "잠시 후 다시 시도해주세요.";
-  if (m.includes("network")) return "네트워크 연결을 확인해주세요.";
-  return rawMessage || "알 수 없는 오류가 발생했어요.";
+function fail(error: AuthErrorLike): AuthResult {
+  if (process.env.NODE_ENV !== "production") {
+    console.warn("[auth]", error.code ?? "", error.message ?? "");
+  }
+  return { ok: false, message: authErrorMessage(error), code: error.code };
+}
+
+/** 이메일 링크가 돌아올 콜백 URL (브라우저 origin 기준). */
+function callbackUrl(next?: string): string | undefined {
+  return typeof window !== "undefined"
+    ? authCallbackUrl(window.location.origin, next)
+    : undefined;
 }
 
 export function useAuth(): AuthView {
@@ -160,7 +167,7 @@ export function useAuth(): AuthView {
           email,
           password,
         });
-        if (error) return { ok: false, message: translateError(error.message) };
+        if (error) return fail(error);
         return { ok: true };
       }
       // mock fallback
@@ -185,9 +192,19 @@ export function useAuth(): AuthView {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: dn ? { data: { display_name: dn } } : undefined,
+          options: {
+            // 인증 메일 링크 → /auth/callback 이 세션을 만들고 바로 대시보드로.
+            // (지정하지 않으면 Supabase Site URL 인 랜딩으로 돌아와 code 가 버려진다.)
+            emailRedirectTo: callbackUrl(),
+            ...(dn ? { data: { display_name: dn } } : {}),
+          },
         });
-        if (error) return { ok: false, message: translateError(error.message) };
+        if (error) return fail(error);
+        // 이메일 인증을 켠 프로젝트는 이미 가입된 주소에도 성공을 돌려준다(계정 노출 방지).
+        // 이때 identities 가 빈 배열이라, 메일만 기다리게 두지 않고 바로 안내한다.
+        if (data.user && data.user.identities?.length === 0) {
+          return fail({ code: "user_already_exists" });
+        }
         // confirm 이메일이 필요한 경우 session 이 null
         if (!data.session) {
           return { ok: true, needsEmailConfirmation: true };
@@ -208,12 +225,11 @@ export function useAuth(): AuthView {
   const sendPasswordReset = useCallback(
     async (email: string): Promise<AuthResult> => {
       if (supabase) {
-        const redirectTo =
-          typeof window !== "undefined" ? window.location.origin : undefined;
+        // PKCE: 링크의 code 를 /auth/callback 이 세션으로 바꾼 뒤 새 비밀번호 화면으로.
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo,
+          redirectTo: callbackUrl(RESET_PASSWORD_PATH),
         });
-        if (error) return { ok: false, message: translateError(error.message) };
+        if (error) return fail(error);
         return { ok: true };
       }
       // mock: 항상 성공
@@ -222,15 +238,34 @@ export function useAuth(): AuthView {
     [],
   );
 
+  // ── resendSignupConfirmation ──
+  const resendSignupConfirmation = useCallback(
+    async (email: string): Promise<AuthResult> => {
+      if (supabase) {
+        const { error } = await supabase.auth.resend({
+          type: "signup",
+          email,
+          options: { emailRedirectTo: callbackUrl() },
+        });
+        if (error) return fail(error);
+        return { ok: true };
+      }
+      return { ok: true };
+    },
+    [],
+  );
+
   // ── updatePassword ──
   const updatePassword = useCallback(
     async (newPassword: string): Promise<AuthResult> => {
-      const pw = newPassword.trim();
-      if (pw.length < 6)
+      // 앞뒤 공백도 비밀번호의 일부 — 가입·로그인과 같게 자르지 않는다.
+      if (newPassword.length < 6)
         return { ok: false, message: "비밀번호는 6자 이상이어야 해요." };
       if (supabase) {
-        const { error } = await supabase.auth.updateUser({ password: pw });
-        if (error) return { ok: false, message: translateError(error.message) };
+        const { error } = await supabase.auth.updateUser({
+          password: newPassword,
+        });
+        if (error) return fail(error);
         return { ok: true };
       }
       // mock: 로그인 상태에서만 성공 처리(실제 저장 없음)
@@ -298,7 +333,7 @@ export function useAuth(): AuthView {
         const { error } = await supabase.auth.updateUser({
           data: { display_name: dn },
         });
-        if (error) return { ok: false, message: translateError(error.message) };
+        if (error) return fail(error);
         // onAuthStateChange(USER_UPDATED) 가 setUser 처리.
         // profiles 테이블은 클라가 직접 sync (트리거는 INSERT 전용).
         const { data } = await supabase.auth.getUser();
@@ -332,17 +367,14 @@ export function useAuth(): AuthView {
           message: "Supabase 가 설정되지 않았어요. (.env 확인)",
         };
       }
-      const origin =
-        typeof window !== "undefined" ? window.location.origin : "";
-      const nextQs = next ? `?next=${encodeURIComponent(next)}` : "";
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${origin}/auth/callback${nextQs}`,
+          redirectTo: callbackUrl(next),
           queryParams: { prompt: "select_account" },
         },
       });
-      if (error) return { ok: false, message: translateError(error.message) };
+      if (error) return fail(error);
       return { ok: true };
     },
     [],
@@ -367,6 +399,7 @@ export function useAuth(): AuthView {
     signUp,
     signInWithGoogle,
     sendPasswordReset,
+    resendSignupConfirmation,
     updatePassword,
     reauthenticate,
     deleteAccount,

@@ -1,37 +1,16 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useMediaQuery } from "@/lib/useMediaQuery";
 import { PCForgot } from "@/screens/auth/PcForgot";
 import { ForgotScreen } from "@/screens/auth/MobileForgot";
-import { usePreferences } from "@/data/preferences";
+import { useAuthScreen } from "@/screens/auth/authRoute";
 
-type AuthView = "login" | "signup" | "onboarding" | "forgot";
-const ROUTE: Record<AuthView, string> = {
-  login: "/login",
-  signup: "/signup",
-  onboarding: "/onboarding",
-  forgot: "/forgot",
-};
-
+// 1·2단계: 재설정 메일 요청 → 메일 확인. 메일 링크는 /auth/callback 을 거쳐 /reset-password 로 온다.
 export default function ForgotPage() {
-  const router = useRouter();
-  const isMobile = useMediaQuery("(max-width: 768px)");
-  const [tweaks] = usePreferences();
-  const dark = !!tweaks.dark;
+  const { hydrated, isMobile, dark, onSwitch } = useAuthScreen();
 
-  const onSwitch = (v: AuthView) => router.push(ROUTE[v]);
-
+  if (!hydrated) return null;
   if (isMobile) {
-    return (
-      <ForgotScreen
-        variant="A"
-        lang="ko"
-        dark={dark}
-        onSwitch={onSwitch}
-        onBackToLogin={() => router.push("/login")}
-      />
-    );
+    return <ForgotScreen mode="request" lang="ko" dark={dark} onSwitch={onSwitch} />;
   }
-  return <PCForgot lang="ko" dark={dark} onSwitch={onSwitch} />;
+  return <PCForgot mode="request" lang="ko" dark={dark} onSwitch={onSwitch} />;
 }

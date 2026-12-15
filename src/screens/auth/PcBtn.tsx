@@ -1,3 +1,5 @@
+import type { AuthBtnKind, BtnProps } from "@/screens/auth/Btn";
+
 export const PCBtn = ({
   children,
   kind = "primary",
@@ -5,9 +7,10 @@ export const PCBtn = ({
   dark,
   disabled,
   full = true,
+  type = "button",
   size = "md",
-}: any) => {
-  const styles = {
+}: BtnProps & { size?: "md" | "lg" }) => {
+  const styles: Record<AuthBtnKind, { background: string; color: string; border: string }> = {
     primary: {
       background: dark ? "#fff" : "#1a1814",
       color: dark ? "#1a1814" : "#fff",
@@ -39,6 +42,7 @@ export const PCBtn = ({
   };
   return (
     <button
+      type={type}
       onClick={onClick}
       disabled={disabled}
       style={{
@@ -62,5 +66,3 @@ export const PCBtn = ({
     </button>
   );
 };
-
-// ─────────── Brand panel (left side, big visual) ───────────

@@ -1,37 +1,8 @@
-"use client";
+import { redirect } from "next/navigation";
+import { DEFAULT_AFTER_AUTH } from "@/lib/auth/flow";
 
-import { useRouter } from "next/navigation";
-import { useMediaQuery } from "@/lib/useMediaQuery";
-import { PCOnboarding } from "@/screens/auth/PcOnboarding";
-import { OnboardingScreen } from "@/screens/auth/MobileOnboarding";
-import { usePreferences } from "@/data/preferences";
-
-type AuthView = "login" | "signup" | "onboarding" | "forgot";
-const ROUTE: Record<AuthView, string> = {
-  login: "/login",
-  signup: "/signup",
-  onboarding: "/onboarding",
-  forgot: "/forgot",
-};
-
+// 온보딩(용도·월급일·관심 카테고리) 화면은 고른 값을 저장하거나 쓰는 곳이 없어 내렸다.
+// 가입 후에는 바로 대시보드로 간다. 예전 주소로 들어와도 대시보드로 보낸다.
 export default function OnboardingPage() {
-  const router = useRouter();
-  const isMobile = useMediaQuery("(max-width: 768px)");
-  const [tweaks] = usePreferences();
-  const dark = !!tweaks.dark;
-
-  const onSwitch = (v: AuthView) => router.push(ROUTE[v]);
-
-  if (isMobile) {
-    return (
-      <OnboardingScreen
-        variant="A"
-        lang="ko"
-        dark={dark}
-        onSwitch={onSwitch}
-        onBackToLogin={() => router.push("/login")}
-      />
-    );
-  }
-  return <PCOnboarding lang="ko" dark={dark} onSwitch={onSwitch} />;
+  redirect(DEFAULT_AFTER_AUTH);
 }

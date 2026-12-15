@@ -1,20 +1,12 @@
 "use client";
 
 import { Suspense, useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useMediaQuery } from "@/lib/useMediaQuery";
+import { useSearchParams } from "next/navigation";
 import { PCLogin } from "@/screens/auth/PcLogin";
 import { LoginScreen } from "@/screens/auth/MobileLogin";
-import { usePreferences } from "@/data/preferences";
+import { useAuthScreen } from "@/screens/auth/authRoute";
 import { useAuth } from "@/data/auth";
-
-type AuthView = "login" | "signup" | "onboarding" | "forgot";
-const ROUTE: Record<AuthView, string> = {
-  login: "/login",
-  signup: "/signup",
-  onboarding: "/onboarding",
-  forgot: "/forgot",
-};
+import { safeNextPath } from "@/lib/auth/flow";
 
 export default function LoginPage() {
   // useSearchParams 가 prerender 시 CSR bailout 을 트리거하므로 Suspense 로 감쌈.
@@ -26,32 +18,20 @@ export default function LoginPage() {
 }
 
 function LoginInner() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const isMobile = useMediaQuery("(max-width: 768px)");
-  const [tweaks] = usePreferences();
-  const dark = !!tweaks.dark;
+  const { router, hydrated, isMobile, dark, onSwitch } = useAuthScreen();
   const auth = useAuth();
+  const rawNext = searchParams.get("next");
+  // 외부 주소는 버린다 (open redirect 방지). 구글 로그인에도 같은 값을 넘긴다.
+  const next = rawNext ? safeNextPath(rawNext) : undefined;
 
   useEffect(() => {
-    if (auth.status === "authed") {
-      const next = searchParams.get("next") || "/dashboard";
-      router.replace(next);
-    }
-  }, [auth.status, router, searchParams]);
+    if (auth.status === "authed") router.replace(next ?? safeNextPath(null));
+  }, [auth.status, router, next]);
 
-  const onSwitch = (v: AuthView) => router.push(ROUTE[v]);
-
+  if (!hydrated) return null;
   if (isMobile) {
-    return (
-      <LoginScreen
-        variant="A"
-        lang="ko"
-        dark={dark}
-        onSwitch={onSwitch}
-        onBackToLogin={() => router.push("/login")}
-      />
-    );
+    return <LoginScreen lang="ko" dark={dark} onSwitch={onSwitch} next={next} />;
   }
-  return <PCLogin lang="ko" dark={dark} onSwitch={onSwitch} />;
+  return <PCLogin lang="ko" dark={dark} onSwitch={onSwitch} next={next} />;
 }

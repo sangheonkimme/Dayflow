@@ -7,31 +7,31 @@ import { IMAGE_TOOLS_PUBLIC } from "@/lib/feature-flags";
 // LANDING PAGE — Dayflow marketing site (WLD (4) 시안 이식)
 // Phase 2: Next.js App Router 의 / 라우트로 이식. 인터랙션이 많아 통째로 클라
 // 컴포넌트로 다룸. 추후(Phase 4) 정적 섹션을 RSC 로 분리해 hydration 비용 줄임.
+//
+// 문구 원칙: 앱에 실제로 있는 기능만 적는다. 사용자 수·평점·후기 같은 수치와
+// 아직 없는 기능(영수증 자동 인식, 캘린더 연동, 알림 등)은 쓰지 않는다.
 // ============================================================
 
-interface LandingProps {
-  onGoToAuth?: () => void;
-}
+const LOGIN_HREF = "/login";
+const SIGNUP_HREF = "/signup";
 
-export function LandingPage({ onGoToAuth }: LandingProps = {}) {
+export function LandingPage() {
   return (
     <div className="landing-root">
-      <Nav onGoToAuth={onGoToAuth} />
-      <Hero onGoToAuth={onGoToAuth} />
+      <Nav />
+      <Hero />
       <Features />
-      <StatsBand />
       <InteractiveDemo />
       <Gallery />
-      <Testimonials />
       <Faq />
-      <CtaBand onGoToAuth={onGoToAuth} />
+      <CtaBand />
       <Footer />
     </div>
   );
 }
 
 // ---------- NAV ----------
-function Nav({ onGoToAuth }: { onGoToAuth?: () => void }) {
+function Nav() {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     document.body.style.overflow = open ? 'hidden' : '';
@@ -40,24 +40,31 @@ function Nav({ onGoToAuth }: { onGoToAuth?: () => void }) {
   return (
     <header className="nav-wrap">
       <nav className="nav">
-        <button type="button" className="nav-brand" onClick={() => setOpen(false)}>
+        <button
+          type="button"
+          className="nav-brand"
+          onClick={() => {
+            setOpen(false);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        >
           <span className="brand-mark">D</span>
           <span className="brand-name">Dayflow</span>
         </button>
         <div className="nav-links">
           <a href="#features">기능</a>
           <a href="#demo">데모</a>
-          <a href="#gallery">스크린샷</a>
+          <a href="#gallery">미리보기</a>
           {IMAGE_TOOLS_PUBLIC && <Link href="/tools/crop">무료 도구</Link>}
           <a href="#faq">FAQ</a>
         </div>
         <div className="nav-cta">
-          <button type="button" className="btn btn-ghost" onClick={onGoToAuth}>
+          <Link href={LOGIN_HREF} className="btn btn-ghost">
             로그인
-          </button>
-          <button type="button" className="btn btn-primary" onClick={onGoToAuth}>
+          </Link>
+          <Link href={SIGNUP_HREF} className="btn btn-primary">
             무료로 시작하기 →
-          </button>
+          </Link>
         </div>
         <button
           className={"nav-burger " + (open ? "is-open" : "")}
@@ -74,29 +81,18 @@ function Nav({ onGoToAuth }: { onGoToAuth?: () => void }) {
         <div className="mobile-menu-inner">
           <a href="#features" onClick={() => setOpen(false)}>기능</a>
           <a href="#demo" onClick={() => setOpen(false)}>데모</a>
-          <a href="#gallery" onClick={() => setOpen(false)}>스크린샷</a>
+          <a href="#gallery" onClick={() => setOpen(false)}>미리보기</a>
+          {IMAGE_TOOLS_PUBLIC && (
+            <Link href="/tools/crop" onClick={() => setOpen(false)}>무료 도구</Link>
+          )}
           <a href="#faq" onClick={() => setOpen(false)}>FAQ</a>
           <div className="mobile-menu-cta">
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => {
-                setOpen(false);
-                onGoToAuth?.();
-              }}
-            >
+            <Link href={LOGIN_HREF} className="btn btn-ghost" onClick={() => setOpen(false)}>
               로그인
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                setOpen(false);
-                onGoToAuth?.();
-              }}
-            >
+            </Link>
+            <Link href={SIGNUP_HREF} className="btn btn-primary" onClick={() => setOpen(false)}>
               무료로 시작하기 →
-            </button>
+            </Link>
           </div>
         </div>
       </div>
@@ -105,16 +101,16 @@ function Nav({ onGoToAuth }: { onGoToAuth?: () => void }) {
 }
 
 // ---------- HERO ----------
-function Hero({ onGoToAuth }: { onGoToAuth?: () => void }) {
+function Hero() {
   return (
     <Fragment>
-      <HeroDesktop onGoToAuth={onGoToAuth} />
-      <HeroMobile onGoToAuth={onGoToAuth} />
+      <HeroDesktop />
+      <HeroMobile />
     </Fragment>
   );
 }
 
-function HeroDesktop({ onGoToAuth }: { onGoToAuth?: () => void }) {
+function HeroDesktop() {
   return (
     <section className="hero hero-desktop">
       {/* paper deco */}
@@ -124,34 +120,28 @@ function HeroDesktop({ onGoToAuth }: { onGoToAuth?: () => void }) {
       <div>
         <span className="hero-badge">
           <span className="dot">✦</span>
-          <span><b>v2.0</b> 출시 · 종이 그대로의 감성으로</span>
+          <span><b>새 단장</b> · 종이 그대로의 감성으로</span>
         </span>
         <h1>
           하루를, 종이에<br/>적던 그대로.
           <span className="hand">— <span className="underline">디지털로 옮겼어요</span></span>
         </h1>
         <p className="lead">
-          가계부 · 일정 · 메모 · 구독 관리까지. 손글씨로 끄적이던 그 자유로움은 그대로 두고, 자동 정리와 검색만 살짝 보태드릴게요.
+          가계부 · 일정 · 메모 · 구독 관리까지. 손글씨로 끄적이던 그 자유로움은 그대로 두고, 한눈에 모아 보기와 검색만 살짝 보태드릴게요.
         </p>
         <div className="hero-cta">
-          <button type="button" className="btn btn-primary btn-lg" onClick={onGoToAuth}>
+          <Link href={SIGNUP_HREF} className="btn btn-primary btn-lg">
             지금 무료로 시작하기
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </button>
+          </Link>
           <a href="#demo" className="btn btn-secondary btn-lg">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l14 8-14 8z"/></svg>
             라이브 데모 보기
           </a>
         </div>
         <div className="hero-meta">
-          <div className="stack">
-            <div className="av" style={{background:'var(--pink)'}}>민</div>
-            <div className="av" style={{background:'var(--blue)'}}>지</div>
-            <div className="av" style={{background:'var(--green)'}}>현</div>
-            <div className="av" style={{background:'var(--yellow)'}}>수</div>
-          </div>
-          <span><b style={{color:'var(--ink)'}}>12,400+</b>명이 사용 중</span>
           <span><span className="check">✓</span> 신용카드 등록 불필요</span>
+          <span><span className="check">✓</span> PC·휴대폰 어디서나</span>
         </div>
       </div>
 
@@ -167,7 +157,7 @@ function HeroDesktop({ onGoToAuth }: { onGoToAuth?: () => void }) {
               <div className="tl"><span/><span/><span/></div>
               <div className="url-bar">
                 <div className="lock"/>
-                dayflow.app/dashboard
+                dayflow.cloud/dashboard
               </div>
               <div style={{width: 20}}/>
             </div>
@@ -188,7 +178,7 @@ function HeroDesktop({ onGoToAuth }: { onGoToAuth?: () => void }) {
   );
 }
 
-function HeroMobile({ onGoToAuth }: { onGoToAuth?: () => void }) {
+function HeroMobile() {
   return (
     <section className="hero-mobile">
       {/* layered paper background */}
@@ -202,7 +192,7 @@ function HeroMobile({ onGoToAuth }: { onGoToAuth?: () => void }) {
       {/* badge */}
       <span className="hm-badge">
         <span className="hm-badge-dot">✦</span>
-        <b>v2.0</b> · 종이 그대로의 감성
+        <b>새 단장</b> · 종이 그대로의 감성
       </span>
 
       {/* big handwritten title */}
@@ -215,7 +205,7 @@ function HeroMobile({ onGoToAuth }: { onGoToAuth?: () => void }) {
 
       <p className="hm-lead">
         가계부·일정·메모·구독을 한 곳에. 손글씨의 자유로움은 그대로,<br/>
-        정리는 자동으로.
+        모아 보기는 한 화면에서.
       </p>
 
       {/* mini paper collage */}
@@ -272,27 +262,18 @@ function HeroMobile({ onGoToAuth }: { onGoToAuth?: () => void }) {
 
       {/* CTAs */}
       <div className="hm-cta">
-        <button type="button" className="btn btn-primary btn-lg hm-cta-primary" onClick={onGoToAuth}>
+        <Link href={SIGNUP_HREF} className="btn btn-primary btn-lg hm-cta-primary">
           지금 무료로 시작하기
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </button>
+        </Link>
         <a href="#demo" className="btn btn-secondary btn-lg hm-cta-secondary">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l14 8-14 8z"/></svg>
           라이브 데모 보기
         </a>
       </div>
 
-      <div className="hm-meta">
-        <div className="stack">
-          <div className="av" style={{background:'var(--pink)'}}>민</div>
-          <div className="av" style={{background:'var(--blue)'}}>지</div>
-          <div className="av" style={{background:'var(--green)'}}>현</div>
-          <div className="av" style={{background:'var(--yellow)'}}>수</div>
-        </div>
-        <span><b style={{color:'var(--ink)'}}>12,400+</b>명 사용 중</span>
-      </div>
       <div className="hm-meta-sub">
-        <span className="check">✓</span> 신용카드 등록 불필요 · 평생 무료 시작
+        <span className="check">✓</span> 신용카드 등록 불필요 · 무료로 시작
       </div>
     </section>
   );
@@ -360,26 +341,26 @@ function Features() {
     {
       ico: 'pink', glyph: 'wallet',
       title: '가계부',
-      desc: '카드도, 현금도, 상상의 비상금까지. 받아 적기만 하면 자동 분류돼요.',
-      list: ['10초 만에 영수증 입력', '카테고리 자동 추천', '월별·주별 흐름 그래프'],
+      desc: '카드도, 현금도, 상상의 비상금까지. 적어 두면 분류별로 모아서 보여 줘요.',
+      list: ['수입·지출 빠른 기록', '분류별 지출 모아 보기', '최근 12개월 월별 추이'],
     },
     {
       ico: 'blue', glyph: 'cal',
       title: '일정',
       desc: '캘린더는 약속을 위한 게 아니에요. 하루의 리듬을 그리는 거죠.',
-      list: ['반복·구글캘린더 연동', '메모와 일정 한 곳에', '오늘 카드로 한눈에 정리'],
+      list: ['"내일 3시 회의"처럼 한 줄로 등록', '매일·매주·매월 반복 일정', '다가오는 일정 한눈에 보기'],
     },
     {
       ico: 'green', glyph: 'note',
       title: '메모',
       desc: '머리에 떠오른 그 순간, 그대로. 마크다운도 지원하지만 안 써도 돼요.',
-      list: ['폴더·태그로 정리', '버전 기록 30일 보관', '손글씨 폰트 옵션'],
+      list: ['폴더·태그로 정리', '쓰는 대로 자동 저장', '즐겨찾기·휴지통'],
     },
     {
       ico: 'yellow', glyph: 'repeat',
       title: '구독 관리',
       desc: '잊고 빠져나가던 그 5,900원. 이제는 미리 보고, 미리 정리하세요.',
-      list: ['결제일 알림', '연간 환산 비교', '안 쓰는 구독 자동 감지'],
+      list: ['다가오는 결제일 한눈에', '월·연 환산 합계', '일시정지한 구독 따로 보기'],
     },
   ];
   const glyph = (g: string) => {
@@ -419,20 +400,6 @@ function Features() {
   );
 }
 
-// ---------- STATS BAND ----------
-function StatsBand() {
-  return (
-    <div className="section" style={{paddingTop: 0, paddingBottom: 0}}>
-      <div className="stats-band">
-        <div className="stat"><div className="num">12.4<small>K</small></div><div className="lbl">활성 사용자</div></div>
-        <div className="stat"><div className="num">340<small>K+</small></div><div className="lbl">기록된 메모</div></div>
-        <div className="stat"><div className="num">4.9<small>★</small></div><div className="lbl">평점 (App Store)</div></div>
-        <div className="stat"><div className="num">17<small>분</small></div><div className="lbl">하루 평균 절약</div></div>
-      </div>
-    </div>
-  );
-}
-
 // ---------- INTERACTIVE DEMO ----------
 function InteractiveDemo() {
   const [tab, setTab] = useState('todo');
@@ -441,14 +408,14 @@ function InteractiveDemo() {
       <div className="section-head center">
         <div className="section-eyebrow">LIVE DEMO</div>
         <h2 className="section-title" style={{margin:'0 auto 14px'}}>직접 한 번 <span className="hand">눌러보세요.</span></h2>
-        <p className="section-sub">로그인 없이도, 여기서 바로 사용해볼 수 있어요. 입력해보고, 체크해보고, 지워보세요.</p>
+        <p className="section-sub">로그인 없이 여기서 바로 눌러 볼 수 있어요. 맛보기라 여기 적은 내용은 저장되지 않아요.</p>
       </div>
       <div className="demo">
         <div className="demo-side">
           <div>
             <div className="demo-eyebrow">— 한 번 끄적여보세요</div>
-            <h3>입력 한 줄로,<br/>분류는 알아서.</h3>
-            <p>메모처럼 적어도 Dayflow가 영수증인지, 일정인지, 그냥 생각인지 구분해서 자리를 잡아둬요.</p>
+            <h3>적는 건<br/>한 줄이면 충분해요.</h3>
+            <p>할 일·지출·메모를 적고, 체크하고, 지워 보세요. 앱에서 일정은 &lsquo;내일 3시 회의&rsquo;처럼 문장으로 적으면 날짜와 시간이 채워져요.</p>
             <div className="demo-tabs">
               <button className={"demo-tab" + (tab==='todo'?' on':'')} onClick={()=>setTab('todo')}>✓ 할 일</button>
               <button className={"demo-tab" + (tab==='spend'?' on':'')} onClick={()=>setTab('spend')}>₩ 지출</button>
@@ -561,7 +528,7 @@ function MemoDemo() {
         <span>·</span>
         <span><b>{text.split(/\s+/).filter(Boolean).length}</b>단어</span>
         <span>·</span>
-        <span style={{marginLeft:'auto', color:'#4a8d5a'}}>● 자동 저장됨</span>
+        <span style={{marginLeft:'auto', color:'#4a8d5a'}}>● 앱에서는 자동 저장</span>
       </div>
     </>
   );
@@ -572,9 +539,9 @@ function Gallery() {
   return (
     <section className="section" id="gallery">
       <div className="section-head">
-        <div className="section-eyebrow">SCREENSHOTS</div>
+        <div className="section-eyebrow">PREVIEW</div>
         <h2 className="section-title">화면이 곧 책상이에요.</h2>
-        <p className="section-sub">테이프, 핀, 손글씨 — 진짜 종이에서 쓰던 그 감각을 디지털에 그대로 옮겼습니다.</p>
+        <p className="section-sub">스티커 메모와 손글씨 — 종이에 쓰던 그 감각을 디지털로 옮겼어요. 아래는 예시 데이터로 그린 화면이에요.</p>
       </div>
       <div className="gallery">
         <div className="gframe">
@@ -585,7 +552,7 @@ function Gallery() {
           <div className="gframe-shot">
             <MiniLedger/>
           </div>
-          <p className="gframe-cap"><b>한 줄 입력</b>이면 끝. 카테고리는 학습된 패턴으로 자동 분류되고, 월말엔 알아서 리포트가 나와요.</p>
+          <p className="gframe-cap"><b>한 줄 입력</b>이면 끝. 분류별 합계와 월별 추이는 따로 정리하지 않아도 바로 볼 수 있어요.</p>
         </div>
         <div className="gframe tall">
           <div className="gframe-meta">
@@ -667,47 +634,14 @@ function Phone() {
   );
 }
 
-// ---------- TESTIMONIALS ----------
-function Testimonials() {
-  const t = [
-    { txt:'기록을 남긴다는 게 부담스러웠는데, Dayflow는 내가 종이에 적던 느낌 그대로라 매일 열게 돼요.', name:'정민지', role:'프로덕트 디자이너', av:'민' },
-    { txt:'가계부 따로, 캘린더 따로, 메모 따로 쓰던 게 한 곳에 들어와서 머리가 정리됐어요.', name:'김현수', role:'프리랜서 개발자', av:'현' },
-    { txt:'마스킹 테이프랑 핀이 그려져 있는 게, 진짜 책상 같아서 웃었어요. 근데 그게 좋아요.', name:'이수진', role:'마케터 · 3년차', av:'지' },
-  ];
-  return (
-    <section className="section">
-      <div className="section-head center">
-        <div className="section-eyebrow">VOICES</div>
-        <h2 className="section-title" style={{margin:'0 auto 14px'}}>적던 사람들의 <span className="hand">한 마디.</span></h2>
-        <p className="section-sub">Dayflow는 작은 디테일에 진심인 사람들을 위한 도구예요.</p>
-      </div>
-      <div className="testimonials">
-        {t.map((x,i) => (
-          <div key={i} className="postit">
-            <div className="quote-mark">"</div>
-            <p>{x.txt}</p>
-            <div className="who">
-              <div className="av">{x.av}</div>
-              <div>
-                <b>{x.name}</b>
-                <span>{x.role}</span>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 // ---------- FAQ ----------
 function Faq() {
   const items = [
-    { q: '정말로 무료인가요?', a: '네. 핵심 기능 — 가계부 입력, 일정 등록, 메모, 구독 추적 — 은 무료로 평생 쓸 수 있어요. 내보내기·고급 통계·다중 기기 동기화는 Pro 플랜에 포함됩니다.' },
-    { q: '데이터는 어디에 저장되나요?', a: '서울 리전의 암호화된 서버에 저장되며, 본인만 접근할 수 있어요. 언제든 한 번에 모든 데이터를 JSON·CSV로 내려받을 수 있습니다.' },
-    { q: '다른 앱(노션, 구글 캘린더)과 연동되나요?', a: '구글·애플 캘린더는 양방향 동기화가 됩니다. 노션·Toss는 v2.1에서 지원 예정이에요.' },
-    { q: '아이패드 손글씨도 지원되나요?', a: 'Apple Pencil 필기 입력은 모바일 앱에서 사용 가능하며, 메모 안에 자유롭게 그려넣을 수 있어요.' },
-    { q: '구독을 해지하면 데이터가 사라지나요?', a: '아니요. 무료 플랜으로 자동 전환되며, 모든 기록은 그대로 유지됩니다.' },
+    { q: '정말로 무료인가요?', a: '네. 지금은 가입만 하면 모든 기능을 무료로 쓸 수 있고, 카드 등록도 필요 없어요.' },
+    { q: '데이터는 어디에 저장되나요?', a: '클라우드 데이터베이스에 내 계정의 기록으로 저장되고, 다른 사용자는 볼 수 없어요. 설정의 데이터 메뉴에서 가계부는 CSV로, 전체 기록은 JSON으로 언제든 내려받을 수 있어요.' },
+    { q: '다른 앱(노션, 구글 캘린더)과 연동되나요?', a: '아직은 연동 기능이 없어요. 대신 기록은 CSV·JSON 파일로 내보낼 수 있어요.' },
+    { q: '휴대폰에서도 쓸 수 있나요?', a: '네. 휴대폰 브라우저로 접속하면 모바일 화면으로 바뀌고, 홈 화면에 추가하면 앱처럼 열 수 있어요.' },
+    { q: '탈퇴하면 기록은 어떻게 되나요?', a: '설정에서 회원 탈퇴를 하면 계정과 모든 기록이 바로 삭제되고 되돌릴 수 없어요. 필요한 기록은 탈퇴 전에 내보내기로 받아 두세요.' },
   ];
   return (
     <section className="section" id="faq">
@@ -731,7 +665,7 @@ function Faq() {
 }
 
 // ---------- CTA BAND ----------
-function CtaBand({ onGoToAuth }: { onGoToAuth?: () => void }) {
+function CtaBand() {
   return (
     <section className="section" id="cta">
       <div className="cta-band">
@@ -741,10 +675,10 @@ function CtaBand({ onGoToAuth }: { onGoToAuth?: () => void }) {
         </h2>
         <p>신용카드도, 약속도 필요 없어요. 그냥 첫 줄을 적어보세요. 나머지는 Dayflow가 함께 정리할게요.</p>
         <div style={{display:'inline-flex', gap:10, flexWrap:'wrap', justifyContent:'center'}}>
-          <button type="button" className="btn btn-primary btn-xl" onClick={onGoToAuth}>
+          <Link href={SIGNUP_HREF} className="btn btn-primary btn-xl">
             무료로 시작하기
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </button>
+          </Link>
           <a href="#demo" className="btn btn-secondary btn-xl">데모 둘러보기</a>
         </div>
         <div className="cta-foot">
@@ -758,8 +692,8 @@ function CtaBand({ onGoToAuth }: { onGoToAuth?: () => void }) {
 }
 
 // ---------- FOOTER ----------
+// 실제로 열리는 곳만 링크한다. 이용약관·개인정보처리방침·고객센터는 문서·창구가 생기면 추가.
 function Footer() {
-  const soc = (path: React.ReactNode) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{path}</svg>;
   return (
     <footer className="footer">
       <div className="footer-inner">
@@ -769,45 +703,34 @@ function Footer() {
             <span className="brand-name">Dayflow</span>
           </div>
           <p>종이 위의 자유로움을, 디지털의 가벼움으로. 매일 쓰는 도구일수록 더 다정해야 한다고 믿어요.</p>
-          <div className="foot-socials">
-            <button type="button" className="foot-soc">{soc(<><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.8" fill="currentColor"/></>)}</button>
-            <button type="button" className="foot-soc">{soc(<path d="M22 5.8a8 8 0 0 1-2.4.7 4 4 0 0 0 1.8-2.2 8.4 8.4 0 0 1-2.6 1 4.1 4.1 0 0 0-7 3.7A11.6 11.6 0 0 1 3 4.7a4.1 4.1 0 0 0 1.3 5.5A4 4 0 0 1 2.4 9.7v.1a4.1 4.1 0 0 0 3.3 4 4 4 0 0 1-1.8.1 4.1 4.1 0 0 0 3.8 2.8A8.2 8.2 0 0 1 2 18.3a11.6 11.6 0 0 0 6.3 1.8c7.5 0 11.7-6.2 11.7-11.7v-.5A8.3 8.3 0 0 0 22 5.8z"/>)}</button>
-            <button type="button" className="foot-soc">{soc(<><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></>)}</button>
-          </div>
         </div>
         <div className="foot-col">
           <h5>제품</h5>
           <ul>
             <li><a href="#features">기능</a></li>
             <li><a href="#demo">데모</a></li>
-            <li><button type="button">로드맵</button></li>
-            <li><button type="button">가격</button></li>
+            <li><a href="#gallery">미리보기</a></li>
+            {IMAGE_TOOLS_PUBLIC && <li><Link href="/tools/crop">무료 도구</Link></li>}
           </ul>
         </div>
         <div className="foot-col">
-          <h5>회사</h5>
+          <h5>시작하기</h5>
           <ul>
-            <li><button type="button">소개</button></li>
-            <li><button type="button">블로그</button></li>
-            <li><button type="button">채용</button></li>
-            <li><button type="button">언론 보도</button></li>
+            <li><Link href={SIGNUP_HREF}>회원가입</Link></li>
+            <li><Link href={LOGIN_HREF}>로그인</Link></li>
+            <li><Link href="/forgot">비밀번호 찾기</Link></li>
           </ul>
         </div>
         <div className="foot-col">
-          <h5>지원</h5>
+          <h5>도움말</h5>
           <ul>
-            <li><a href="#faq">FAQ</a></li>
-            <li><button type="button">고객센터</button></li>
-            <li><button type="button">개인정보처리방침</button></li>
-            <li><button type="button">이용약관</button></li>
+            <li><a href="#faq">자주 묻는 질문</a></li>
           </ul>
         </div>
       </div>
       <div className="footer-bot">
-        <span>© 2026 Dayflow Inc. · Made with ☕ in Seoul</span>
-        <span>v2.0.4 · all systems operational ●</span>
+        <span>© 2026 Dayflow</span>
       </div>
     </footer>
   );
 }
-

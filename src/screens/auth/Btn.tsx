@@ -1,3 +1,17 @@
+import type { ReactNode } from "react";
+
+export type AuthBtnKind = "primary" | "google" | "ghost" | "yellow";
+
+export interface BtnProps {
+  children: ReactNode;
+  kind?: AuthBtnKind;
+  onClick?: () => void;
+  dark?: boolean;
+  disabled?: boolean;
+  full?: boolean;
+  type?: "button" | "submit";
+}
+
 export const Btn = ({
   children,
   kind = "primary",
@@ -5,8 +19,9 @@ export const Btn = ({
   dark,
   disabled,
   full = true,
-}: any) => {
-  const styles = {
+  type = "button",
+}: BtnProps) => {
+  const styles: Record<AuthBtnKind, { background: string; color: string; border: string }> = {
     primary: {
       background: dark ? "#fff" : "#1a1814",
       color: dark ? "#1a1814" : "#fff",
@@ -34,6 +49,7 @@ export const Btn = ({
   };
   return (
     <button
+      type={type}
       onClick={onClick}
       disabled={disabled}
       style={{

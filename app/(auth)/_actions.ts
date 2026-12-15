@@ -10,8 +10,22 @@
 //   const [state, action] = useActionState(signInAction, null);
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { authErrorMessage } from "@/lib/auth/errors";
+import {
+  authCallbackUrl,
+  RESET_PASSWORD_PATH,
+  safeNextPath,
+} from "@/lib/auth/flow";
+import { getSiteUrl } from "@/lib/site-url";
+
+/** 메일 링크가 돌아올 origin. 요청 헤더 우선(프리뷰·로컬), 없으면 사이트 기본 URL. */
+async function requestOrigin(): Promise<string> {
+  const h = await headers();
+  return h.get("origin") ?? getSiteUrl();
+}
 
 export interface AuthActionState {
   ok: boolean;
@@ -30,11 +44,10 @@ export async function signInAction(
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { ok: false, message: error.message };
+  if (error) return { ok: false, message: authErrorMessage(error) };
 
   revalidatePath("/", "layout");
-  const next = String(formData.get("next") ?? "/dashboard");
-  redirect(next.startsWith("/") ? next : "/dashboard");
+  redirect(safeNextPath(String(formData.get("next") ?? "")));
 }
 
 export async function signUpAction(
@@ -55,9 +68,12 @@ export async function signUpAction(
   const { error } = await supabase.auth.signUp({
     email,
     password,
-    options: name ? { data: { display_name: name } } : undefined,
+    options: {
+      emailRedirectTo: authCallbackUrl(await requestOrigin()),
+      ...(name ? { data: { display_name: name } } : {}),
+    },
   });
-  if (error) return { ok: false, message: error.message };
+  if (error) return { ok: false, message: authErrorMessage(error) };
 
   revalidatePath("/", "layout");
   return { ok: true, message: "확인 메일을 보냈어요. 메일함을 확인해 주세요." };
@@ -73,8 +89,10 @@ export async function sendPasswordResetAction(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(email);
-  if (error) return { ok: false, message: error.message };
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: authCallbackUrl(await requestOrigin(), RESET_PASSWORD_PATH),
+  });
+  if (error) return { ok: false, message: authErrorMessage(error) };
 
   return { ok: true, message: "재설정 안내 메일을 보냈어요." };
 }

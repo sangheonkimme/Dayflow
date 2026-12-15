@@ -2,62 +2,42 @@ import { useState, type KeyboardEvent } from "react";
 import { AUTH_TEXT } from "@/screens/auth/authText";
 import { GoogleIcon } from "@/screens/auth/GoogleIcon";
 import { EyeIcon } from "@/screens/auth/EyeIcon";
-import { useAuth } from "@/data/auth";
 import { PCField } from "@/screens/auth/PcField";
 import { PCBtn } from "@/screens/auth/PcBtn";
 import { BrandPanel } from "@/screens/auth/PcBrandPanel";
-import { pressable } from "@/lib/a11y";
+import type { AuthScreenProps } from "@/screens/auth/authRoute";
+import {
+  useCallbackError,
+  useGoogleSignIn,
+  useLoginForm,
+} from "@/screens/auth/useAuthForms";
 
-export const PCLogin = ({ lang = "ko", dark = false, onSwitch }: any) => {
+export const PCLogin = ({
+  lang = "ko",
+  dark = false,
+  onSwitch,
+  next,
+}: AuthScreenProps & { next?: string }) => {
   const t = AUTH_TEXT[lang];
-  const { signIn, signInWithGoogle } = useAuth();
-  const [email, setEmail] = useState(
-    () =>
-      (typeof window !== "undefined" &&
-        window.localStorage.getItem("dayflow.rememberedEmail")) ||
-      "",
-  );
-  const [pwd, setPwd] = useState("");
+  const form = useLoginForm({ remember: true });
+  const google = useGoogleSignIn(next);
+  const callbackError = useCallbackError();
   const [showPwd, setShowPwd] = useState(false);
-  const [remember, setRemember] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      !!window.localStorage.getItem("dayflow.rememberedEmail"),
-  );
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const busy = form.submitting || google.pending;
 
-  const handleSubmit = async () => {
-    if (submitting) return;
-    setErrorMsg(null);
-    setSubmitting(true);
-    try {
-      const r = await signIn(email, pwd);
-      if (r.ok) {
-        if (remember)
-          window.localStorage.setItem("dayflow.rememberedEmail", email);
-        else window.localStorage.removeItem("dayflow.rememberedEmail");
-      } else {
-        setErrorMsg(r.message || "로그인에 실패했어요.");
-      }
-    } catch (e) {
-      console.error("[login] signIn threw", e);
-      setErrorMsg(
-        e instanceof Error ? e.message : "로그인 처리 중 오류가 발생했어요.",
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  };
   const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      if (email.includes("@") && pwd.length >= 1) handleSubmit();
+      void form.submit();
     }
   };
   const ink = dark ? "#fff" : "#1a1814";
   const mute = dark ? "rgba(255,255,255,0.6)" : "rgba(26,24,20,0.6)";
   const subtle = dark ? "rgba(255,255,255,0.4)" : "rgba(26,24,20,0.42)";
+  const errorMsg =
+    form.error ??
+    google.error ??
+    (callbackError ? t.loginCallbackErrors[callbackError] : null);
 
   return (
     <div
@@ -98,7 +78,7 @@ export const PCLogin = ({ lang = "ko", dark = false, onSwitch }: any) => {
                 textTransform: "uppercase",
               }}
             >
-              {lang === "ko" ? "로그인" : "Sign in"}
+              {t.loginEyebrow}
             </div>
             <h1
               style={{
@@ -122,25 +102,10 @@ export const PCLogin = ({ lang = "ko", dark = false, onSwitch }: any) => {
             kind="google"
             dark={dark}
             size="lg"
-            disabled={submitting}
-            onClick={async () => {
-              if (submitting) return;
-              setErrorMsg(null);
-              setSubmitting(true);
-              const nextParam =
-                typeof window !== "undefined"
-                  ? new URLSearchParams(window.location.search).get("next") ||
-                    undefined
-                  : undefined;
-              const r = await signInWithGoogle(nextParam);
-              if (!r.ok) {
-                setErrorMsg(r.message || "Google 로그인에 실패했어요.");
-                setSubmitting(false);
-              }
-              // 성공 시 provider 로 리다이렉트되므로 로딩 상태 그대로 둠.
-            }}
+            disabled={busy}
+            onClick={google.start}
           >
-            <GoogleIcon /> {t.google}
+            <GoogleIcon /> {google.pending ? t.googleRedirecting : t.google}
           </PCBtn>
 
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -179,8 +144,11 @@ export const PCLogin = ({ lang = "ko", dark = false, onSwitch }: any) => {
             <PCField
               label={t.email}
               type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              name="email"
+              autoComplete="email"
+              inputMode="email"
+              value={form.email}
+              onChange={(e) => form.setEmail(e.target.value)}
               onKeyDown={onEnter}
               placeholder="you@example.com"
               dark={dark}
@@ -188,15 +156,20 @@ export const PCLogin = ({ lang = "ko", dark = false, onSwitch }: any) => {
             <PCField
               label={t.password}
               type={showPwd ? "text" : "password"}
-              value={pwd}
-              onChange={(e) => setPwd(e.target.value)}
+              name="password"
+              autoComplete="current-password"
+              value={form.pwd}
+              onChange={(e) => form.setPwd(e.target.value)}
               onKeyDown={onEnter}
               placeholder="••••••••"
               dark={dark}
               rightSlot={
-                <div {...pressable(() => setShowPwd((s) => !s))}>
-                  <EyeIcon on={showPwd} dark={dark} />
-                </div>
+                <EyeIcon
+                  on={showPwd}
+                  dark={dark}
+                  onToggle={() => setShowPwd((s) => !s)}
+                  label={showPwd ? t.hidePwd : t.showPwd}
+                />
               }
             />
           </div>
@@ -220,19 +193,19 @@ export const PCLogin = ({ lang = "ko", dark = false, onSwitch }: any) => {
             >
               <input
                 type="checkbox"
-                checked={remember}
-                onChange={(e) => setRemember(e.target.checked)}
+                checked={form.remember}
+                onChange={(e) => form.setRemember(e.target.checked)}
                 style={{
                   width: 16,
                   height: 16,
                   accentColor: dark ? "#ffd84d" : "#1a1814",
                 }}
               />
-              {lang === "ko" ? "아이디 기억하기" : "Remember email"}
+              {t.rememberEmail}
             </label>
             <button
               type="button"
-              onClick={() => onSwitch && onSwitch("forgot")}
+              onClick={() => onSwitch?.("forgot")}
               style={{
                 fontSize: 13,
                 fontWeight: 600,
@@ -250,24 +223,62 @@ export const PCLogin = ({ lang = "ko", dark = false, onSwitch }: any) => {
 
           {errorMsg && (
             <div
+              role="alert"
               style={{
                 fontSize: 12,
                 color: "#dc4c3e",
                 textAlign: "center",
-                marginBottom: 4,
+                lineHeight: 1.5,
               }}
             >
               {errorMsg}
+              {form.unconfirmed && (
+                <div style={{ marginTop: 6 }}>
+                  <button
+                    type="button"
+                    onClick={form.resendConfirmation}
+                    disabled={form.resendRemaining > 0}
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color: ink,
+                      background: "none",
+                      border: "none",
+                      padding: 0,
+                      textDecoration: "underline",
+                      cursor: form.resendRemaining > 0 ? "default" : "pointer",
+                      opacity: form.resendRemaining > 0 ? 0.5 : 1,
+                    }}
+                  >
+                    {form.resendRemaining > 0
+                      ? t.resendIn(form.resendRemaining)
+                      : t.resendConfirm}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          {form.notice && (
+            <div
+              role="status"
+              style={{
+                fontSize: 12,
+                color: "#4a8d5a",
+                textAlign: "center",
+                lineHeight: 1.5,
+              }}
+            >
+              {form.notice}
             </div>
           )}
           <PCBtn
             kind="primary"
             dark={dark}
             size="lg"
-            onClick={handleSubmit}
-            disabled={submitting || !email.includes("@") || pwd.length < 1}
+            onClick={form.submit}
+            disabled={!form.canSubmit || google.pending}
           >
-            {t.signin} →
+            {form.submitting ? t.signingIn : `${t.signin} →`}
           </PCBtn>
 
           <div style={{ textAlign: "center", paddingTop: 8 }}>
@@ -275,7 +286,7 @@ export const PCLogin = ({ lang = "ko", dark = false, onSwitch }: any) => {
               {t.noAccount}{" "}
               <button
                 type="button"
-                onClick={() => onSwitch && onSwitch("signup")}
+                onClick={() => onSwitch?.("signup")}
                 style={{
                   color: ink,
                   fontWeight: 700,
@@ -296,7 +307,3 @@ export const PCLogin = ({ lang = "ko", dark = false, onSwitch }: any) => {
     </div>
   );
 };
-
-// ============================================================
-// PC SIGNUP
-// ============================================================

@@ -1,6 +1,8 @@
 import { BrandMark } from "@/screens/auth/BrandMark";
+import type { AuthLang } from "@/screens/auth/authText";
 
-export const BrandPanel = ({ dark: _dark, lang }: any) => {
+// 로그인·가입 화면 왼쪽 브랜드 패널 (항상 어두운 바탕이라 dark 는 쓰지 않는다).
+export const BrandPanel = ({ lang = "ko" }: { dark?: boolean; lang?: AuthLang }) => {
   return (
     <div
       style={{
@@ -112,8 +114,8 @@ export const BrandPanel = ({ dark: _dark, lang }: any) => {
           }}
         >
           {lang === "ko"
-            ? "가계부와 캘린더를 한 곳에서 관리하세요. 영수증 사진 한 장이면 자동으로 입력됩니다."
-            : "Track expenses and your calendar in one view. Snap a receipt and it logs itself."}
+            ? "가계부와 캘린더, 메모를 한 곳에서 관리하세요. 이번 달 남은 예산이 첫 화면에 바로 보여요."
+            : "Money, calendar and notes in one place. See what's left of this month's budget at a glance."}
         </p>
 
         {/* mini preview card */}
@@ -191,40 +193,18 @@ export const BrandPanel = ({ dark: _dark, lang }: any) => {
         </div>
       </div>
 
-      {/* bottom: testimonial */}
+      {/* bottom: 가입 조건 (실제 사용자 수 같은 수치는 넣지 않는다) */}
       <div
         style={{
           position: "relative",
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
           fontSize: 12,
           color: "rgba(255,255,255,0.55)",
         }}
       >
-        <div style={{ display: "flex" }}>
-          {[0, 1, 2, 3].map((i) => (
-            <div
-              key={i}
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: "50%",
-                background: ["#ffd84d", "#dc4c3e", "#a8d4c0", "#e89aac"][i],
-                border: "2px solid #1a1814",
-                marginLeft: i === 0 ? 0 : -8,
-              }}
-            />
-          ))}
-        </div>
-        <span>
-          {lang === "ko" ? "10,000+ 직장인이 사용 중" : "10,000+ pros using it"}
-        </span>
+        {lang === "ko"
+          ? "✓ 무료로 시작 · 카드 등록 필요 없음"
+          : "✓ Free to start · No card required"}
       </div>
     </div>
   );
 };
-
-// ============================================================
-// PC LOGIN
-// ============================================================

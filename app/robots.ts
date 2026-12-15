@@ -8,7 +8,8 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/dashboard/", "/api/"],
+        // /auth/callback 은 메일·OAuth 링크 전용, /reset-password 는 메일 링크로만 들어오는 화면.
+        disallow: ["/dashboard/", "/api/", "/auth/", "/reset-password"],
       },
     ],
     sitemap: `${base}/sitemap.xml`,
