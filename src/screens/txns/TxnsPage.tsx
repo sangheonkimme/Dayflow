@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import {
   Amount,
@@ -94,6 +94,7 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
   const [type, setType] = useState<TypeFilter>("all");
   const [cat, setCat] = useState("all");
   const [pay, setPay] = useState("all");
+  const searchInput = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
   const [exportError, setExportError] = useState(false);
@@ -135,6 +136,14 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
 
   // 필터·달이 바뀌면 첫 페이지로.
   const resetPage = () => setPage(0);
+  const resetFilters = () => {
+    setType("all");
+    setCat("all");
+    setPay("all");
+    setQ("");
+    resetPage();
+    searchInput.current?.focus();
+  };
   const changeMonth = (delta: number) => {
     setMonth((m) => shiftMonth(m, delta));
     setActiveId(null);
@@ -289,6 +298,7 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
                     variant="ghost"
                     aria-label="검색어 지우기"
                     onClick={() => {
+                      searchInput.current?.focus();
                       setQ("");
                       resetPage();
                     }}
@@ -299,6 +309,7 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
               }
             >
               <input
+                ref={searchInput}
                 type="search"
                 placeholder="가게 이름, 메모, 분류로 찾기"
                 value={q}
@@ -323,6 +334,13 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
                     monthTxns.length === 0
                       ? "다른 달로 옮겨 보거나 새로 기록해 보세요."
                       : "다른 검색어나 필터로 찾아보세요."
+                  }
+                  action={
+                    monthTxns.length > 0 ? (
+                      <Button size="sm" onClick={resetFilters}>검색 및 필터 초기화</Button>
+                    ) : onAdd && (
+                      <Button size="sm" onClick={() => onAdd()}>거래 기록하기</Button>
+                    )
                   }
                 />
               ) : (

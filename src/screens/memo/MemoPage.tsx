@@ -251,8 +251,12 @@ function MemoPage() {
           ) : (
             <EmptyState
               className={styles.editorEmpty}
-              title={activeId == null ? "메모를 골라 주세요" : "메모를 찾을 수 없어요"}
-              description="왼쪽 목록에서 메모를 고르거나 새로 만들어요."
+              title={activeId != null ? "메모를 찾을 수 없어요" : "새 메모를 작성해 보세요"}
+              description={
+                filtered.length > 0
+                  ? "목록에서 메모를 고르거나 새로 만들어요."
+                  : search.trim() ? "검색어를 지우거나 새 메모를 만들어요." : undefined
+              }
               action={
                 <Button variant="primary" size="sm" onClick={newMemo} disabled={busy}>
                   <Icon name="plus" size={16} />새 메모

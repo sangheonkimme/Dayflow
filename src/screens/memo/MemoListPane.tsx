@@ -1,5 +1,6 @@
+import { useRef } from "react";
 import { Icon } from "@/components/Icon";
-import { Card, EmptyState, Field, Segmented } from "@/components/ui";
+import { Button, Card, EmptyState, Field, Segmented } from "@/components/ui";
 import { memoExcerpt, memoUpdatedLabel } from "@/data/memos";
 import type { MemoDoc } from "@/types";
 import type { MemoSort } from "./memoSearch";
@@ -35,6 +36,8 @@ export function MemoListPane({
   onToggleStar,
   onDelete,
 }: MemoListPaneProps) {
+  const searchInput = useRef<HTMLInputElement>(null);
+  const searching = Boolean(search.trim());
   return (
     <Card as="section" padding="none" className={styles.listCol} aria-label="메모 목록">
       <div className={styles.listHead}>
@@ -45,6 +48,7 @@ export function MemoListPane({
           leading={<Icon name="search" size={16} />}
         >
           <input
+            ref={searchInput}
             type="search"
             placeholder="메모 검색…"
             value={search}
@@ -63,12 +67,18 @@ export function MemoListPane({
       {filtered.length === 0 ? (
         <EmptyState
           compact
-          title="비어 있어요"
-          description={
-            search
-              ? "검색과 맞는 메모가 없어요."
-              : "이 폴더엔 아직 메모가 없어요."
-          }
+          title={searching ? "검색과 맞는 메모가 없어요" : "이 폴더엔 아직 메모가 없어요"}
+          action={searching ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                setSearch("");
+                searchInput.current?.focus();
+              }}
+            >
+              검색어 지우기
+            </Button>
+          ) : undefined}
         />
       ) : (
         <ul className={styles.list}>
