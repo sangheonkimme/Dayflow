@@ -21,6 +21,7 @@ import {
   memoUpdatedLabel,
   memoPlainText,
 } from "@/data/memos";
+import { matchesMemo } from "@/data/recordSearch";
 import { getDataSource } from "@/data/source";
 import type { MemoDoc } from "@/types";
 import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
@@ -136,9 +137,7 @@ function MemoPage() {
       const tag = q.slice(1);
       list = list.filter((m) => m.tags.some((t) => t.toLowerCase() === tag));
     } else if (q) {
-      list = list.filter((m) =>
-        (m.title + memoExcerpt(m)).toLowerCase().includes(q),
-      );
+      list = list.filter((m) => matchesMemo(q, m));
     }
     return [...list].sort((a, b) => {
       if (sort === "title") return a.title.localeCompare(b.title, "ko");
