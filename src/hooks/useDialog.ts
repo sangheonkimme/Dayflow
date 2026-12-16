@@ -24,7 +24,13 @@ export function useDialog(
     const element = panel.current;
     if (!open || !element) return;
     const controls = () => Array.from(element.querySelectorAll<HTMLElement>(FOCUSABLE))
-      .filter((node) => node.tabIndex >= 0 && !node.matches(":disabled") && node.getClientRects().length);
+      .filter((node) => (
+        node.tabIndex >= 0 &&
+        !node.matches(":disabled") &&
+        !node.closest("[inert]") &&
+        node.getClientRects().length > 0 &&
+        getComputedStyle(node).visibility === "visible"
+      ));
     if (!element.contains(document.activeElement)) {
       if (initialFocus === "panel") {
         element.focus({ preventScroll: true });

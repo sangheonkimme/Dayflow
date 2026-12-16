@@ -1,3 +1,4 @@
+import { useEffect, useId, useRef } from "react";
 import { useFormAction } from "@/hooks/useFormAction";
 import { Icon } from "@/components/Icon";
 import { Button, IconButton } from "@/components/ui";
@@ -37,6 +38,17 @@ export function ModalEditActions({
   onBack?: () => void;
 }) {
   const { busy, clearError } = action;
+  const confirmationId = useId();
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+
+  useEffect(() => {
+    if (confirmDelete) cancelButton.current?.focus();
+    else if (wasConfirming.current) deleteButton.current?.focus();
+    wasConfirming.current = confirmDelete;
+  }, [confirmDelete]);
+
   const changeConfirmation = (confirm: boolean) => {
     clearError();
     setConfirmDelete(confirm);
@@ -45,11 +57,11 @@ export function ModalEditActions({
   return (
     <>
       <ModalActionError message={action.error} />
-      <div className="modal-foot edit">
+      <div className="modal-foot edit" role={confirmDelete ? "group" : undefined} aria-labelledby={confirmDelete ? confirmationId : undefined}>
         {confirmDelete ? (
           <>
-            <span className="del-confirm-label">정말 삭제할까요?</span>
-            <Button onClick={() => changeConfirmation(false)} disabled={busy}>아니요</Button>
+            <span id={confirmationId} className="del-confirm-label">정말 삭제할까요?</span>
+            <Button ref={cancelButton} onClick={() => changeConfirmation(false)} disabled={busy}>아니요</Button>
             <Button variant="danger" onClick={onDelete} disabled={busy}>
               {busy ? "삭제 중…" : "네, 삭제"}
             </Button>
@@ -58,6 +70,7 @@ export function ModalEditActions({
           <>
             {onDelete && (
               <Button
+                ref={deleteButton}
                 variant="ghost"
                 className={styles.del}
                 onClick={() => changeConfirmation(true)}
