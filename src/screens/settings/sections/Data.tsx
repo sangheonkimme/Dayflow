@@ -103,20 +103,20 @@ export const DataSection = () => {
       <div className={`${styles.group} ${styles.danger}`}>
         <h3>위험 구역</h3>
         <SettingRow label="모든 메모 삭제" sub="복구할 수 없어요" comingSoon>
-          <button type="button" className="timer-btn danger-btn">
+          <Button variant="danger" size="sm">
             삭제
-          </button>
+          </Button>
         </SettingRow>
         <SettingRow label="계정 삭제" sub="모든 데이터가 영구 삭제돼요">
-          <button
-            type="button"
-            className="timer-btn danger-btn"
+          <Button
+            variant="danger"
+            size="sm"
             onClick={() => setDeleteOpen(true)}
             disabled={!authed}
             title={authed ? undefined : "로그인 후 이용할 수 있어요."}
           >
             계정 삭제
-          </button>
+          </Button>
         </SettingRow>
       </div>
 

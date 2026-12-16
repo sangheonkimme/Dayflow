@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Badge } from "@/components/ui";
 import styles from "./SettingRow.module.css";
 import page from "./SettingsPage.module.css";
 
@@ -18,7 +19,7 @@ export function SettingRow({ label, sub, comingSoon, children }: SettingRowProps
         {comingSoon ? (
           <div className={styles.labelRow}>
             <b>{label}</b>
-            <span className={styles.badge}>준비중</span>
+            <Badge>준비중</Badge>
           </div>
         ) : (
           <b>{label}</b>
