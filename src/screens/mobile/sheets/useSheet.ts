@@ -132,7 +132,7 @@ export function useSheet({ open, onClose }: UseSheetOptions) {
     setDragY(Math.max(0, rawDy.current));
   };
 
-  const endDrag = () => {
+  const endDrag = (cancelled = false) => {
     if (!draggingRef.current) return;
     draggingRef.current = false;
     setDragging(false);
@@ -140,7 +140,7 @@ export function useSheet({ open, onClose }: UseSheetOptions) {
     const dt = performance.now() - startT.current;
     const velocity = dy / Math.max(1, dt);
     setDragY(0);
-    if (dy > 0 && (dy > CLOSE_DRAG_PX || velocity > CLOSE_VELOCITY)) {
+    if (!cancelled && dy > 0 && (dy > CLOSE_DRAG_PX || velocity > CLOSE_VELOCITY)) {
       onCloseRef.current();
     }
   };
@@ -152,8 +152,8 @@ export function useSheet({ open, onClose }: UseSheetOptions) {
   const gripHandlers = {
     onPointerDown,
     onPointerMove,
-    onPointerUp: endDrag,
-    onPointerCancel: endDrag,
+    onPointerUp: () => endDrag(),
+    onPointerCancel: () => endDrag(true),
   };
 
   return { sheetRef, gripHandlers, sheetStyle };

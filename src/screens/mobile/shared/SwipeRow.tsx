@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
@@ -70,18 +71,27 @@ export const SwipeRow = ({
   const perWidth = 76;
   const totalWidth = revealWidth ?? perWidth * acts.length;
 
-  const [dx, setDx] = useState(0);
+  const [dx, setRenderedDx] = useState(0);
   const [open, setOpen] = useState(false);
   const [animating, setAnimating] = useState(false);
   const [removing, setRemoving] = useState(false);
   const startX = useRef(0);
   const startDx = useRef(0);
+  const latestDx = useRef(0);
   const dragging = useRef(false);
   const moved = useRef(false);
+  const stopMouseTracking = useRef<(() => void) | null>(null);
+
+  useEffect(() => () => stopMouseTracking.current?.(), []);
+
+  const setDx = (next: number) => {
+    latestDx.current = next;
+    setRenderedDx(next);
+  };
 
   const onStart = (clientX: number) => {
     startX.current = clientX;
-    startDx.current = dx;
+    startDx.current = latestDx.current;
     dragging.current = true;
     moved.current = false;
     setAnimating(false);
@@ -112,7 +122,7 @@ export const SwipeRow = ({
     }
     setAnimating(true);
     // far-swipe → fire last action (usually delete)
-    if (dx < -totalWidth * 1.8) {
+    if (latestDx.current < -totalWidth * 1.8) {
       const last = acts[acts.length - 1];
       if (last.color === "delete") {
         setRemoving(true);
@@ -126,7 +136,7 @@ export const SwipeRow = ({
       return;
     }
     // sticky reveal: open as soon as user pulls past ~25% of reveal width, snap to fully open
-    if (dx < -totalWidth * 0.25) {
+    if (latestDx.current < -totalWidth * 0.25) {
       setDx(-totalWidth);
       setOpen(true);
     } else {
@@ -135,21 +145,42 @@ export const SwipeRow = ({
     }
   };
 
+  const cancelDrag = () => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    moved.current = false;
+    setAnimating(true);
+    setDx(open ? -totalWidth : 0);
+  };
+
   // touch handlers
   const onTouchStart = (e: ReactTouchEvent) => onStart(e.touches[0].clientX);
   const onTouchMove = (e: ReactTouchEvent) => onMove(e.touches[0].clientX);
   const onTouchEnd = () => onEnd();
   // mouse handlers (for desktop preview)
   const onMouseDown = (e: ReactMouseEvent) => {
+    if (e.button !== 0) return;
+    stopMouseTracking.current?.();
     onStart(e.clientX);
     const move = (ev: MouseEvent) => onMove(ev.clientX);
-    const up = () => {
+    const stop = () => {
       window.removeEventListener("mousemove", move);
       window.removeEventListener("mouseup", up);
+      window.removeEventListener("blur", cancel);
+      stopMouseTracking.current = null;
+    };
+    const up = () => {
+      stop();
       onEnd();
     };
+    const cancel = () => {
+      stop();
+      cancelDrag();
+    };
+    stopMouseTracking.current = stop;
     window.addEventListener("mousemove", move);
     window.addEventListener("mouseup", up);
+    window.addEventListener("blur", cancel);
   };
 
   // suppress click if we actually swiped
@@ -210,6 +241,7 @@ export const SwipeRow = ({
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
+        onTouchCancel={cancelDrag}
         onMouseDown={onMouseDown}
         onClickCapture={onClickCapture}
       >
