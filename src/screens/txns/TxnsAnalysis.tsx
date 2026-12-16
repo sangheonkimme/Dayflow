@@ -78,17 +78,34 @@ export const TxnsAnalysis = memo(function TxnsAnalysis({
                   </div>
                 </div>
                 <span className={styles.chartAxis} aria-hidden="true">
-                  {b.m === 1 || b === first
-                    ? `${b.key.slice(2, 4)}년 ${b.m}월`
-                    : `${b.m}월`}
+                  {b.m}월
                 </span>
               </li>
             );
           })}
         </ul>
+        <details className={styles.trendDetails}>
+          <summary>월별 금액 표로 보기</summary>
+          <div className={styles.tableWrap}>
+            <table aria-label="월별 수입과 지출">
+              <thead>
+                <tr><th scope="col">기간</th><th scope="col">수입</th><th scope="col">지출</th></tr>
+              </thead>
+              <tbody>
+                {trend.map((row) => (
+                  <tr key={row.key}>
+                    <th scope="row">{monthLabel(row.key)}</th>
+                    <td>{formatAmount(row.income)}</td>
+                    <td>{formatAmount(row.expense)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       </Card>
 
-      <Card as="section" heading="분류별 지출" className={styles.catCard}>
+      <Card as="section" heading="분류별 지출">
         <p className={styles.cardSub}>
           {monthLabel(month)} · 총 {formatAmount(cats.total)}
         </p>

@@ -122,3 +122,19 @@ test("예산 아래에 내 보드가 보이고 최근 거래로 키보드 이동
   await page.keyboard.press("Tab");
   await expect(main.getByRole("link", { name: "전체 거래", exact: true })).toBeFocused();
 });
+
+test("거래 분석에서 좁은 두 열과 한 열 모두 월별 금액을 확인한다", async ({ page }) => {
+  await page.goto("/dashboard/txns");
+  await page.getByRole("button", { name: "분석", exact: true }).click();
+  const toggle = page.getByText("월별 금액 표로 보기", { exact: true });
+  await toggle.focus();
+  await toggle.press("Enter");
+  const table = page.getByRole("table", { name: "월별 수입과 지출" });
+  await expect(table.getByRole("rowheader")).toHaveCount(12);
+  await expect(table.getByRole("cell")).toHaveCount(24);
+  for (const width of [1120, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(table).toBeVisible();
+    expect(await page.getByRole("main").evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+});
