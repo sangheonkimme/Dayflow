@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
 import {
   Amount,
@@ -11,11 +11,14 @@ import {
   IconButton,
   PageHeader,
   Segmented,
-  formatAmount,
 } from "@/components/ui";
 import { DOW, toLocalYmd } from "@/lib/date";
 import { useTransactions } from "@/data/transactions";
 import type { Txn, TxnDraft } from "@/types";
+import { buildTransactionsCsv, triggerDownload } from "@/lib/exportData";
+import { createTransactionIndex, monthKeyOf, monthLabel, shiftMonth } from "./summary";
+import { TxnDetail } from "./TxnDetail";
+import { TxnsAnalysis } from "./TxnsAnalysis";
 import styles from "./TxnsPage.module.css";
 
 // ============================================================
@@ -33,38 +36,6 @@ interface TxnsPageProps {
   onEditTxn?: (txn: Txn) => void;
 }
 
-// ── 월 키 helper ("YYYY-MM") ─────────────────────────────
-const monthKeyOf = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-
-function shiftMonth(key: string, delta: number): string {
-  const [y, m] = key.split("-").map(Number);
-  return monthKeyOf(new Date(y, m - 1 + delta, 1));
-}
-
-function monthLabel(key: string): string {
-  const [y, m] = key.split("-").map(Number);
-  return `${y}년 ${m}월`;
-}
-
-function sortTxns(list: readonly Txn[]): Txn[] {
-  return [...list].sort((a, b) => {
-    const d = b.date.localeCompare(a.date);
-    if (d !== 0) return d;
-    return (b.time ?? "").localeCompare(a.time ?? "");
-  });
-}
-
-function sumByType(list: readonly Txn[]) {
-  let income = 0;
-  let expense = 0;
-  for (const t of list) {
-    if (t.type === "in") income += Math.abs(t.amount);
-    else expense += Math.abs(t.amount);
-  }
-  return { income, expense };
-}
-
 function dayLabel(date: string, today: string, yesterday: string): string {
   const md = date.slice(5).replace("-", ".");
   if (date === today) return `오늘 ${md}`;
@@ -73,38 +44,48 @@ function dayLabel(date: string, today: string, yesterday: string): string {
   return `${md} ${DOW[new Date(y, m - 1, d).getDay()]}`;
 }
 
-// ── CSV 내보내기 ─────────────────────────────────────────
-function csvCell(v: string | number | undefined): string {
-  const s = v == null ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
+const TxnRow = memo(function TxnRow({
+  txn,
+  dateLabel,
+  firstOfDay,
+  selected,
+  onSelect,
+}: {
+  txn: Txn;
+  dateLabel: string;
+  firstOfDay: boolean;
+  selected: boolean;
+  onSelect: (id: Txn["id"]) => void;
+}) {
+  return (
+    <tr className={[
+      styles.row,
+      firstOfDay ? styles.dayStart : "",
+      selected ? styles.selected : "",
+    ].join(" ")}>
+      <td className={styles.cellDate}>
+        {firstOfDay ? dateLabel : <span className={styles.srOnly}>{dateLabel}</span>}
+      </td>
+      <th scope="row" className={styles.cellLabel}>
+        <button
+          type="button"
+          className={styles.rowBtn}
+          aria-pressed={selected}
+          onClick={() => onSelect(txn.id)}
+        >
+          <span className={styles.label}>{txn.label}</span>
+          {txn.note && <span className={styles.note}>{txn.note}</span>}
+        </button>
+      </th>
+      <td>{txn.cat}</td>
+      <td className={styles.cellPay}>{txn.pay}</td>
+      <td className={styles.cellAmt}>
+        <Amount value={txn.amount} type={txn.type === "in" ? "in" : "out"} />
+      </td>
+    </tr>
+  );
+});
 
-function downloadCsv(list: readonly Txn[], month: string) {
-  const head = ["날짜", "시간", "내역", "메모", "분류", "결제수단", "유형", "금액"];
-  const rows = list.map((t) => [
-    t.date,
-    t.time ?? "",
-    t.label,
-    t.note ?? "",
-    t.cat ?? "",
-    t.pay ?? "",
-    t.type === "in" ? "수입" : "지출",
-    t.type === "in" ? Math.abs(t.amount) : -Math.abs(t.amount),
-  ]);
-  const body = [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\n");
-  // 엑셀이 한글을 깨뜨리지 않도록 BOM 을 붙인다.
-  const blob = new Blob(["﻿" + body], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `dayflow-거래-${month}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
-
-// ============================================================
 function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
   const { all, upsert, remove } = useTransactions();
   const [month, setMonth] = useState(() => monthKeyOf(new Date()));
@@ -114,53 +95,40 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
   const [pay, setPay] = useState("all");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
+  const [exportError, setExportError] = useState(false);
+  const [detailError, setDetailError] = useState("");
+  const [savingMemo, setSavingMemo] = useState(false);
+  // 거래를 바꿔도 실패한 입력을 다시 열 수 있도록 목록 화면에서 보존한다.
+  const [failedMemos, setFailedMemos] = useState<Record<string, string>>({});
+  const clearFailedMemo = (id: Txn["id"]) => {
+    setFailedMemos((current) => {
+      if (!(id in current)) return current;
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+  };
   const [activeId, setActiveId] = useState<Txn["id"] | null>(null);
 
-  const monthTxns = useMemo(
-    () => sortTxns(all.filter((t) => t.date.startsWith(month))),
-    [all, month],
+  const index = useMemo(() => createTransactionIndex(all), [all]);
+  const monthTxns = index.monthRows(month);
+  const totals = index.totals(month);
+  const query = q.trim().toLowerCase();
+  const filtered = useMemo(
+    () => index.filter(month, { type, cat, pay, query }),
+    [index, month, type, cat, pay, query],
   );
-  const totals = useMemo(() => sumByType(monthTxns), [monthTxns]);
-
-  const allCats = useMemo(
-    () =>
-      Array.from(
-        new Set(all.map((t) => t.cat).filter((c): c is string => !!c)),
-      ).sort((a, b) => a.localeCompare(b, "ko")),
-    [all],
-  );
-  const allPays = useMemo(
-    () =>
-      Array.from(
-        new Set(all.map((t) => t.pay).filter((p): p is string => !!p)),
-      ).sort((a, b) => a.localeCompare(b, "ko")),
-    [all],
-  );
-
-  const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return monthTxns.filter((t) => {
-      if (type !== "all" && t.type !== type) return false;
-      if (cat !== "all" && t.cat !== cat) return false;
-      if (pay !== "all" && t.pay !== pay) return false;
-      if (needle) {
-        const hay = [t.label, t.note, t.memo, t.cat, t.pay]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        if (!hay.includes(needle)) return false;
-      }
-      return true;
-    });
-  }, [monthTxns, q, type, cat, pay]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const curPage = Math.min(page, pageCount - 1);
   const pageStart = curPage * PAGE_SIZE;
-  const pageItems = filtered.slice(pageStart, pageStart + PAGE_SIZE);
+  const pageItems = useMemo(
+    () => filtered.slice(pageStart, pageStart + PAGE_SIZE),
+    [filtered, pageStart],
+  );
 
   const active =
-    (activeId != null && filtered.find((t) => t.id === activeId)) ||
+    (activeId != null && pageItems.find((t) => t.id === activeId)) ||
     pageItems[0] ||
     null;
 
@@ -172,20 +140,40 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
     resetPage();
   };
 
+  const downloadCsv = () => {
+    setExportError(false);
+    try {
+      triggerDownload(`dayflow-거래-${month}.csv`, buildTransactionsCsv(filtered, "monthly"), "text/csv");
+    } catch {
+      setExportError(true);
+    }
+  };
+
   const now = new Date();
   const today = toLocalYmd(now);
   const yesterday = toLocalYmd(
     new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1),
   );
 
+  const pageRows = useMemo(() => {
+    let dateLabel = "";
+    return pageItems.map((txn, i) => {
+      const firstOfDay = i === 0 || pageItems[i - 1].date !== txn.date;
+      if (firstOfDay) dateLabel = dayLabel(txn.date, today, yesterday);
+      return { txn, dateLabel, firstOfDay };
+    });
+  }, [pageItems, today, yesterday]);
+
   return (
     <div data-screen-label="07 거래" className={styles.page}>
+      {exportError && <p role="alert">CSV 파일을 내려받지 못했어요. 다시 시도해 주세요.</p>}
+      {detailError && <p role="alert">{detailError}</p>}
       <PageHeader
         title="거래"
         actions={
           <>
             <Button
-              onClick={() => downloadCsv(filtered, month)}
+              onClick={downloadCsv}
               disabled={filtered.length === 0}
             >
               <Icon name="download" size={16} />
@@ -277,7 +265,7 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
                 }}
               >
                 <option value="all">분류 전체</option>
-                {allCats.map((c) => (
+                {index.categories.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
@@ -293,7 +281,7 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
                 }}
               >
                 <option value="all">결제수단 전체</option>
-                {allPays.map((p) => (
+                {index.payments.map((p) => (
                   <option key={p} value={p}>
                     {p}
                   </option>
@@ -373,56 +361,16 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
                         </tr>
                       </thead>
                       <tbody>
-                        {pageItems.map((t, i) => {
-                          const firstOfDay =
-                            i === 0 || pageItems[i - 1].date !== t.date;
-                          const selected = active?.id === t.id;
-                          return (
-                            <tr
-                              key={t.id}
-                              className={[
-                                styles.row,
-                                firstOfDay ? styles.dayStart : "",
-                                selected ? styles.selected : "",
-                              ].join(" ")}
-                            >
-                              <td className={styles.cellDate}>
-                                {firstOfDay ? (
-                                  dayLabel(t.date, today, yesterday)
-                                ) : (
-                                  <span className={styles.srOnly}>
-                                    {dayLabel(t.date, today, yesterday)}
-                                  </span>
-                                )}
-                              </td>
-                              <th scope="row" className={styles.cellLabel}>
-                                <button
-                                  type="button"
-                                  className={styles.rowBtn}
-                                  aria-pressed={selected}
-                                  onClick={() => setActiveId(t.id)}
-                                >
-                                  <span className={styles.label}>
-                                    {t.label}
-                                  </span>
-                                  {t.note && (
-                                    <span className={styles.note}>
-                                      {t.note}
-                                    </span>
-                                  )}
-                                </button>
-                              </th>
-                              <td>{t.cat}</td>
-                              <td className={styles.cellPay}>{t.pay}</td>
-                              <td className={styles.cellAmt}>
-                                <Amount
-                                  value={t.amount}
-                                  type={t.type === "in" ? "in" : "out"}
-                                />
-                              </td>
-                            </tr>
-                          );
-                        })}
+                        {pageRows.map(({ txn, dateLabel, firstOfDay }) => (
+                          <TxnRow
+                            key={txn.id}
+                            txn={txn}
+                            dateLabel={dateLabel}
+                            firstOfDay={firstOfDay}
+                            selected={active?.id === txn.id}
+                            onSelect={setActiveId}
+                          />
+                        ))}
                       </tbody>
                     </table>
                   </div>
@@ -459,297 +407,39 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
               txn={active}
               onAdd={onAdd}
               onEdit={onEditTxn}
-              onSaveMemo={(t, memo) => upsert({ ...t, memo })}
-              onDelete={(t) => {
-                setActiveId(null);
-                return remove(t.id);
+              savingMemo={savingMemo}
+              failedMemo={active ? failedMemos[active.id] : undefined}
+              onSaveMemo={async (t, memo) => {
+                setDetailError("");
+                setSavingMemo(true);
+                try {
+                  await upsert({ ...t, memo, note: memo });
+                  clearFailedMemo(t.id);
+                  return true;
+                } catch {
+                  setFailedMemos((drafts) => ({ ...drafts, [t.id]: memo }));
+                  setDetailError(`${t.label} 메모를 저장하지 못했어요. 다시 시도해 주세요.`);
+                  return false;
+                } finally {
+                  setSavingMemo(false);
+                }
+              }}
+              onDelete={async (t) => {
+                setDetailError("");
+                try {
+                  await remove(t.id);
+                  clearFailedMemo(t.id);
+                  setActiveId((current) => current === t.id ? null : current);
+                } catch {
+                  setDetailError(`${t.label} 거래를 삭제하지 못했어요. 다시 시도해 주세요.`);
+                }
               }}
             />
           </div>
         </>
       ) : (
-        <TxnsAnalysis all={all} month={month} monthTxns={monthTxns} />
+        <TxnsAnalysis index={index} month={month} />
       )}
-    </div>
-  );
-}
-
-// ============================================================
-// 상세 패널 — 선택한 거래 (복제 · 삭제 · 수정 · 메모)
-// ============================================================
-interface TxnDetailProps {
-  txn: Txn | null;
-  onAdd?: (prefill?: TxnDraft) => void;
-  onEdit?: (txn: Txn) => void;
-  onSaveMemo: (txn: Txn, memo: string) => unknown;
-  onDelete: (txn: Txn) => unknown;
-}
-
-function TxnDetail({
-  txn,
-  onAdd,
-  onEdit,
-  onSaveMemo,
-  onDelete,
-}: TxnDetailProps) {
-  const [memo, setMemo] = useState(txn?.memo ?? "");
-  const [confirmDel, setConfirmDel] = useState(false);
-
-  if (!txn) {
-    return (
-      <Card as="aside" className={styles.detail} aria-label="선택한 거래">
-        <EmptyState compact title="거래를 고르면 자세히 보여요" />
-      </Card>
-    );
-  }
-
-  const isIn = txn.type === "in";
-
-  return (
-    <Card as="aside" className={styles.detail} aria-label="선택한 거래">
-      <div className={styles.detailHead}>
-        <span className={styles.detailName}>
-          {txn.label}
-          {txn.note ? ` · ${txn.note}` : ""}
-        </span>
-        <Amount
-          value={txn.amount}
-          type={isIn ? "in" : "out"}
-          size="2xl"
-          className={styles.detailAmt}
-        />
-      </div>
-
-      <dl className={styles.detailRows}>
-        <dt>일시</dt>
-        <dd>
-          {txn.date.replace(/-/g, ".")}
-          {txn.time ? ` ${txn.time}` : ""}
-        </dd>
-        <dt>유형</dt>
-        <dd>{isIn ? "수입" : "지출"}</dd>
-        <dt>분류</dt>
-        <dd>{txn.cat || "—"}</dd>
-        <dt>결제수단</dt>
-        <dd>{txn.pay || "—"}</dd>
-        {!isIn && (
-          <>
-            <dt>고정/변동</dt>
-            <dd>{txn.pay === "자동이체" ? "고정 지출" : "변동 지출"}</dd>
-          </>
-        )}
-      </dl>
-
-      <Field label="메모">
-        <textarea
-          rows={3}
-          value={memo}
-          placeholder="이 거래에 남길 말"
-          onChange={(e) => setMemo(e.target.value)}
-          onBlur={() => {
-            if (memo !== (txn.memo ?? "")) onSaveMemo(txn, memo);
-          }}
-        />
-      </Field>
-
-      {confirmDel ? (
-        <div className={styles.detailActions} role="group" aria-label="삭제 확인">
-          <span className={styles.confirmText}>정말 삭제할까요?</span>
-          <Button size="sm" onClick={() => setConfirmDel(false)}>
-            아니요
-          </Button>
-          <Button
-            size="sm"
-            variant="danger"
-            onClick={() => {
-              setConfirmDel(false);
-              void onDelete(txn);
-            }}
-          >
-            삭제
-          </Button>
-        </div>
-      ) : (
-        <div className={styles.detailActions}>
-          <Button
-            onClick={() =>
-              onAdd?.({
-                ...txn,
-                id: undefined,
-                date: toLocalYmd(new Date()),
-                label: `${txn.label} (복제)`,
-              })
-            }
-          >
-            <Icon name="copy" size={16} />
-            복제
-          </Button>
-          <Button variant="danger" onClick={() => setConfirmDel(true)}>
-            <Icon name="trash" size={16} />
-            삭제
-          </Button>
-          <Button
-            variant="primary"
-            className={styles.pushRight}
-            onClick={() => onEdit?.(txn)}
-          >
-            <Icon name="edit" size={16} />
-            수정
-          </Button>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-// ============================================================
-// 분석 탭 — 월별 추이(선택한 달까지 12개월) + 분류별 지출(선택한 달)
-// ============================================================
-const MAN = 10_000;
-
-function TxnsAnalysis({
-  all,
-  month,
-  monthTxns,
-}: {
-  all: readonly Txn[];
-  month: string;
-  monthTxns: readonly Txn[];
-}) {
-  const trend = useMemo(() => {
-    const buckets = Array.from({ length: 12 }, (_, i) => {
-      const key = shiftMonth(month, i - 11);
-      return { key, m: Number(key.slice(5)), income: 0, expense: 0 };
-    });
-    const byKey = new Map(buckets.map((b) => [b.key, b]));
-    for (const t of all) {
-      const b = byKey.get(t.date.slice(0, 7));
-      if (!b) continue;
-      if (t.type === "in") b.income += Math.abs(t.amount);
-      else b.expense += Math.abs(t.amount);
-    }
-    return buckets;
-  }, [all, month]);
-
-  const maxV = Math.max(1, ...trend.flatMap((b) => [b.income, b.expense]));
-
-  const cats = useMemo(() => {
-    const byCat = new Map<string, number>();
-    let total = 0;
-    for (const t of monthTxns) {
-      if (t.type === "in") continue;
-      const c = t.cat || "기타";
-      const amt = Math.abs(t.amount);
-      byCat.set(c, (byCat.get(c) ?? 0) + amt);
-      total += amt;
-    }
-    const rows = [...byCat.entries()]
-      .map(([name, amount]) => ({
-        name,
-        amount,
-        pct: total > 0 ? (amount / total) * 100 : 0,
-      }))
-      .sort((a, b) => b.amount - a.amount);
-    return { rows, total };
-  }, [monthTxns]);
-
-  const maxCat = cats.rows[0]?.amount ?? 1;
-  const first = trend[0];
-  const rangeLabel = `${monthLabel(first.key)} – ${monthLabel(month)}`;
-
-  return (
-    <div className={styles.analysis}>
-      <Card
-        as="section"
-        heading="월별 추이"
-        className={styles.trendCard}
-        actions={
-          <div className={styles.legend} aria-hidden="true">
-            <span className={styles.legendItem}>
-              <span className={`${styles.swatch} ${styles.swatchIn}`} />
-              수입
-            </span>
-            <span className={styles.legendItem}>
-              <span className={`${styles.swatch} ${styles.swatchOut}`} />
-              지출
-            </span>
-          </div>
-        }
-      >
-        <p className={styles.cardSub}>{rangeLabel} · 단위 만원</p>
-        <ul className={styles.chart}>
-          {trend.map((b) => {
-            const isCur = b.key === month;
-            const inMan = Math.round(b.income / MAN);
-            const outMan = Math.round(b.expense / MAN);
-            return (
-              <li
-                key={b.key}
-                className={`${styles.chartCol} ${isCur ? styles.chartCur : ""}`}
-              >
-                <span className={styles.srOnly}>
-                  {monthLabel(b.key)} 수입 {formatAmount(b.income)}, 지출{" "}
-                  {formatAmount(b.expense)}
-                </span>
-                <div className={styles.chartBars} aria-hidden="true">
-                  <div className={styles.barSlot}>
-                    {inMan > 0 && (
-                      <span className={styles.barValue}>
-                        {inMan.toLocaleString("ko-KR")}
-                      </span>
-                    )}
-                    <span
-                      className={`${styles.bar} ${styles.barIn}`}
-                      style={{ height: `${(b.income / maxV) * 100}%` }}
-                    />
-                  </div>
-                  <div className={styles.barSlot}>
-                    {outMan > 0 && (
-                      <span className={styles.barValue}>
-                        {outMan.toLocaleString("ko-KR")}
-                      </span>
-                    )}
-                    <span
-                      className={`${styles.bar} ${styles.barOut}`}
-                      style={{ height: `${(b.expense / maxV) * 100}%` }}
-                    />
-                  </div>
-                </div>
-                <span className={styles.chartAxis} aria-hidden="true">
-                  {b.m === 1 || b === first
-                    ? `${b.key.slice(2, 4)}년 ${b.m}월`
-                    : `${b.m}월`}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
-
-      <Card as="section" heading="분류별 지출" className={styles.catCard}>
-        <p className={styles.cardSub}>
-          {monthLabel(month)} · 총 {formatAmount(cats.total)}
-        </p>
-        {cats.rows.length === 0 ? (
-          <EmptyState compact title="이 달에는 지출이 없어요" />
-        ) : (
-          <ul className={styles.catList}>
-            {cats.rows.map((c) => (
-              <li key={c.name} className={styles.catRow}>
-                <span className={styles.catName}>{c.name}</span>
-                <span className={styles.catPct}>{c.pct.toFixed(1)}%</span>
-                <Amount value={c.amount} className={styles.catAmt} />
-                <span className={styles.catTrack} aria-hidden="true">
-                  <span
-                    className={styles.catFill}
-                    style={{ width: `${(c.amount / maxCat) * 100}%` }}
-                  />
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
     </div>
   );
 }
