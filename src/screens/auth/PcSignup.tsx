@@ -3,7 +3,7 @@ import { AUTH_TEXT } from "@/screens/auth/authText";
 import { GoogleIcon } from "@/screens/auth/GoogleIcon";
 import { EyeIcon } from "@/screens/auth/EyeIcon";
 import { PCField } from "@/screens/auth/PcField";
-import { PCBtn } from "@/screens/auth/PcBtn";
+import { Btn } from "@/screens/auth/Btn";
 import { BrandPanel } from "@/screens/auth/PcBrandPanel";
 import { PasswordStrength } from "@/screens/auth/PasswordStrength";
 import { AgreeCheck } from "@/screens/auth/AgreeCheck";
@@ -92,6 +92,7 @@ export const PCSignup = ({
               dark={dark}
               email={form.sentTo}
               onResend={form.resend}
+              resending={form.resending}
               resendRemaining={form.resendRemaining}
               notice={form.notice}
               error={form.error}
@@ -99,16 +100,16 @@ export const PCSignup = ({
             />
           ) : (
             <>
-              <PCBtn
+              <Btn
                 kind="google"
                 dark={dark}
-                size="lg"
+                size="large"
                 disabled={busy}
                 onClick={google.start}
               >
                 <GoogleIcon />{" "}
                 {google.pending ? t.googleRedirecting : t.google}
-              </PCBtn>
+              </Btn>
 
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                 <div
@@ -224,15 +225,15 @@ export const PCSignup = ({
                   {errorMsg}
                 </div>
               )}
-              <PCBtn
+              <Btn
                 kind="primary"
                 dark={dark}
-                size="lg"
+                size="large"
                 onClick={form.submit}
                 disabled={busy}
               >
                 {form.submitting ? t.creating : `${t.create} →`}
-              </PCBtn>
+              </Btn>
             </>
           )}
 

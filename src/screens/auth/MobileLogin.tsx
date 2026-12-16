@@ -32,7 +32,7 @@ export const LoginScreen = ({
     (callbackError ? t.loginCallbackErrors[callbackError] : null);
 
   const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void form.submit();
     }
@@ -134,29 +134,29 @@ export const LoginScreen = ({
             }}
           >
             {errorMsg}
-            {form.unconfirmed && (
-              <div style={{ marginTop: 6 }}>
-                <button
-                  type="button"
-                  onClick={form.resendConfirmation}
-                  disabled={form.resendRemaining > 0}
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: ink,
-                    background: "none",
-                    border: "none",
-                    padding: "6px 0",
-                    textDecoration: "underline",
-                    opacity: form.resendRemaining > 0 ? 0.5 : 1,
-                  }}
-                >
-                  {form.resendRemaining > 0
-                    ? t.resendIn(form.resendRemaining)
-                    : t.resendConfirm}
-                </button>
-              </div>
-            )}
+          </div>
+        )}
+        {form.unconfirmed && (
+          <div style={{ marginTop: 6 }}>
+            <button
+              type="button"
+              onClick={form.resendConfirmation}
+              disabled={form.resending || form.resendRemaining > 0}
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                color: ink,
+                background: "none",
+                border: "none",
+                padding: "6px 0",
+                textDecoration: "underline",
+                opacity: form.resendRemaining > 0 ? 0.5 : 1,
+              }}
+            >
+              {form.resending ? t.resending : form.resendRemaining > 0
+                ? t.resendIn(form.resendRemaining)
+                : t.resendConfirm}
+            </button>
           </div>
         )}
         {form.notice && (

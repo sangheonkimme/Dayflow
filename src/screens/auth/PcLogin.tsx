@@ -3,7 +3,7 @@ import { AUTH_TEXT } from "@/screens/auth/authText";
 import { GoogleIcon } from "@/screens/auth/GoogleIcon";
 import { EyeIcon } from "@/screens/auth/EyeIcon";
 import { PCField } from "@/screens/auth/PcField";
-import { PCBtn } from "@/screens/auth/PcBtn";
+import { Btn } from "@/screens/auth/Btn";
 import { BrandPanel } from "@/screens/auth/PcBrandPanel";
 import type { AuthScreenProps } from "@/screens/auth/authRoute";
 import {
@@ -26,7 +26,7 @@ export const PCLogin = ({
   const busy = form.submitting || google.pending;
 
   const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void form.submit();
     }
@@ -98,15 +98,15 @@ export const PCLogin = ({
             </p>
           </div>
 
-          <PCBtn
+          <Btn
             kind="google"
             dark={dark}
-            size="lg"
+            size="large"
             disabled={busy}
             onClick={google.start}
           >
             <GoogleIcon /> {google.pending ? t.googleRedirecting : t.google}
-          </PCBtn>
+          </Btn>
 
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <div
@@ -232,30 +232,30 @@ export const PCLogin = ({
               }}
             >
               {errorMsg}
-              {form.unconfirmed && (
-                <div style={{ marginTop: 6 }}>
-                  <button
-                    type="button"
-                    onClick={form.resendConfirmation}
-                    disabled={form.resendRemaining > 0}
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 700,
-                      color: ink,
-                      background: "none",
-                      border: "none",
-                      padding: 0,
-                      textDecoration: "underline",
-                      cursor: form.resendRemaining > 0 ? "default" : "pointer",
-                      opacity: form.resendRemaining > 0 ? 0.5 : 1,
-                    }}
-                  >
-                    {form.resendRemaining > 0
-                      ? t.resendIn(form.resendRemaining)
-                      : t.resendConfirm}
-                  </button>
-                </div>
-              )}
+            </div>
+          )}
+          {form.unconfirmed && (
+            <div style={{ marginTop: 6 }}>
+              <button
+                type="button"
+                onClick={form.resendConfirmation}
+                disabled={form.resending || form.resendRemaining > 0}
+                style={{
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: ink,
+                  background: "none",
+                  border: "none",
+                  padding: 0,
+                  textDecoration: "underline",
+                  cursor: form.resendRemaining > 0 ? "default" : "pointer",
+                  opacity: form.resendRemaining > 0 ? 0.5 : 1,
+                }}
+              >
+                {form.resending ? t.resending : form.resendRemaining > 0
+                  ? t.resendIn(form.resendRemaining)
+                  : t.resendConfirm}
+              </button>
             </div>
           )}
           {form.notice && (
@@ -271,15 +271,15 @@ export const PCLogin = ({
               {form.notice}
             </div>
           )}
-          <PCBtn
+          <Btn
             kind="primary"
             dark={dark}
-            size="lg"
+            size="large"
             onClick={form.submit}
             disabled={!form.canSubmit || google.pending}
           >
             {form.submitting ? t.signingIn : `${t.signin} →`}
-          </PCBtn>
+          </Btn>
 
           <div style={{ textAlign: "center", paddingTop: 8 }}>
             <span style={{ fontSize: 14, color: mute }}>

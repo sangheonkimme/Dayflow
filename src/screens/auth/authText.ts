@@ -43,6 +43,7 @@ export const AUTH_TEXT = {
     signupSentSub:
       "받은 편지함에서 인증 링크를 누르면 가입이 끝나요. 링크는 지금 이 브라우저에서 열어 주세요.",
     resendConfirm: "인증 메일 다시 보내기",
+    resending: "메일 보내는 중…",
     resent: "메일을 다시 보냈어요",
     resendIn: (s: number) => `${s}초 뒤에 다시 보낼 수 있어요`,
     goLogin: "로그인하러 가기",
@@ -94,6 +95,7 @@ export const AUTH_TEXT = {
       other_browser:
         "이 브라우저에서는 링크를 이어서 처리할 수 없어요. 이메일과 비밀번호로 로그인해 주세요.",
       auth_failed: "로그인을 마치지 못했어요. 다시 시도해 주세요.",
+      recovery_unavailable: "지금은 비밀번호 재설정을 사용할 수 없어요.",
     } satisfies Record<AuthCallbackError, string>,
     forgotCallbackErrors: {
       link_expired:
@@ -101,6 +103,7 @@ export const AUTH_TEXT = {
       other_browser:
         "재설정을 요청한 브라우저가 아닌 곳에서 링크를 열었어요. 요청했던 브라우저에서 메일 링크를 열거나, 여기서 새 링크를 받아 주세요.",
       auth_failed: "재설정 링크를 확인하지 못했어요. 새 링크를 받아 주세요.",
+      recovery_unavailable: "지금은 비밀번호 재설정을 사용할 수 없어요.",
     } satisfies Record<AuthCallbackError, string>,
   },
   en: {
@@ -140,6 +143,7 @@ export const AUTH_TEXT = {
     signupSentSub:
       "Tap the link in the email to finish signing up. Open it in this browser.",
     resendConfirm: "Resend confirmation email",
+    resending: "Sending email…",
     resent: "Email sent again",
     resendIn: (s: number) => `You can resend in ${s}s`,
     goLogin: "Go to sign in",
@@ -187,6 +191,7 @@ export const AUTH_TEXT = {
       other_browser:
         "This browser can't finish that link. Sign in with your email and password.",
       auth_failed: "We couldn't finish signing you in. Please try again.",
+      recovery_unavailable: "Password reset is currently unavailable.",
     } satisfies Record<AuthCallbackError, string>,
     forgotCallbackErrors: {
       link_expired:
@@ -194,6 +199,7 @@ export const AUTH_TEXT = {
       other_browser:
         "The link was opened in a different browser. Open it where you requested it, or request a new link here.",
       auth_failed: "We couldn't verify the reset link. Request a new one.",
+      recovery_unavailable: "Password reset is currently unavailable.",
     } satisfies Record<AuthCallbackError, string>,
   },
 };

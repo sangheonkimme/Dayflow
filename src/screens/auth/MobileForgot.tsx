@@ -47,7 +47,7 @@ function MobileRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProp
   const step = req.sentTo ? 1 : 0;
 
   const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void req.send();
     }
@@ -197,14 +197,14 @@ function MobileRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProp
 }
 
 // ─────────── 새 비밀번호 → 완료 ───────────
-function MobileReset({ lang = "ko", dark = false, onSwitch, onDone }: ForgotScreenProps) {
+function MobileReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmail = null }: ForgotScreenProps) {
   const t = AUTH_TEXT[lang];
-  const f = useNewPasswordForm();
+  const f = useNewPasswordForm(recoveryEmail);
   const [showPwd, setShowPwd] = useState(false);
   const { ink, mute } = palette(dark);
 
   const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void f.submit();
     }
@@ -217,12 +217,6 @@ function MobileReset({ lang = "ko", dark = false, onSwitch, onDone }: ForgotScre
       backLabel={t.fpBackToLogin}
       onBack={f.phase === "invalid" ? () => onSwitch?.("login") : undefined}
     >
-      {f.phase === "checking" && (
-        <p role="status" style={{ fontSize: 14, color: mute, textAlign: "center", marginTop: 40 }}>
-          {t.fpChecking}
-        </p>
-      )}
-
       {f.phase === "invalid" && (
         <>
           <div style={{ marginTop: 12 }}>

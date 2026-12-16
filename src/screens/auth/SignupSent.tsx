@@ -7,6 +7,7 @@ export const SignupSent = ({
   dark,
   email,
   onResend,
+  resending,
   resendRemaining,
   notice,
   error,
@@ -16,6 +17,7 @@ export const SignupSent = ({
   dark?: boolean;
   email: string;
   onResend: () => void;
+  resending: boolean;
   resendRemaining: number;
   notice: string | null;
   error: string | null;
@@ -76,9 +78,9 @@ export const SignupSent = ({
           kind="ghost"
           dark={dark}
           onClick={onResend}
-          disabled={resendRemaining > 0}
+          disabled={resending || resendRemaining > 0}
         >
-          {resendRemaining > 0 ? t.resendIn(resendRemaining) : t.resendConfirm}
+          {resending ? t.resending : resendRemaining > 0 ? t.resendIn(resendRemaining) : t.resendConfirm}
         </Btn>
       </div>
       <p style={{ fontSize: 12, color: mute, margin: 0, lineHeight: 1.5 }}>

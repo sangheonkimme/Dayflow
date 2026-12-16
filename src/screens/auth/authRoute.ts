@@ -10,6 +10,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { usePreferences } from "@/data/preferences";
+import { authNextFromSearch, authPathWithNext } from "@/lib/auth/flow";
 import type { AuthLang } from "@/screens/auth/authText";
 
 export type AuthView = "login" | "signup" | "forgot";
@@ -39,7 +40,7 @@ export function useAuthScreen() {
   const isMobile = useMediaQuery("(max-width: 768px)");
   const [tweaks] = usePreferences();
   const onSwitch = useCallback(
-    (view: AuthView) => router.push(AUTH_ROUTES[view]),
+    (view: AuthView) => router.push(authPathWithNext(AUTH_ROUTES[view], authNextFromSearch(window.location.search))),
     [router],
   );
   return { router, hydrated, isMobile, dark: !!tweaks.dark, onSwitch };

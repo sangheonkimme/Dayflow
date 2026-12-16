@@ -19,6 +19,7 @@ export interface ForgotScreenProps extends AuthScreenProps {
   mode: "request" | "reset";
   /** 재설정 완료 후 이동 (라우트가 대시보드로 보낸다) */
   onDone?: () => void;
+  recoveryEmail?: string | null;
 }
 
 export const PCForgot = (props: ForgotScreenProps) =>
@@ -50,7 +51,7 @@ function PcRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProps) {
     req.error ?? (callbackError ? t.forgotCallbackErrors[callbackError] : null);
 
   const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void req.send();
     }
@@ -147,14 +148,14 @@ function PcRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProps) {
 }
 
 // ─────────── 3·4단계: 새 비밀번호 ───────────
-function PcReset({ lang = "ko", dark = false, onSwitch, onDone }: ForgotScreenProps) {
+function PcReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmail = null }: ForgotScreenProps) {
   const t = AUTH_TEXT[lang];
-  const f = useNewPasswordForm();
+  const f = useNewPasswordForm(recoveryEmail);
   const [showPwd, setShowPwd] = useState(false);
   const { ink, mute } = palette(dark);
 
   const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void f.submit();
     }
@@ -167,12 +168,6 @@ function PcReset({ lang = "ko", dark = false, onSwitch, onDone }: ForgotScreenPr
       step={f.phase === "done" ? 3 : 2}
       onBackToLogin={f.phase === "invalid" ? () => onSwitch?.("login") : undefined}
     >
-      {f.phase === "checking" && (
-        <p role="status" style={{ fontSize: 14, color: mute, textAlign: "center" }}>
-          {t.fpChecking}
-        </p>
-      )}
-
       {f.phase === "invalid" && (
         <>
           <IconTile dark={dark} glyph="⏳" />

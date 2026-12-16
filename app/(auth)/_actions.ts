@@ -16,9 +16,9 @@ import { createClient } from "@/lib/supabase/server";
 import { authErrorMessage } from "@/lib/auth/errors";
 import {
   authCallbackUrl,
-  RESET_PASSWORD_PATH,
   safeNextPath,
 } from "@/lib/auth/flow";
+import { sendPasswordRecoveryEmail } from "@/lib/auth/recovery-actions";
 import { getSiteUrl } from "@/lib/site-url";
 
 /** 메일 링크가 돌아올 origin. 요청 헤더 우선(프리뷰·로컬), 없으면 사이트 기본 URL. */
@@ -84,17 +84,8 @@ export async function sendPasswordResetAction(
   formData: FormData,
 ): Promise<AuthActionState> {
   const email = String(formData.get("email") ?? "").trim();
-  if (!email.includes("@")) {
-    return { ok: false, message: "이메일 형식을 확인해 주세요." };
-  }
-
-  const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: authCallbackUrl(await requestOrigin(), RESET_PASSWORD_PATH),
-  });
-  if (error) return { ok: false, message: authErrorMessage(error) };
-
-  return { ok: true, message: "재설정 안내 메일을 보냈어요." };
+  const result = await sendPasswordRecoveryEmail(email, String(formData.get("next") ?? ""));
+  return result.ok ? { ok: true, message: "재설정 안내 메일을 보냈어요." } : result;
 }
 
 export async function signOutAction() {

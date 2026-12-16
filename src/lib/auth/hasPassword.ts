@@ -41,12 +41,16 @@ export function toAuthMethods(
  */
 export async function fetchAuthMethods(): Promise<AuthMethods> {
   if (!supabase) return { hasPassword: true, providers: [EMAIL_PROVIDER] };
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) {
-    // 조회 실패 시엔 보수적으로 비번 재인증을 요구한다.
-    return { hasPassword: true, providers: [] };
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    if (!error && data.user) {
+      const methods = toAuthMethods(data.user.identities);
+      if (methods.providers.length > 0) return methods;
+    }
+  } catch {
+    // 조회 실패 시엔 보수적으로 비밀번호 재인증을 요구한다.
   }
-  return toAuthMethods(data.user.identities);
+  return { hasPassword: true, providers: [] };
 }
 
 export interface AuthMethodsView extends AuthMethods {

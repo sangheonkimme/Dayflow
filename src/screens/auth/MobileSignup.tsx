@@ -61,6 +61,7 @@ export const SignupScreen = ({
           dark={dark}
           email={form.sentTo}
           onResend={form.resend}
+          resending={form.resending}
           resendRemaining={form.resendRemaining}
           notice={form.notice}
           error={form.error}
