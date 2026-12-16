@@ -228,6 +228,7 @@ Vercel 프로젝트 환경 변수에 `NEXT_PUBLIC_SUPABASE_*` 와 결제 키를 
 작업 규칙은 [`CLAUDE.md`](./CLAUDE.md), 상세는 `docs/` 참고:
 
 - `docs/redesign-2026-12.md` — UI 스펙(토큰 · 공용 컴포넌트 · 화면별 규칙 · 진행 상황)
+- [프론트엔드 구조와 UI 품질 점검](./docs/frontend-ui-audit.md) — 화면별 변경, 초기 리소스 비교, 공개 전 확인 항목
 - `docs/supabase-plan.md` / `docs/schema-alignment.md` — DB 스키마 · 도메인 매핑
 - `docs/supabase-e2e-checklist.md` — Supabase 연동 수동 점검표
 - `docs/monetization-plan.md` — 수익화 기획

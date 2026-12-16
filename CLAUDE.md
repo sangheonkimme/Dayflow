@@ -140,6 +140,7 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 
 ## Commit message convention
 
+- 작업 단위마다 검증 결과를 확인하고 관련 파일만 묶어 로컬 커밋한다. 푸시와 배포는 별도 요청이 있을 때 진행한다.
 - **본문은 한국어.** Conventional Commits 접두사(`feat:`, `fix:`, `chore:`, `refactor:`, `docs:` 등)는 영어. 예: `fix(subs): 구독 수정·삭제가 저장되지 않던 문제 수정`.
 - `Co-Authored-By` / `🤖 Generated with` 풋터 추가 안 함 (전역 룰).
 
