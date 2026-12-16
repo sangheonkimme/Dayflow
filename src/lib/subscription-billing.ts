@@ -1,12 +1,5 @@
 import type { Subscription } from "@/types";
 
-/** 연 결제의 결제 월(1~12). `next`("MM.DD")에서 읽는다. 모르면 undefined. */
-export function billingMonth(
-  sub: Pick<Subscription, "cycle" | "next">,
-): number | undefined {
-  return sub.cycle === "년" ? parseBillingNext(sub.next)?.month : undefined;
-}
-
 type BillingFields = Pick<Subscription, "cycle" | "day" | "next">;
 
 function parseBillingNext(next?: string) {

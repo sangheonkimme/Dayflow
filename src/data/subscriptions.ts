@@ -186,6 +186,13 @@ export const SUB_CATEGORY_OPTIONS = SUBS_CATEGORIES.filter(
   (c) => c.id !== "all",
 );
 
+/** 기존 분류가 기본 목록에서 사라져도 수정 폼에 선택 상태를 표시한다. */
+export function subscriptionCategoryOptions(current: string) {
+  return SUB_CATEGORY_OPTIONS.some((option) => option.id === current)
+    ? SUB_CATEGORY_OPTIONS
+    : [{ id: current, label: current, color: "var(--sunken)" }, ...SUB_CATEGORY_OPTIONS];
+}
+
 export function subscriptionInitial(
   sub: Pick<Subscription, "initial" | "name">,
 ): string {
@@ -193,7 +200,7 @@ export function subscriptionInitial(
   return (sub.name?.[0] ?? "?").toUpperCase();
 }
 
-export { billingMonth, daysUntilBilling, formatBillingRule, nextBillingDate } from "@/lib/subscription-billing";
+export { daysUntilBilling, formatBillingRule, nextBillingDate } from "@/lib/subscription-billing";
 
 export function formatStarted(sub: Pick<Subscription, "started">): string {
   return sub.started ?? "—";

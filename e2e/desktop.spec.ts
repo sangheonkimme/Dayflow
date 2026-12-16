@@ -138,3 +138,19 @@ test("거래 분석에서 좁은 두 열과 한 열 모두 월별 금액을 확�
     expect(await page.getByRole("main").evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   }
 });
+
+test("PC 구독 금액이 12자리를 넘으면 원래 입력을 유지한 채 제출을 막는다", async ({ page }) => {
+  await page.goto("/dashboard/subs");
+  await page.getByRole("button", { name: "구독 추가", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "구독", exact: true });
+  await dialog.getByLabel("서비스 이름").fill("입력 검사");
+  const amount = dialog.getByLabel("금액", { exact: true });
+  const value = "900719925474099312345";
+  await amount.fill(value);
+  await dialog.getByRole("button", { name: "추가하기", exact: true }).click();
+  await expect(amount).toHaveValue(value);
+  await expect(amount).toHaveAccessibleDescription("금액은 12자리까지 입력할 수 있어요.");
+  await amount.fill("12000");
+  await expect(amount).toHaveValue("12,000");
+  await expect(amount).not.toHaveAttribute("aria-invalid", "true");
+});

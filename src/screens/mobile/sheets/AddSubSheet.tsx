@@ -3,10 +3,11 @@ import { useId, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Chip, Field, Segmented } from "@/components/ui";
 import {
   SUB_CATEGORY_OPTIONS,
+  subscriptionCategoryOptions,
   useSubscriptions,
 } from "@/data/subscriptions";
 import { billingRule } from "@/lib/subscription-billing";
-import { txnAmountError } from "@/lib/txn-parse";
+import { useSubscriptionPrice } from "@/hooks/useSubscriptionPrice";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
 import { SheetFormActions } from "@/screens/mobile/sheets/SheetFormActions";
 import { DELETE_FAILED, SAVE_FAILED, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
@@ -38,9 +39,6 @@ const PRESETS: ReadonlyArray<{ name: string; price: number; cat: string }> = [
 ];
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
-const digits = (v: string) => v.replace(/[^\d]/g, "").replace(/^0+(?=\d)/, "");
-const withCommas = (v: string) =>
-  !v || txnAmountError(Number(v)) ? v : Number(v).toLocaleString("ko-KR");
 
 export interface AddSubSheetProps {
   open: boolean;
@@ -59,7 +57,7 @@ export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
   const billing = editing && billingRule(editing);
 
   const [name, setName] = useState(editing?.name ?? "");
-  const [price, setPrice] = useState(editing ? String(editing.price) : "");
+  const { amount: price, formatted, error: invalidPrice, setPrice } = useSubscriptionPrice(editing?.price);
   const [cycle, setCycle] = useState<SubCycle>(editing?.cycle ?? "월");
   const [day, setDay] = useState(billing?.day ?? today.getDate());
   const [month, setMonth] = useState(billing?.month ?? today.getMonth() + 1);
@@ -69,16 +67,11 @@ export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
   const [nameError, setNameError] = useState("");
   const [priceError, setPriceError] = useState("");
 
-  // 목록에 없는 예전 분류도 잃지 않게 앞에 붙인다.
-  const cats = SUB_CATEGORY_OPTIONS.some((c) => c.id === cat)
-    ? SUB_CATEGORY_OPTIONS
-    : [{ id: cat, label: cat, color: "var(--sunken)" }, ...SUB_CATEGORY_OPTIONS];
+  const cats = subscriptionCategoryOptions(cat);
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const n = name.trim();
-    const p = Number(price);
-    const invalidPrice = txnAmountError(p);
     setNameError(n ? "" : "서비스 이름을 적어 주세요");
     setPriceError(invalidPrice);
     if (!n || invalidPrice) return;
@@ -89,7 +82,7 @@ export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
         upsert({
           ...editing,
           name: n,
-          price: p,
+          price,
           cycle,
           day,
           next: cycle === "년" ? `${pad2(month)}.${pad2(day)}` : undefined,
@@ -172,9 +165,9 @@ export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
             autoComplete="off"
             enterKeyHint="done"
             placeholder="0"
-            value={withCommas(price)}
+            value={formatted}
             onChange={(e) => {
-              setPrice(digits(e.target.value));
+              setPrice(e.target.value);
               if (priceError) setPriceError("");
             }}
           />

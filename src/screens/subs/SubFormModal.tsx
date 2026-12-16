@@ -1,4 +1,6 @@
 import { useId, useState } from "react";
+import { billingRule } from "@/lib/subscription-billing";
+import { useSubscriptionPrice } from "@/hooks/useSubscriptionPrice";
 import { Modal } from "@/components/Modal";
 import {
   DELETE_FAILED,
@@ -10,8 +12,7 @@ import {
 import { Amount, Chip, Field, Segmented } from "@/components/ui";
 import form from "@/components/ModalForm.module.css";
 import {
-  SUB_CATEGORY_OPTIONS,
-  billingMonth,
+  subscriptionCategoryOptions,
   subscriptionColor,
   useSubscriptions,
 } from "@/data/subscriptions";
@@ -49,21 +50,19 @@ export function SubFormModal({ sub, onClose }: SubFormModalProps) {
   const formId = useId();
 
   const [name, setName] = useState(sub?.name ?? "");
-  const [price, setPrice] = useState(sub ? String(sub.price) : "");
+  const { amount: priceNum, formatted, error: invalidPrice, setPrice } = useSubscriptionPrice(sub?.price);
   const [cycle, setCycle] = useState<SubCycle>(sub?.cycle ?? "월");
-  const [day, setDay] = useState(sub?.day ?? today.getDate());
-  const [month, setMonth] = useState(
-    (sub && billingMonth(sub)) ?? today.getMonth() + 1,
-  );
+  const billing = sub && billingRule(sub);
+  const [day, setDay] = useState(billing?.day ?? today.getDate());
+  const [month, setMonth] = useState(billing?.month ?? today.getMonth() + 1);
   const [cat, setCat] = useState(sub?.cat ?? "기타");
   const [status, setStatus] = useState<SubStatus>(sub?.status ?? "active");
   const [confirmDel, setConfirmDel] = useState(false);
   const action = useModalAction(onClose);
   const [submitted, setSubmitted] = useState(false);
 
-  const priceNum = Number(price.replace(/[^0-9]/g, "")) || 0;
   const nameError = submitted && !name.trim() ? "서비스 이름을 적어 주세요." : "";
-  const priceError = submitted && priceNum <= 0 ? "금액을 적어 주세요." : "";
+  const priceError = submitted ? invalidPrice : "";
   const yearly = cycle === "월" ? priceNum * 12 : priceNum;
   const billingHint = day <= 28
     ? undefined
@@ -76,7 +75,7 @@ export function SubFormModal({ sub, onClose }: SubFormModalProps) {
     if (action.busy || confirmDel) return;
     setSubmitted(true);
     const trimmed = name.trim();
-    if (!trimmed || priceNum <= 0) return;
+    if (!trimmed || invalidPrice) return;
     void action.run(() => upsert({
       ...sub,
       name: trimmed,
@@ -134,7 +133,7 @@ export function SubFormModal({ sub, onClose }: SubFormModalProps) {
             <Field label="금액" error={priceError} trailing="원">
               <input
                 inputMode="numeric"
-                value={priceNum ? priceNum.toLocaleString("ko-KR") : ""}
+                value={formatted}
                 onChange={(e) => setPrice(e.target.value)}
                 placeholder="0"
                 className={styles.num}
@@ -189,7 +188,7 @@ export function SubFormModal({ sub, onClose }: SubFormModalProps) {
               role="group"
               aria-labelledby={`${formId}-cat`}
             >
-              {SUB_CATEGORY_OPTIONS.map((c) => (
+              {subscriptionCategoryOptions(cat).map((c) => (
                 <Chip
                   key={c.id}
                   size="sm"
@@ -226,7 +225,7 @@ export function SubFormModal({ sub, onClose }: SubFormModalProps) {
             </div>
           )}
 
-          {priceNum > 0 && (
+          {!invalidPrice && (
             <p className={styles.summary}>
               1년이면 <Amount value={yearly} />
               {cycle === "월" && <> · 매월 <Amount value={priceNum} /></>}
