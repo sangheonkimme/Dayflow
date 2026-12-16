@@ -34,8 +34,26 @@ export function formatBillingRule(sub: BillingFields): string {
 const daysInMonth = (year: number, month: number) =>
   new Date(year, month + 1, 0).getDate();
 
+// 모든 월·일 조합을 표현할 수 있는 윤년을 기준으로 삼는다.
+const ANCHOR_YEAR = 2000;
+
+export function billingDayLimit(cycle: Subscription["cycle"], month: number) {
+  return cycle === "월" ? 31 : daysInMonth(ANCHOR_YEAR, month - 1);
+}
+
+/** next_billing_at에는 월간은 일, 연간은 월·일을 보존하는 기준 날짜를 쓴다. */
+export function billingAnchor(sub: BillingFields): string {
+  const rule = billingRule(sub);
+  const month = sub.cycle === "월" ? 1 : rule.month;
+  const day = rule.day;
+  if (!month || !day || day > billingDayLimit(sub.cycle, month)) {
+    throw new Error("결제일을 확인해 주세요.");
+  }
+  return `${ANCHOR_YEAR}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
 /**
- * 오늘을 포함한 다음 결제일. 저장 규칙과 같이 월 결제일이 없는 달은
+ * 오늘을 포함한 다음 결제일. 월 결제일이 없는 달은
  * 건너뛰고, 연 결제일이 없는 해는 해당 월 말일로 맞춘다.
  */
 export function nextBillingDate(sub: BillingFields, today: Date): Date | null {

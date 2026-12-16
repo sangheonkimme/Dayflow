@@ -230,7 +230,7 @@ Supabase env 가 비어 있으면 `useAuth` 는 localStorage(`dayflow.auth.mock`
 | repo | 테이블 | select / 기본 정렬 (`supabase.ts`) | 쓰기 |
 | --- | --- | --- | --- |
 | transactions | transactions | `*, categories(name, color), accounts(name)` / occurred_at desc | upsert. 카테고리 이름 → id 해석(없으면 lazy-create) |
-| subscriptions | subscriptions | `*, categories(name, color)` / next_billing_at asc | upsert. kind=subscription 카테고리 해석 |
+| subscriptions | subscriptions | `*, categories(name, color)` / id asc | upsert. kind=subscription 카테고리 해석 |
 | events | calendar_events | `*` / starts_at asc | upsert |
 | memos | notes | `*` / created_at desc | upsert |
 | stickyNotes | sticky_notes | `*` / created_at asc | upsert |
@@ -247,7 +247,7 @@ Supabase env 가 비어 있으면 `useAuth` 는 localStorage(`dayflow.auth.mock`
 | --- | --- | --- |
 | transactions | `occurred_at` 을 문자열 slice 로 date/time 으로 되돌림 | events 매퍼는 같은 방식이 "KST 기준 9시간 어긋난다"는 이유로 로컬 변환으로 바뀌었다(2400889). transactions 는 아직 slice 방식 |
 | transactions | `account_id` 를 채우지 않음 (`ctx.accountId` 를 넘기는 호출이 없음) | 도메인 `pay` 가 저장되지 않음 |
-| subscriptions | `toRow` 가 `next_billing_at` 을 매번 "올해·이번 달 + day(없으면 오늘)"로 다시 계산 | 구독 upsert 호출부는 추가용 `AddSubSheet`(모바일·PC `SubsClient` 공용) 하나뿐이고 수정 호출부가 없어, 지금은 추가 시에만 영향. 추가 시에도 이번 달 날짜로 계산(연간 구독 포함). 수정 경로가 생기면 덮어씀. day 가 이번 달에 없는 날짜(예: 11월 31일)면 date 로 변환되지 않는 문자열이 됨 |
+| subscriptions | `next_billing_at`에 2000년 기준 월·일을 저장 | 다음 결제일은 앱에서 계산한다. 월간은 해당 일이 없는 달을 건너뛰고 연간 윤일은 평년에만 28일로 계산한다. |
 | subscriptions | DB `weekly` 를 도메인 `월` 로 매핑. 도메인에는 월·년만 있음 | 주 단위 정보 손실 |
 | checklist | `due_at`·`date`·`position` 을 쓰지 않음 | 주석: "입력은 별도 시간 picker로 처리 예정". position 이 모두 0 이라 `order(position)` 결과의 순서가 정해지지 않음 |
 | memos·sticky·checklist | UUID 문자열 유지 | `RecordId`로 숫자 시드도 지원 |
@@ -403,7 +403,7 @@ LS 대시보드가 어떤 이벤트를 이 웹훅으로 보내는지는 확인 �
 | 항목 | 근거 |
 | --- | --- |
 | B3 — transactions·subscriptions `account_id` 매핑 (accounts 쓰기 경로 포함) | §9.2 |
-| B2 — subscriptions `next_billing_at` 덮어쓰기 | §9.2 |
+| B2 — subscriptions 기준일 저장 | §9.2 |
 | B5 — checklist `due_at` 입력 | `mappers/checklist.ts` 주석 |
 | B6 — subscriptions `weekly` 매핑 | §9.2 |
 

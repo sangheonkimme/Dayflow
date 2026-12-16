@@ -14,7 +14,7 @@ type Row = { id: string; user_id: string } & Record<string, unknown>;
 
 const createdAt = "2026-11-29T15:00:00.000Z";
 
-function createPersistenceFixture(pageSize = 1000, beforeResponse?: (table: string) => Promise<void>, legacyBilling = false) {
+function createPersistenceFixture(pageSize = 1000, beforeResponse?: (table: string) => Promise<void>) {
   const requests: string[] = [];
   let failOffset: number | undefined;
   const tables: Record<string, Row[]> = {};
@@ -67,9 +67,6 @@ function createPersistenceFixture(pageSize = 1000, beforeResponse?: (table: stri
             const body = (await request.json()) as Omit<Row, "id"> & { id?: string };
             assert.equal(body.user_id, sessionUser);
             assert.equal(request.headers.get("accept"), "application/vnd.pgrst.object+json");
-            if (legacyBilling && table === "subscriptions" && "billing_day" in body) {
-              return Response.json({ code: "PGRST204", message: "Missing column billing_day" }, { status: 400 });
-            }
             if (table === "categories" && rows.some((row) => row.user_id === sessionUser &&
                 row.kind === body.kind && row.name === body.name)) {
               return Response.json({ code: "23505", message: "duplicate category" }, { status: 409 });
@@ -412,12 +409,20 @@ test("분류 조회가 끝나기 전에 거래와 메모를 병렬로 요청한�
   assert.ok(concurrent);
 });
 
-test("이전 구독 스키마에서는 결제일을 잃지 않는 행만 저장한다", async () => {
-  const { signIn, tables } = createPersistenceFixture(1000, undefined, true);
-  const { subscriptions } = await signIn(randomUUID());
-  const sub = { name: "연 구독", price: 9000, cycle: "년", status: "active" } as const;
-  const saved = await subscriptions.upsert({ ...sub, next: "03.25", day: 25 });
-  assert.equal(saved.next, "03.25");
-  await assert.rejects(subscriptions.upsert({ ...sub, next: "04.31", day: 31 }), { code: "PGRST204" });
+test("연간 2월 29일을 기존 컬럼에 한 번만 저장하고 재로그인 후에도 보존한다", async () => {
+  const { signIn, reload, tables, requests } = createPersistenceFixture();
+  const user = randomUUID();
+  const { subscriptions } = await signIn(user);
+  await subscriptions.upsert({
+    name: "연 구독", price: 9000, cycle: "년", status: "active", next: "02.29", day: 29,
+  });
+  assert.equal(requests.filter((r) => r === "POST subscriptions").length, 1);
+  assert.equal(tables.subscriptions[0].next_billing_at, "2000-02-29");
+  assert.equal("billing_day" in tables.subscriptions[0], false);
+  const second = await reload(user);
+  const [saved] = second.subscriptions.store.getSnapshot();
+  assert.equal(saved.next, "02.29");
+  await second.subscriptions.upsert({ ...saved, status: "paused" });
   assert.equal(tables.subscriptions.length, 1);
+  assert.equal(tables.subscriptions[0].next_billing_at, "2000-02-29");
 });
