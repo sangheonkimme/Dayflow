@@ -1,6 +1,5 @@
 // ============================================================
-// Generated Supabase types — do not edit by hand.
-// 재생성: mcp__supabase__generate_typescript_types
+// Supabase 타입 스냅샷. 저장소 마이그레이션과 함께 갱신한다.
 // ============================================================
 
 export type Json =
@@ -283,6 +282,9 @@ export type Database = {
           created_at: string;
           display_name: string | null;
           id: string;
+          plan: string;
+          plan_updated_at: string | null;
+          preferences: Json;
           theme: string;
           timezone: string;
           updated_at: string;
@@ -292,6 +294,9 @@ export type Database = {
           created_at?: string;
           display_name?: string | null;
           id: string;
+          plan?: string;
+          plan_updated_at?: string | null;
+          preferences?: Json;
           theme?: string;
           timezone?: string;
           updated_at?: string;
@@ -301,6 +306,9 @@ export type Database = {
           created_at?: string;
           display_name?: string | null;
           id?: string;
+          plan?: string;
+          plan_updated_at?: string | null;
+          preferences?: Json;
           theme?: string;
           timezone?: string;
           updated_at?: string;
@@ -450,6 +458,27 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      webhook_events: {
+        Row: {
+          event_id: string;
+          event_type: string | null;
+          provider: string;
+          received_at: string;
+        };
+        Insert: {
+          event_id: string;
+          event_type?: string | null;
+          provider: string;
+          received_at?: string;
+        };
+        Update: {
+          event_id?: string;
+          event_type?: string | null;
+          provider?: string;
+          received_at?: string;
+        };
+        Relationships: [];
       };
     };
     Views: { [_ in never]: never };

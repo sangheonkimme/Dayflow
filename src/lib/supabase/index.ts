@@ -10,7 +10,7 @@
 // 로 일원화될 예정. 현 파일은 레거시 SPA 부트 경로용.
 
 import { createBrowserClient } from "@supabase/ssr";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/data/source/db.types";
 
 const url =
   process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
@@ -24,7 +24,7 @@ export const isSupabaseConfigured = Boolean(url && anonKey);
 // middleware.ts (createServerClient) 가 같은 cookie 를 읽어 보호 라우트
 // 인증을 판단하므로, 반드시 이 클라이언트로 일원화해야 한다.
 // SSR/prerender 시 document 접근 불가하므로 브라우저에서만 인스턴스화.
-export const supabase: SupabaseClient | null =
-  typeof window !== "undefined" && isSupabaseConfigured
-    ? createBrowserClient(url as string, anonKey as string)
+export const supabase =
+  typeof window !== "undefined" && url && anonKey
+    ? createBrowserClient<Database>(url, anonKey)
     : null;
