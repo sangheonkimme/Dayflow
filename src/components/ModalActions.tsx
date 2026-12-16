@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from "react";
 import { useFormAction } from "@/hooks/useFormAction";
 import { Icon } from "@/components/Icon";
 import { Button, IconButton } from "@/components/ui";
+import accessibility from "@/components/ui/visuallyHidden.module.css";
 import styles from "./ModalForm.module.css";
 
 export { SAVE_FAILED, DELETE_FAILED, useFormAction as useModalAction } from "@/hooks/useFormAction";
@@ -38,6 +39,7 @@ export function ModalEditActions({
   onBack?: () => void;
 }) {
   const { busy, clearError } = action;
+  const pendingLabel = confirmDelete ? "삭제 중…" : "저장 중…";
   const confirmationId = useId();
   const deleteButton = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
@@ -57,13 +59,19 @@ export function ModalEditActions({
   return (
     <>
       <ModalActionError message={action.error} />
-      <div className="modal-foot edit" role={confirmDelete ? "group" : undefined} aria-labelledby={confirmDelete ? confirmationId : undefined}>
+      <span className={accessibility.visuallyHidden} role="status">{busy ? pendingLabel : ""}</span>
+      <div
+        className="modal-foot edit"
+        role={confirmDelete ? "group" : undefined}
+        aria-labelledby={confirmDelete ? confirmationId : undefined}
+        aria-busy={busy || undefined}
+      >
         {confirmDelete ? (
           <>
             <span id={confirmationId} className="del-confirm-label">정말 삭제할까요?</span>
             <Button ref={cancelButton} onClick={() => changeConfirmation(false)} disabled={busy}>아니요</Button>
             <Button variant="danger" onClick={onDelete} disabled={busy}>
-              {busy ? "삭제 중…" : "네, 삭제"}
+              {busy ? pendingLabel : "네, 삭제"}
             </Button>
           </>
         ) : (
@@ -87,7 +95,7 @@ export function ModalEditActions({
             <div className={styles.spacer} />
             <Button onClick={action.close} disabled={busy}>취소</Button>
             <Button variant="primary" type="submit" form={formId} disabled={busy}>
-              {busy ? "저장 중…" : isExisting ? "저장하기" : "추가하기"}
+              {busy ? pendingLabel : isExisting ? "저장하기" : "추가하기"}
             </Button>
           </>
         )}

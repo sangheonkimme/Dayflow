@@ -1,4 +1,5 @@
 import type { ComponentPropsWithRef, ReactNode } from "react";
+import { ActionControl } from "./ActionControl";
 import { cx } from "./cx";
 import styles from "./Chip.module.css";
 
@@ -26,13 +27,11 @@ export function Chip({
   size = "md",
   className,
   children,
-  type = "button",
   ...rest
 }: ChipProps) {
   return (
-    <button
+    <ActionControl
       {...rest}
-      type={type}
       aria-pressed={selected}
       className={cx(
         styles.chip,
@@ -42,6 +41,6 @@ export function Chip({
       )}
     >
       {children}
-    </button>
+    </ActionControl>
   );
 }
