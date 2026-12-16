@@ -62,7 +62,7 @@ export const DeleteAccountModal = ({
   };
 
   return (
-    <Modal open onClose={busy ? undefined : onClose}>
+    <Modal label="계정 삭제" open onClose={busy ? undefined : onClose}>
       <div className="modal-head">
         <div>
           <h3 id="del-account-title">정말 계정을 삭제할까요?</h3>

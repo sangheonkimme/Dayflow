@@ -14,7 +14,9 @@ import { useTransactions } from "@/data/transactions";
 import { useEvents } from "@/data/events";
 import { useMemos, memoExcerpt } from "@/data/memos";
 import { IMAGE_TOOLS_PUBLIC } from "@/lib/feature-flags";
-import type { TxnType } from "@/types";
+import type { CalendarEvent, Txn, TxnType } from "@/types";
+import { useDialog } from "@/hooks/useDialog";
+import type { NavKey } from "@/lib/nav";
 import styles from "./SearchOverlay.module.css";
 
 // ============================================================
@@ -23,16 +25,16 @@ import styles from "./SearchOverlay.module.css";
 
 export type SearchEntryType = "page" | "txn" | "event" | "memo";
 
-export interface SearchEntry {
-  type: SearchEntryType;
-  /** 라우팅 키 — 사이드바 active key 와 동일 (home/txns/calendar/...). src/lib/nav.ts navKeyToHref 로 경로가 된다. */
-  id: string;
+export type SearchEntry = {
   label: string;
   sub: string;
   icon: string;
-  /** Phase 2 deep-link 용 reservation. 현재는 layout 에서 무시. */
-  params?: Record<string, string>;
-}
+} & (
+  | { type: "page"; id: NavKey }
+  | { type: "txn"; id: "txns"; txn: Txn }
+  | { type: "event"; id: "calendar"; event: CalendarEvent }
+  | { type: "memo"; id: "memo"; memoId: string }
+);
 
 export interface SearchOverlayProps {
   open: boolean;
@@ -87,8 +89,8 @@ function formatEventSub(date: string, startTime?: string, allDay?: boolean): str
 export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps) {
   const [q, setQ] = useState("");
   const [cursor, setCursor] = useState(0);
-  const previousFocus = useRef<HTMLElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const panel = useDialog(open, onClose);
+  const results = useRef<HTMLDivElement>(null);
 
   // 실데이터 — open=false 일 땐 컴포넌트 자체가 unmount 라 hook 호출 순서 안전.
   const { all: txnsAll } = useTransactions();
@@ -103,7 +105,7 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
         label: t.label || t.note || t.cat || "(이름 없음)",
         sub: formatTxnSub(t.amount, t.type, t.cat),
         icon: t.icon || "cash",
-        params: { focus: String(t.id) },
+        txn: t,
       })),
     [txnsAll],
   );
@@ -116,7 +118,7 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
         label: e.title || "(제목 없음)",
         sub: formatEventSub(e.date, e.startTime, e.allDay),
         icon: "cal",
-        params: { focus: e.id },
+        event: e,
       })),
     [events],
   );
@@ -129,7 +131,7 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
         label: m.title || "(제목 없음)",
         sub: memoExcerpt(m, 60),
         icon: "note",
-        params: { focus: String(m.id) },
+        memoId: String(m.id),
       })),
     [memosAll],
   );
@@ -168,21 +170,9 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
     if (cursor >= flatResults.length) setCursor(Math.max(0, flatResults.length - 1));
   }, [cursor, flatResults.length]);
 
-  // open 시 이전 focus 보관 + ESC 닫기. close 시 focus 복원.
   useEffect(() => {
-    if (!open) return;
-    previousFocus.current =
-      typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      // close 후 이전 포커스 복원 (오버레이 unmount 직후 실행).
-      previousFocus.current?.focus?.();
-    };
-  }, [open, onClose]);
+    results.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [cursor, ql]);
 
   const handlePick = useCallback(
     (entry: SearchEntry) => {
@@ -195,7 +185,7 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
   );
 
   const handleInputKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (flatResults.length === 0) return;
+    if (e.nativeEvent.isComposing || flatResults.length === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setCursor((c) => (c + 1) % flatResults.length);
@@ -215,6 +205,8 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
     <div role="presentation" className={styles.searchOverlay} onClick={onClose}>
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- 다이얼로그 패널의 클릭 전파 차단 전용. role="dialog" 시맨틱을 유지해야 하고, 닫기는 ESC 로 제공됨 */}
       <div
+        ref={panel}
+        tabIndex={-1}
         className={styles.searchModal}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
@@ -224,8 +216,6 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
         <div className={styles.searchInputWrap}>
           <Icon name="search" size={18} />
           <input
-            ref={inputRef}
-            autoFocus
             placeholder="페이지, 거래, 일정, 메모 검색..."
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -235,7 +225,7 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
           <kbd>ESC</kbd>
         </div>
 
-        <div className={styles.searchResults}>
+        <div ref={results} className={styles.searchResults}>
           {flatResults.length === 0 && (
             <EmptyState
               compact

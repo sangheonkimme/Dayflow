@@ -105,7 +105,7 @@ export function SubFormModal({ sub, onClose }: SubFormModalProps) {
   };
 
   return (
-    <Modal open onClose={busy ? undefined : onClose}>
+    <Modal label="구독" open onClose={busy ? undefined : onClose}>
       <div className="modal-head">
         <div>
           <h3>{isNew ? "구독 추가" : "구독 수정"}</h3>

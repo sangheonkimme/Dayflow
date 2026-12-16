@@ -77,7 +77,7 @@ export function TxnModal({
   const [quickText, setQuickText] = useState(initialQuickText ?? "");
   const fromQuick = !editing;
   return (
-    <Modal open={true} onClose={onClose}>
+    <Modal label="거래" open={true} onClose={onClose}>
       {draft ? (
         <TxnForm
           onClose={onClose}

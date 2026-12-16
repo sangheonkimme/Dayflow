@@ -41,7 +41,7 @@ export function EventModal({ onClose, editing, onDelete, onSave }: EventModalPro
   const [quickText, setQuickText] = useState("");
   const fromQuick = !editing;
   return (
-    <Modal open={true} onClose={onClose}>
+    <Modal label="일정" open={true} onClose={onClose}>
       {draft ? (
         <EventForm
           onClose={onClose}

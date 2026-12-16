@@ -9,6 +9,23 @@
   overflow-y: auto;
 }
 
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.error {
+  margin: 0;
+  padding: 0 var(--space-6) var(--space-3);
+  color: var(--alert);
+  font-size: var(--text-sm);
+}
+
 /* 라벨 + 칩/세그먼트 묶음 (Field 로 감쌀 수 없는 여러 버튼) */
 .group {
   display: flex;

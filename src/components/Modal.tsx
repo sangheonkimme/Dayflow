@@ -1,8 +1,9 @@
 import { ReactNode } from "react";
-import { useEscapeKey } from "@/lib/useEscapeKey";
+import { useDialog } from "@/hooks/useDialog";
 import "@/components/Modal.css";
 
 interface ModalProps {
+  label: string;
   open?: boolean;
   onClose?: () => void;
   children?: ReactNode;
@@ -18,13 +19,14 @@ interface ModalProps {
  * - Inner content is freeform — pages can render their own `.modal-head` / `.modal-foot`.
  */
 export function Modal({
+  label,
   open = true,
   onClose,
   children,
   className = "",
   overlayClassName = "",
 }: ModalProps) {
-  useEscapeKey(() => onClose?.(), !!open);
+  const panel = useDialog(open, onClose);
 
   if (!open) return null;
 
@@ -38,7 +40,10 @@ export function Modal({
       }}
     >
       <div
+        ref={panel}
+        tabIndex={-1}
         role="dialog"
+        aria-label={label}
         aria-modal="true"
         className={("modal " + className).trim()}
       >
