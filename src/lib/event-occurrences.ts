@@ -1,5 +1,4 @@
 import type { CalendarEvent } from "@/types";
-import { toLocalYmd } from "@/lib/date";
 
 // 반복 일정(매일 · 매주 · 매월)을 날짜 범위 안의 실제 발생일로 펼친다.
 // 일정은 시작일(date) 한 줄만 저장되므로, 화면은 이 함수로 보이는 기간만 펼쳐 그린다.
@@ -12,8 +11,8 @@ export interface EventOccurrence {
 }
 
 function parseYmd(s: string): Date {
-  const [y, m, d] = s.split("-").map(Number);
-  return new Date(y, (m || 1) - 1, d || 1);
+  // 캘린더 날짜만 이동하므로 자정이 건너뛰어지는 현지 시각을 쓰지 않는다.
+  return new Date(`${s}T00:00:00Z`);
 }
 
 function repeatsOn(event: CalendarEvent, start: Date, day: Date): boolean {
@@ -21,9 +20,9 @@ function repeatsOn(event: CalendarEvent, start: Date, day: Date): boolean {
     case "매일":
       return true;
     case "매주":
-      return day.getDay() === start.getDay();
+      return day.getUTCDay() === start.getUTCDay();
     case "매월":
-      return day.getDate() === start.getDate();
+      return day.getUTCDate() === start.getUTCDate();
     default:
       return day.getTime() === start.getTime();
   }
@@ -46,8 +45,8 @@ export function expandEvents(
     const start = parseYmd(event.date);
     const day = parseYmd(event.date > from ? event.date : from);
     const last = parseYmd(to);
-    for (; day <= last; day.setDate(day.getDate() + 1)) {
-      if (repeatsOn(event, start, day)) out.push({ event, date: toLocalYmd(day) });
+    for (; day <= last; day.setUTCDate(day.getUTCDate() + 1)) {
+      if (repeatsOn(event, start, day)) out.push({ event, date: day.toISOString().slice(0, 10) });
     }
   }
   return out.sort(

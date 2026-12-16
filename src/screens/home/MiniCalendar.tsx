@@ -2,10 +2,11 @@
 
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { Badge, Button, Card, IconButton } from "@/components/ui";
+import { CalendarEventRow } from "@/components/CalendarEventRow";
+import { Button, Card, IconButton } from "@/components/ui";
 import { DOW, toLocalYmd } from "@/lib/date";
 import { expandEvents } from "@/lib/event-occurrences";
-import type { CalendarEvent, EventDraft } from "@/types";
+import type { EventDraft } from "@/types";
 import { useEvents } from "@/data/events";
 import styles from "./MiniCalendar.module.css";
 
@@ -24,19 +25,6 @@ const pad2 = (n: number) => String(n).padStart(2, "0");
 function shortDate(ymd: string): string {
   const [y, m, d] = ymd.split("-").map(Number);
   return `${m}/${d} (${DOW[new Date(y, m - 1, d).getDay()]})`;
-}
-
-function formatTime(e: Pick<CalendarEvent, "startTime" | "endTime">): string {
-  if (!e.startTime) return "하루 종일";
-  const to12 = (hm: string) => {
-    const [h, m] = hm.split(":").map((n) => parseInt(n, 10));
-    const hh = h === 0 ? 12 : h > 12 ? h - 12 : h;
-    return { ampm: h < 12 ? "오전" : "오후", label: `${hh}:${pad2(m)}` };
-  };
-  const s = to12(e.startTime);
-  let label = `${s.ampm} ${s.label}`;
-  if (e.endTime) label += ` – ${to12(e.endTime).label}`;
-  return label;
 }
 
 /** 홈 "책상" 줄의 미니 달력 — 날짜를 누르면 그날 일정, 아니면 임박 일정 2개. */
@@ -171,27 +159,14 @@ export function MiniCalendar({ onOpen, onEditEvent, className }: MiniCalendarPro
           </p>
         )}
         {visibleEvents.map(({ event: ev, date }, i) => (
-          <div key={`${ev.id}-${date}`} className="upc">
-            <span className="upc-bar" style={{ background: ev.color || "var(--ink)" }} />
-            <div className={styles.evBody}>
-              <b className={styles.evTitle}>{ev.title}</b>
-              <span className={styles.evTime}>
-                {selectedDay == null && date !== todayKey ? `${shortDate(date)} · ` : ""}
-                {formatTime(ev)}
-              </span>
-            </div>
-            {selectedDay == null && i === 0 && <Badge tone="highlight">곧</Badge>}
-            {onEditEvent && (
-              <button
-                type="button"
-                className="upc-edit-btn"
-                onClick={() => onEditEvent(ev)}
-                aria-label={`${ev.title} 수정`}
-              >
-                <Icon name="edit" size={16} />
-              </button>
-            )}
-          </div>
+          <CalendarEventRow
+            key={`${ev.id}-${date}`}
+            event={ev}
+            onEdit={onEditEvent}
+            compact
+            upcoming={selectedDay == null && i === 0}
+            dateLabel={selectedDay == null && date !== todayKey ? shortDate(date) : undefined}
+          />
         ))}
       </div>
     </Card>

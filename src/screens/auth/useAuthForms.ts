@@ -6,21 +6,40 @@
 //
 // 화면 파일(Pc*/Mobile*)은 모양만 다르고 상태·검증·API 호출은 여기 훅을 같이 쓴다.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/data/auth";
+import { resetRecoveredPassword } from "@/lib/auth/recovery-actions";
 import {
   isAuthCallbackError,
+  MIN_PASSWORD_LENGTH,
   toAuthCallbackError,
   type AuthCallbackError,
 } from "@/lib/auth/flow";
 
-export const MIN_PASSWORD_LENGTH = 8;
+export { MIN_PASSWORD_LENGTH } from "@/lib/auth/flow";
 /** 재발송 버튼을 다시 누를 수 있을 때까지 (Supabase 메일 발송 제한 대비). */
 const RESEND_COOLDOWN_SEC = 60;
 const REMEMBER_KEY = "dayflow.rememberedEmail";
 const FALLBACK_ERROR = "문제가 생겼어요. 잠시 후 다시 시도해 주세요.";
 
 export const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+
+function readRememberedEmail() {
+  try {
+    return typeof window === "undefined" ? "" : (window.localStorage.getItem(REMEMBER_KEY) ?? "");
+  } catch {
+    return "";
+  }
+}
+
+function rememberEmail(email: string | null) {
+  try {
+    if (email) window.localStorage.setItem(REMEMBER_KEY, email);
+    else window.localStorage.removeItem(REMEMBER_KEY);
+  } catch {
+    // 브라우저 저장소를 사용할 수 없어도 로그인은 끝까지 진행한다.
+  }
+}
 
 /**
  * /auth/callback 이 붙여 보낸 실패 사유(?error=). Supabase 가 해시(#error_code=…)로
@@ -61,25 +80,34 @@ export function useGoogleSignIn(next?: string) {
   const { signInWithGoogle } = useAuth();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const redirecting = useRef(false);
 
   // 구글 화면에서 '뒤로'로 돌아오면 bfcache 가 pending 상태 그대로 복원한다 → 버튼을 다시 살린다.
   useEffect(() => {
     const onShow = (e: PageTransitionEvent) => {
-      if (e.persisted) setPending(false);
+      if (e.persisted) {
+        redirecting.current = false;
+        setPending(false);
+      }
     };
     window.addEventListener("pageshow", onShow);
     return () => window.removeEventListener("pageshow", onShow);
   }, []);
 
   const start = async () => {
-    if (pending) return;
+    if (redirecting.current) return;
+    redirecting.current = true;
     setError(null);
     setPending(true);
-    const r = await signInWithGoogle(next);
-    if (!r.ok) {
+    try {
+      const r = await signInWithGoogle(next);
+      if (r.ok) return;
       setError(r.message ?? "구글 로그인을 시작하지 못했어요.");
-      setPending(false);
+    } catch {
+      setError("구글 로그인을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.");
     }
+    redirecting.current = false;
+    setPending(false);
   };
   return { start, pending, error };
 }
@@ -89,61 +117,66 @@ export function useGoogleSignIn(next?: string) {
 // ─────────────────────────────────────────────
 export function useLoginForm({ remember: withRemember = false } = {}) {
   const { signIn, resendSignupConfirmation } = useAuth();
-  const [email, setEmail] = useState(() =>
-    withRemember && typeof window !== "undefined"
-      ? (window.localStorage.getItem(REMEMBER_KEY) ?? "")
-      : "",
-  );
+  const [rememberedEmail] = useState(() => withRemember ? readRememberedEmail() : "");
+  const [email, setEmail] = useState(rememberedEmail);
   const [pwd, setPwd] = useState("");
-  const [remember, setRemember] = useState(
-    () =>
-      withRemember &&
-      typeof window !== "undefined" &&
-      !!window.localStorage.getItem(REMEMBER_KEY),
-  );
+  const [remember, setRemember] = useState(!!rememberedEmail);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** 이메일 인증 전 계정 — 인증 메일 재발송 버튼을 보여 준다. */
-  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
   const cooldown = useCooldown();
+  const resendPending = useRef(false);
+  const submitPending = useRef(false);
+  const [resending, setResending] = useState(false);
+  const unconfirmed = unconfirmedEmail !== null && unconfirmedEmail === email.trim();
 
-  const canSubmit = isEmail(email) && pwd.length > 0 && !submitting;
+  const canSubmit = isEmail(email) && pwd.length > 0 && !submitting && !resending;
 
   const submit = async () => {
-    if (!canSubmit) return;
+    if (!canSubmit || submitPending.current || resendPending.current) return;
+    submitPending.current = true;
     setError(null);
     setNotice(null);
-    setUnconfirmed(false);
+    setUnconfirmedEmail(null);
     setSubmitting(true);
     try {
       const r = await signIn(email.trim(), pwd);
       if (r.ok) {
-        if (withRemember) {
-          if (remember) window.localStorage.setItem(REMEMBER_KEY, email.trim());
-          else window.localStorage.removeItem(REMEMBER_KEY);
-        }
+        if (withRemember) rememberEmail(remember ? email.trim() : null);
         // 성공하면 라우트가 대시보드로 보낸다. 그 사이 다시 누르지 않게 submitting 유지.
         return;
       }
       setError(r.message ?? "로그인에 실패했어요.");
-      setUnconfirmed(r.code === "email_not_confirmed");
+      if (r.code === "email_not_confirmed") setUnconfirmedEmail(email.trim());
     } catch (e) {
       console.error("[login] signIn threw", e);
       setError(FALLBACK_ERROR);
     }
+    submitPending.current = false;
     setSubmitting(false);
   };
 
   const resendConfirmation = async () => {
-    if (cooldown.remaining > 0) return;
+    if (!unconfirmedEmail || !unconfirmed || submitPending.current || resendPending.current || cooldown.remaining > 0) return;
+    resendPending.current = true;
+    setResending(true);
     setError(null);
-    const r = await resendSignupConfirmation(email.trim());
-    if (r.ok) {
-      setNotice("인증 메일을 다시 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요.");
-      cooldown.start();
-    } else {
-      setError(r.message ?? FALLBACK_ERROR);
+    setNotice(null);
+    try {
+      const r = await resendSignupConfirmation(unconfirmedEmail);
+      if (r.ok) {
+        setNotice("인증 메일을 다시 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요.");
+        cooldown.start();
+      } else {
+        setError(r.message ?? FALLBACK_ERROR);
+      }
+    } catch {
+      setError(FALLBACK_ERROR);
+    } finally {
+      resendPending.current = false;
+      setResending(false);
     }
   };
 
@@ -161,6 +194,7 @@ export function useLoginForm({ remember: withRemember = false } = {}) {
     notice,
     unconfirmed,
     resendConfirmation,
+    resending,
     resendRemaining: cooldown.remaining,
   };
 }
@@ -181,6 +215,9 @@ export function useSignupForm() {
   /** 인증 메일을 보낸 주소. 값이 있으면 '메일 확인' 상태를 그린다. */
   const [sentTo, setSentTo] = useState<string | null>(null);
   const cooldown = useCooldown();
+  const resendPending = useRef(false);
+  const submitPending = useRef(false);
+  const [resending, setResending] = useState(false);
 
   // 한 번 눌러 본 뒤부터 칸마다 무엇이 빠졌는지 보여 준다.
   const invalid = {
@@ -197,10 +234,11 @@ export function useSignupForm() {
   };
 
   const submit = async () => {
-    if (submitting) return;
+    if (submitPending.current) return;
     setAttempted(true);
     setError(null);
     if (invalid.name || invalid.email || invalid.pwd || invalid.agree) return;
+    submitPending.current = true;
     setSubmitting(true);
     try {
       const r = await signUp(email.trim(), pwd, name.trim());
@@ -217,19 +255,29 @@ export function useSignupForm() {
       console.error("[signup] signUp threw", e);
       setError(FALLBACK_ERROR);
     }
+    submitPending.current = false;
     setSubmitting(false);
   };
 
   const resend = async () => {
-    if (!sentTo || cooldown.remaining > 0) return;
+    if (!sentTo || resendPending.current || cooldown.remaining > 0) return;
+    resendPending.current = true;
+    setResending(true);
     setError(null);
     setNotice(null);
-    const r = await resendSignupConfirmation(sentTo);
-    if (r.ok) {
-      setNotice("메일을 다시 보냈어요.");
-      cooldown.start();
-    } else {
-      setError(r.message ?? FALLBACK_ERROR);
+    try {
+      const r = await resendSignupConfirmation(sentTo);
+      if (r.ok) {
+        setNotice("메일을 다시 보냈어요.");
+        cooldown.start();
+      } else {
+        setError(r.message ?? FALLBACK_ERROR);
+      }
+    } catch {
+      setError(FALLBACK_ERROR);
+    } finally {
+      resendPending.current = false;
+      setResending(false);
     }
   };
 
@@ -249,6 +297,7 @@ export function useSignupForm() {
     notice,
     sentTo,
     resend,
+    resending,
     resendRemaining: cooldown.remaining,
   };
 }
@@ -265,10 +314,13 @@ export function usePasswordResetRequest() {
   /** 메일을 보낸 주소. 값이 있으면 '메일 확인' 단계. */
   const [sentTo, setSentTo] = useState<string | null>(null);
   const cooldown = useCooldown();
+  const delivering = useRef(false);
 
   const canSend = isEmail(email) && !sending;
 
   const deliver = async (to: string): Promise<boolean> => {
+    if (delivering.current) return false;
+    delivering.current = true;
     setError(null);
     setNotice(null);
     setSending(true);
@@ -285,6 +337,7 @@ export function usePasswordResetRequest() {
       setError(FALLBACK_ERROR);
       return false;
     } finally {
+      delivering.current = false;
       setSending(false);
     }
   };
@@ -325,42 +378,44 @@ export function usePasswordResetRequest() {
 // ─────────────────────────────────────────────
 // 새 비밀번호 — 재설정 메일 링크로 들어온 세션에서
 // ─────────────────────────────────────────────
-export type NewPasswordPhase = "checking" | "invalid" | "form" | "done";
+export type NewPasswordPhase = "invalid" | "form" | "done";
 
-export function useNewPasswordForm() {
-  const { status, user, updatePassword } = useAuth();
+export function useNewPasswordForm(recoveryEmail: string | null) {
   const [pwd, setPwd] = useState("");
   const [pwd2, setPwd2] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [expired, setExpired] = useState(false);
+  const pending = useRef(false);
 
-  // /auth/callback 이 세션 쿠키를 심고 보냈다면 authed. 세션이 없으면 링크가 무효.
   const phase: NewPasswordPhase = done
     ? "done"
-    : status === "unknown"
-      ? "checking"
-      : status === "authed"
-        ? "form"
-        : "invalid";
+    : recoveryEmail === null || expired ? "invalid" : "form";
 
   const tooShort = pwd.length > 0 && pwd.length < MIN_PASSWORD_LENGTH;
   const mismatch = pwd2.length > 0 && pwd !== pwd2;
   const canSubmit =
-    pwd.length >= MIN_PASSWORD_LENGTH && pwd === pwd2 && !saving;
+    phase === "form" && pwd.length >= MIN_PASSWORD_LENGTH && pwd === pwd2 && !saving;
 
   const submit = async () => {
-    if (!canSubmit) return;
+    if (!canSubmit || pending.current) return;
+    pending.current = true;
     setError(null);
     setSaving(true);
     try {
-      const r = await updatePassword(pwd);
-      if (r.ok) setDone(true);
+      const r = await resetRecoveredPassword(pwd);
+      if (r.ok) {
+        setPwd("");
+        setPwd2("");
+        setDone(true);
+      } else if (r.expired) setExpired(true);
       else setError(r.message ?? "비밀번호를 바꾸지 못했어요.");
     } catch (e) {
       console.error("[reset] updatePassword threw", e);
       setError(FALLBACK_ERROR);
     } finally {
+      pending.current = false;
       setSaving(false);
     }
   };
@@ -368,7 +423,7 @@ export function useNewPasswordForm() {
   return {
     phase,
     /** 비밀번호 관리자가 새 비밀번호를 어느 계정에 저장할지 알도록 숨은 username 칸에 넣는다. */
-    email: user?.email ?? "",
+    email: recoveryEmail ?? "",
     pwd,
     setPwd,
     pwd2,

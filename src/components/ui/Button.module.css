@@ -12,7 +12,9 @@
   font-family: inherit;
   font-weight: var(--weight-semibold);
   line-height: var(--leading-snug);
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
   user-select: none;
@@ -22,31 +24,20 @@
     border-color 0.12s,
     color 0.12s;
 }
-.button:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-.button:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-.button > svg {
-  flex: none;
-}
 
 /* ---- 크기 ---- */
 .lg {
-  height: 52px;
+  min-height: 52px;
   padding: 0 var(--space-5);
   font-size: var(--text-md);
 }
 .md {
-  height: 44px;
+  min-height: 44px;
   padding: 0 var(--space-4);
   font-size: var(--text-base);
 }
 .sm {
-  height: 36px;
+  min-height: 36px;
   padding: 0 var(--space-3);
   border-radius: var(--radius-sm);
   font-size: var(--text-sm);
@@ -69,7 +60,7 @@
 
 .secondary {
   background: var(--surface);
-  border-color: var(--line-strong);
+  border-color: var(--control-line);
   color: var(--ink);
 }
 .secondary:hover:not(:disabled) {
@@ -87,7 +78,7 @@
 
 .danger {
   background: var(--surface);
-  border-color: var(--line-strong);
+  border-color: var(--control-line);
   color: var(--alert);
 }
 .danger:hover:not(:disabled) {

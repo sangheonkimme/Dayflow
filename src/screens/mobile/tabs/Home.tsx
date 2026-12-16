@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTransactions, recent as selectRecent } from "@/data/transactions";
 import { useEvents } from "@/data/events";
 import { expandEvents } from "@/lib/event-occurrences";
-import { DailyLogCard, PinnedInfoCard } from "@/screens/home/StickyNotes";
-import { useSubscriptions } from "@/data/subscriptions";
+import { DailyLogCard } from "@/screens/home/DailyLogCard";
+import { PinnedInfoCard } from "@/screens/home/PinnedInfoCard";
+import { nextBillingDate, useSubscriptions } from "@/data/subscriptions";
 import { useChecklist } from "@/data/checklist";
 import { useStickyNotes } from "@/data/sticky-notes";
 import { Icon } from "@/components/Icon";
@@ -19,7 +20,6 @@ import {
 import { SwipeRow } from "@/screens/mobile/shared/SwipeRow";
 import { showSaveError, showToast } from "@/screens/mobile/shared/Toast";
 import { paydayBadge, type MonthBudget } from "@/screens/mobile/shared/budget";
-import { nextBillingDate } from "@/screens/mobile/shared/subBilling";
 import type {
   CalendarEvent,
   ChecklistTask,
@@ -135,7 +135,7 @@ export const MobileHome = ({
   const txnMeta = (t: Txn) =>
     [relDayLabel(t.date, today), t.cat].filter(Boolean).join(" · ");
   const deleteTxn = (t: Txn) =>
-    removeTxn(t.id).then(() => showToast("거래를 삭제했어요"), showSaveError);
+    removeTxn(t.id).then(() => showToast("거래를 삭제했어요"));
 
   // ── 스티커 ──
   const { data: stickies } = useStickyNotes();
@@ -144,6 +144,8 @@ export const MobileHome = ({
   // ── 오늘 할 일 (PC 홈 Checklist 와 같은 저장 모양) ──
   const { data: todos, upsert: upsertTodo, remove: removeTodo } = useChecklist();
   const [newTodo, setNewTodo] = useState("");
+  const [addingTodo, setAddingTodo] = useState(false);
+  const todoPending = useRef(false);
   const { pending, completed } = useMemo(
     () => ({
       pending: todos.filter((t) => !t.done),
@@ -155,14 +157,20 @@ export const MobileHome = ({
     [todos],
   );
   const isFull = todos.length >= MAX_TASKS;
-  const addTodo = () => {
+  const addTodo = async () => {
     const text = newTodo.trim();
-    if (!text || isFull) return;
-    setNewTodo("");
-    upsertTodo({ text, done: false }).catch(() => {
-      setNewTodo(text);
+    if (!text || isFull || todoPending.current) return;
+    todoPending.current = true;
+    setAddingTodo(true);
+    try {
+      await upsertTodo({ text, done: false });
+      setNewTodo((current) => current === newTodo ? "" : current);
+    } catch {
       showSaveError();
-    });
+    } finally {
+      todoPending.current = false;
+      setAddingTodo(false);
+    }
   };
   const toggleTodo = (t: ChecklistTask) => {
     const done = !t.done;
@@ -172,9 +180,6 @@ export const MobileHome = ({
       completedAt: done ? new Date().toISOString() : undefined,
     }).catch(showSaveError);
   };
-  const deleteTodo = (t: ChecklistTask) =>
-    removeTodo(t.id).catch(showSaveError);
-
   const barPct = Math.min(100, Math.max(0, budget.usedPct));
   const over = budget.usedPct >= 100;
   const hasBudget = budget.tone !== "empty" && budget.tone !== "noIncome";
@@ -204,7 +209,7 @@ export const MobileHome = ({
           <>
             <p className={styles.budgetValue}>
               <span className={styles.marker}>
-                <Amount value={budget.remaining} size="2xl" />
+              <Amount value={budget.remaining} size="2xl" className={styles.budgetAmount} />
               </span>
             </p>
             <div
@@ -237,7 +242,7 @@ export const MobileHome = ({
         ) : (
           <>
             <p className={styles.budgetValue}>
-              <Amount value={budget.expense} size="2xl" />
+              <Amount value={budget.expense} size="2xl" className={styles.budgetAmount} />
             </p>
             <div className={styles.noIncome}>
               <p className={styles.empty}>
@@ -329,7 +334,7 @@ export const MobileHome = ({
                     label: "삭제",
                     color: "delete",
                     icon: "trash",
-                    onClick: () => void deleteTxn(t),
+                    onClick: () => deleteTxn(t),
                   },
                 ]}
               >
@@ -385,7 +390,7 @@ export const MobileHome = ({
       >
         <div className={styles.list}>
           {[...pending, ...completed].map((t) => (
-            <SwipeRow key={t.id} onDelete={() => void deleteTodo(t)}>
+            <SwipeRow key={t.id} onDelete={() => removeTodo(t.id)}>
               <button
                 type="button"
                 className={styles.todo}
@@ -416,7 +421,7 @@ export const MobileHome = ({
               className={styles.todoAdd}
               onSubmit={(e) => {
                 e.preventDefault();
-                addTodo();
+                void addTodo();
               }}
             >
               <label htmlFor="m-todo-new" className={styles.srOnly}>
@@ -430,7 +435,12 @@ export const MobileHome = ({
                 placeholder="할 일 추가하기"
                 enterKeyHint="done"
               />
-              <IconButton aria-label="할 일 추가" type="submit" variant="ghost">
+              <IconButton
+                aria-label="할 일 추가"
+                type="submit"
+                variant="ghost"
+                disabled={addingTodo || !newTodo.trim()}
+              >
                 <Icon name="plus" />
               </IconButton>
             </form>

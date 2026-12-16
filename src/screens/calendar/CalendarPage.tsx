@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
+import { CalendarEventRow } from "@/components/CalendarEventRow";
 import { Icon } from "@/components/Icon";
 import {
+  Badge,
   Button,
+  Card,
   EmptyState,
   IconButton,
   PageHeader,
@@ -11,6 +14,8 @@ import { EVENT_CATEGORY_COLORS } from "@/lib/categories";
 import { expandEvents, type EventOccurrence } from "@/lib/event-occurrences";
 import { useEvents } from "@/data/events";
 import type { CalendarEvent, EventDraft } from "@/types";
+import { cx } from "@/components/ui/cx";
+import { MonthNavigation } from "./MonthNavigation";
 import styles from "./CalendarPage.module.css";
 
 export interface CalendarPageProps {
@@ -28,12 +33,6 @@ interface Cell {
 }
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
-
-function eventTimeLabel(e: CalendarEvent): string {
-  if (e.allDay) return "종일";
-  if (e.startTime && e.endTime) return `${e.startTime}–${e.endTime}`;
-  return e.startTime ?? "";
-}
 
 export function CalendarPage({ onAdd, onEditEvent }: CalendarPageProps) {
   const today = new Date();
@@ -109,36 +108,28 @@ export function CalendarPage({ onAdd, onEditEvent }: CalendarPageProps) {
           </Button>
         }
       >
-        <div className={styles.monthNav}>
-          <IconButton size="sm" aria-label="이전 달" onClick={() => goMonth(mo - 1)}>
-            <Icon name="chevronLeft" />
-          </IconButton>
-          <span className={styles.monthLabel} aria-live="polite">
-            {yr}년 {mo + 1}월
-          </span>
-          <IconButton size="sm" aria-label="다음 달" onClick={() => goMonth(mo + 1)}>
-            <Icon name="chevronRight" />
-          </IconButton>
-          <Button size="sm" variant="ghost" onClick={goToday}>
-            오늘
-          </Button>
-        </div>
+        <MonthNavigation
+          label={`${yr}년 ${mo + 1}월`}
+          onPrevious={() => goMonth(mo - 1)}
+          onNext={() => goMonth(mo + 1)}
+          onToday={goToday}
+        />
       </PageHeader>
 
-      <div className="grid">
-        <div className="card card-pad col-8">
-          <div className={`big-cal ${styles.bigCalScope}`}>
-            <div className="big-cal-head" aria-hidden="true">
+      <div className={styles.layout}>
+        <Card className={styles.calendar}>
+          <div className={styles.bigCal}>
+            <div className={styles.bigCalHead} aria-hidden="true">
               {DOW.map((d, i) => (
                 <div
                   key={d}
-                  className={"big-dow" + (i === 0 ? " sun" : i === 6 ? " sat" : "")}
+                  className={cx(styles.bigDow, i === 0 && styles.sun, i === 6 && styles.sat)}
                 >
                   {d}
                 </div>
               ))}
             </div>
-            <div className="big-cal-grid">
+            <div className={styles.bigCalGrid}>
               {cells.map((c, i) => {
                 const ymd = toLocalYmd(c.date);
                 const isToday = ymd === todayYmd;
@@ -153,12 +144,8 @@ export function CalendarPage({ onAdd, onEditEvent }: CalendarPageProps) {
                   <button
                     type="button"
                     key={ymd}
-                    className={
-                      "big-cell" +
-                      (c.muted ? " muted" : "") +
-                      (isToday ? " today" : "") +
-                      (isSelected ? " selected" : "")
-                    }
+                    className={cx(styles.bigCell, c.muted && styles.muted, isToday && styles.today, isSelected && styles.selected)}
+                    aria-current={isToday ? "date" : undefined}
                     aria-label={label}
                     aria-pressed={isSelected}
                     onClick={() => {
@@ -169,29 +156,26 @@ export function CalendarPage({ onAdd, onEditEvent }: CalendarPageProps) {
                     }}
                   >
                     <span
-                      className={
-                        "big-cell-num" +
-                        (dowIdx === 0 ? " sun" : dowIdx === 6 ? " sat" : "")
-                      }
+                      className={cx(styles.bigCellNum, dowIdx === 0 && styles.sun, dowIdx === 6 && styles.sat)}
                     >
                       {c.d}
-                      {isToday && <span className="today-pill">오늘</span>}
+                      {isToday && <Badge tone="highlight" className={styles.todayPill}>오늘</Badge>}
                     </span>
-                    <span className="big-cell-events">
+                    <span className={styles.bigCellEvents}>
                       {dayEvents.slice(0, 3).map((o) => (
                         <span
                           key={`${o.event.id}-${o.date}`}
-                          className="big-event"
+                          className={styles.bigEvent}
                           style={{ background: o.event.color || "var(--ink)" }}
                         >
                           {!o.event.allDay && o.event.startTime && (
-                            <span className="big-event-time">{o.event.startTime}</span>
+                            <span className={styles.bigEventTime}>{o.event.startTime}</span>
                           )}
                           {o.event.title}
                         </span>
                       ))}
                       {dayEvents.length > 3 && (
-                        <span className="big-event-more">+{dayEvents.length - 3}개</span>
+                        <span className={styles.bigEventMore}>+{dayEvents.length - 3}개</span>
                       )}
                     </span>
                   </button>
@@ -199,16 +183,16 @@ export function CalendarPage({ onAdd, onEditEvent }: CalendarPageProps) {
               })}
             </div>
           </div>
-        </div>
+        </Card>
 
-        <section className="card card-pad col-4" aria-labelledby="cal-day-title">
-          <div className="card-head">
+        <Card as="section" aria-labelledby="cal-day-title">
+          <div className={styles.dayHeader}>
             <div>
-              <h2 id="cal-day-title" className={`card-title ${styles.dayTitle}`}>
+              <h2 id="cal-day-title" className={styles.dayTitle}>
                 {mo + 1}월 {selDay}일
                 <span className={styles.dayDow}>{DOW[selDate.getDay()]}요일</span>
               </h2>
-              <div className="card-sub">
+              <div className={styles.dayCount}>
                 {isSelToday ? "오늘 · " : ""}일정 {selEvents.length}개
               </div>
             </div>
@@ -233,49 +217,26 @@ export function CalendarPage({ onAdd, onEditEvent }: CalendarPageProps) {
               }
             />
           ) : (
-            <ul className={`upcoming ${styles.dayList}`}>
-              {selEvents.map((o) => {
-                const e = o.event;
-                const time = eventTimeLabel(e);
-                const repeat = e.repeat && e.repeat !== "none" ? `${e.repeat} 반복` : "";
-                return (
-                  <li key={`${e.id}-${o.date}`} className="upc">
-                    <span className="upc-bar" style={{ background: e.color || "var(--ink)" }} />
-                    <div className={styles.dayItem}>
-                      {(time || repeat) && (
-                        <div className="upc-day">
-                          {[time, repeat].filter(Boolean).join(" · ")}
-                        </div>
-                      )}
-                      <div className="upc-title">{e.title}</div>
-                      {e.place && <div className="upc-time">{e.place}</div>}
-                    </div>
-                    <button
-                      type="button"
-                      className="upc-edit-btn"
-                      onClick={() => onEditEvent(e)}
-                      aria-label={`${e.title} 일정 수정`}
-                      title="수정"
-                    >
-                      <Icon name="edit" size={14} />
-                    </button>
-                  </li>
-                );
-              })}
+            <ul className={styles.dayList}>
+              {selEvents.map(({ event, date }) => (
+                <li key={`${event.id}-${date}`}>
+                  <CalendarEventRow event={event} onEdit={onEditEvent} />
+                </li>
+              ))}
             </ul>
           )}
           <div className={styles.legendBlock}>
             <h3 className={styles.legendTitle}>일정 카테고리</h3>
-            <div className="legend">
+            <div className={styles.legend}>
               {EVENT_CATEGORY_COLORS.map(([n, c]) => (
-                <span key={n} className="legend-item">
-                  <span className="legend-dot" style={{ background: c }} />
+                <span key={n} className={styles.legendItem}>
+                  <span className={styles.legendDot} style={{ background: c }} />
                   {n}
                 </span>
               ))}
             </div>
           </div>
-        </section>
+        </Card>
       </div>
     </div>
   );

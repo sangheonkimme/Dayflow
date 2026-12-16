@@ -1,42 +1,49 @@
-// ============================================================
-// preferences-remote — profiles.preferences(jsonb) 동기화 repository
-// ============================================================
-//
-// 환경설정(Tweaks)은 data mode(mock/live)와 무관하게 "로그인 사용자" 단위로
-// Supabase profiles 테이블에 저장한다. 그래서 DataSource bag(mock|supabase)에
-// 넣지 않고 별도 repository 로 분리. supabase 미설정/컬럼 부재 시엔 조용히
-// 실패해 호출부가 localStorage 로 graceful fallback 하도록 한다.
-
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database, Json } from "@/data/source/db.types";
 import { supabase } from "@/lib/supabase";
+import type { PreferenceValues } from "@/store/preferences";
 
-type PrefBlob = Record<string, unknown>;
+type PreferencesClient = Pick<SupabaseClient<Database>, "from">;
 
-/** profiles.preferences 조회. 없거나 에러면 null → 로컬값 유지. */
+/** 빈 객체는 조회한 설정이 없는 프로필, null은 프로필을 확인하지 못한 경우다. */
 export async function fetchRemotePreferences(
   userId: string,
-): Promise<PrefBlob | null> {
-  if (!supabase) return null;
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("preferences")
-    .eq("id", userId)
-    .maybeSingle();
-  if (error || !data) return null;
-  const prefs = (data as { preferences?: unknown }).preferences;
-  return prefs && typeof prefs === "object" && !Array.isArray(prefs)
-    ? (prefs as PrefBlob)
-    : null;
+  client: PreferencesClient | null = supabase,
+): Promise<PreferenceValues | null> {
+  if (!client) return null;
+  try {
+    const { data, error } = await client
+      .from("profiles")
+      .select("preferences")
+      .eq("id", userId)
+      .maybeSingle();
+    if (error || !data) return null;
+    const prefs = data.preferences;
+    return prefs && typeof prefs === "object" && !Array.isArray(prefs)
+      ? prefs
+      : null;
+  } catch {
+    return null;
+  }
 }
 
-/** profiles.preferences 저장(덮어쓰기). 성공 여부 반환. */
 export async function saveRemotePreferences(
   userId: string,
-  prefs: PrefBlob,
+  prefs: PreferenceValues,
+  client: PreferencesClient | null = supabase,
 ): Promise<boolean> {
-  if (!supabase) return false;
-  const { error } = await supabase
-    .from("profiles")
-    .update({ preferences: prefs })
-    .eq("id", userId);
-  return !error;
+  if (!client) return false;
+  try {
+    // 로컬 설정을 JSONB에 보낼 수 있는 값으로 변환한다.
+    const preferences: Json = JSON.parse(JSON.stringify(prefs));
+    const { data, error } = await client
+      .from("profiles")
+      .update({ preferences })
+      .eq("id", userId)
+      .select("id")
+      .maybeSingle();
+    return !error && data != null;
+  } catch {
+    return false;
+  }
 }

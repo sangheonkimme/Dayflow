@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import Cropper, { type Area, type Point } from "react-easy-crop";
 import { Icon } from "@/components/Icon";
 import { Button, PageHeader } from "@/components/ui";
+import { downloadBlob } from "@/lib/download";
+import { fmtSize } from "./image-files";
 import styles from "./ImageTools.module.css";
 
 interface RatioPreset {
@@ -16,7 +18,7 @@ interface RatioPreset {
 }
 
 const RATIO_PRESETS: RatioPreset[] = [
-  { id: "free", label: "자유", sub: "비율 고정 X" },
+  { id: "free", label: "자유", sub: "직접 조절" },
   { id: "1:1", label: "1 : 1", sub: "정사각", aspect: 1 },
   { id: "4:3", label: "4 : 3", sub: "기본", aspect: 4 / 3 },
   { id: "16:9", label: "16 : 9", sub: "와이드", aspect: 16 / 9 },
@@ -44,6 +46,7 @@ export function CropEditor({ file, onClear }: Props) {
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
   const [flip, setFlip] = useState(false);
+  const [customAspect, setCustomAspect] = useState(4 / 3);
   const [ratioId, setRatioId] = useState("free");
   const [formatId, setFormatId] = useState<"jpeg" | "png" | "webp">("jpeg");
   const [quality, setQuality] = useState(92);
@@ -54,11 +57,17 @@ export function CropEditor({ file, onClear }: Props) {
   // file → object URL + 원본 크기 측정
   useEffect(() => {
     const url = URL.createObjectURL(file);
-    setImageSrc(url);
     const img = new Image();
-    img.onload = () => setImgSize({ w: img.naturalWidth, h: img.naturalHeight });
+    img.onload = () => {
+      setImgSize({ w: img.naturalWidth, h: img.naturalHeight });
+      setImageSrc(url);
+    };
+    img.onerror = () => setError("이미지를 읽지 못했어요. 다른 이미지를 선택해 주세요.");
     img.src = url;
-    return () => URL.revokeObjectURL(url);
+    return () => {
+      img.onload = img.onerror = null;
+      URL.revokeObjectURL(url);
+    };
   }, [file]);
 
   // 비율 프리셋 바뀌면 위치/줌 리셋 — 직전 crop 박스를 새 비율에 끼우면
@@ -69,7 +78,7 @@ export function CropEditor({ file, onClear }: Props) {
   }, [ratioId]);
 
   const preset = RATIO_PRESETS.find((p) => p.id === ratioId) ?? RATIO_PRESETS[0];
-  const aspect = preset.aspect;
+  const aspect = preset.aspect ?? customAspect;
   const format = FORMATS.find((f) => f.id === formatId) ?? FORMATS[0];
   const usesQuality = formatId !== "png";
 
@@ -82,6 +91,7 @@ export function CropEditor({ file, onClear }: Props) {
     setZoom(1);
     setRotation(0);
     setFlip(false);
+    setCustomAspect(4 / 3);
     setRatioId("free");
   };
 
@@ -109,12 +119,6 @@ export function CropEditor({ file, onClear }: Props) {
     }
   };
 
-  const fmtSize = (bytes: number) => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  };
-
   const outW = preset.size?.w ?? (pixels ? Math.round(pixels.width) : 0);
   const outH = preset.size?.h ?? (pixels ? Math.round(pixels.height) : 0);
 
@@ -123,11 +127,11 @@ export function CropEditor({ file, onClear }: Props) {
       <PageHeader
         className={styles.head}
         title="이미지 자르기"
-        sub={`${file.name} · ${imgSize ? `${imgSize.w} × ${imgSize.h} px` : "불러오는 중…"} · ${fmtSize(file.size)}`}
+        sub={`${file.name} · ${imgSize ? `${imgSize.w} × ${imgSize.h} px` : error ? "읽기 실패" : "불러오는 중…"} · ${fmtSize(file.size)}`}
         actions={
           <>
             <Button onClick={handleReset}>초기화</Button>
-            <Button onClick={onClear}>다른 이미지</Button>
+            <Button disabled={exporting} onClick={onClear}>다른 이미지</Button>
             <Button variant="primary" onClick={handleExport} disabled={!pixels || exporting}>
               <Icon name="download" size={16} />
               {exporting ? "내보내는 중…" : "내보내기"}
@@ -162,6 +166,13 @@ export function CropEditor({ file, onClear }: Props) {
                 </button>
               ))}
             </div>
+            {ratioId === "free" && (
+              <label>
+                가로 / 세로 {customAspect.toFixed(2)}
+                <input type="range" min="0.25" max="4" step="0.01" value={customAspect}
+                  onChange={(event) => setCustomAspect(event.target.valueAsNumber)} />
+              </label>
+            )}
           </div>
 
           <div className={styles.railSection}>
@@ -392,15 +403,4 @@ async function renderCroppedBlob(
       mime === "image/png" ? undefined : quality,
     );
   });
-}
-
-function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

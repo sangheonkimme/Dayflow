@@ -7,6 +7,8 @@ import { useUserPlan } from "@/data/plan/useUserPlan";
 import { useSubscriptions, monthlyTotal } from "@/data/subscriptions";
 import { formatWon } from "@/lib/format";
 import { usePreferences } from "@/data/preferences";
+import { isSupabaseConfigured } from "@/lib/supabase";
+import { useDataModeStore } from "@/store/dataMode";
 import type { Tweaks } from "@/types";
 
 type PaydayType = NonNullable<Tweaks["paydayType"]>;
@@ -22,10 +24,12 @@ export interface MobileMenuProps {
 /** 프로필 버튼으로 여는 메뉴 — 구독·알림·프로필·테마·도구. */
 export const MobileMenu = ({ onNavigate, onProfile }: MobileMenuProps) => {
   const { user } = useAuth();
-  const { isPro, isLoading: planLoading } = useUserPlan();
+  const { isPro, isLoading: planLoading, isError: planError } = useUserPlan();
+  const mode = useDataModeStore((s) => s.mode);
   const { all: subs } = useSubscriptions();
   const name = user?.displayName || user?.email?.split("@")[0] || "나";
   const email = user?.email ?? "게스트";
+  const showPlan = !!user && mode === "live" && isSupabaseConfigured && !planLoading && !planError;
   const avatarChar = (name[0] ?? "나").toUpperCase();
   const activeSubs = subs.filter((s) => s.status === "active").length;
   const subsSub = activeSubs
@@ -46,7 +50,7 @@ export const MobileMenu = ({ onNavigate, onProfile }: MobileMenuProps) => {
         <span className={styles.text}>
           <span className={styles.title}>{name}</span>
           <span className={styles.sub}>
-            {planLoading ? email : `${email} · ${isPro ? "Pro" : "무료 플랜"}`}
+            {showPlan ? `${email} · ${isPro ? "Pro" : "무료 플랜"}` : email}
           </span>
         </span>
         <Icon name="chevronRight" size={18} />

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentPropsWithRef, ReactNode } from "react";
+import type { ComponentPropsWithRef, KeyboardEvent, ReactNode } from "react";
 import { cx } from "./cx";
 import styles from "./Segmented.module.css";
 
@@ -56,6 +56,25 @@ export function Segmented<T extends SegmentedValue>({
   className,
   ...rest
 }: SegmentedProps<T>) {
+  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.defaultPrevented || event.nativeEvent.isComposing ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const { key, currentTarget } = event;
+    if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "Home" && key !== "End") return;
+    const group = currentTarget.parentElement;
+    if (!group) return;
+    const buttons = Array.from(group.querySelectorAll<HTMLButtonElement>(":scope > button:not(:disabled)"));
+    const index = buttons.indexOf(currentTarget);
+    if (index === -1) return;
+
+    const direction = getComputedStyle(group).direction === "rtl" ? -1 : 1;
+    const offset = key === "ArrowRight" ? direction : -direction;
+    const next = key === "Home" ? 0 : key === "End" ? buttons.length - 1
+      : (index + offset + buttons.length) % buttons.length;
+    event.preventDefault();
+    buttons[next].focus();
+  };
+
   return (
     <div
       {...rest}
@@ -66,11 +85,12 @@ export function Segmented<T extends SegmentedValue>({
         const selected = option.value === value;
         return (
           <button
-            key={String(option.value)}
+            key={`${typeof option.value}:${option.value}`}
             type="button"
             aria-pressed={selected}
             disabled={disabled || option.disabled}
             className={cx(styles.item, selected && styles.selected)}
+            onKeyDown={handleKeyDown}
             onClick={() => {
               if (!selected) onChange(option.value);
             }}

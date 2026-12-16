@@ -3,9 +3,8 @@
 // ============================================================
 
 import { useMemo } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import type { Txn, TxnType } from "@/types";
-import { MONTHS } from "@/lib/date";
+import { MONTHS, toLocalYm } from "@/lib/date";
 import { TRANSACTION_CATEGORIES } from "@/lib/categories";
 import { getDataSource } from "@/data/source";
 import {
@@ -302,7 +301,7 @@ export function monthlyTotals(txns: readonly Txn[]): MonthlyTotals {
   const buckets: { in: number; out: number; key: string; label: string }[] = [];
   for (let i = 10; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const key = toLocalYm(d);
     buckets.push({
       in: 0,
       out: 0,
@@ -331,9 +330,8 @@ export interface MonthSummary {
   key: string;
 }
 
-export function currentMonthSummary(txns: readonly Txn[]): MonthSummary {
-  const now = new Date();
-  const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+export function currentMonthSummary(txns: readonly Txn[], now = new Date()): MonthSummary {
+  const key = toLocalYm(now);
   let income = 0;
   let expense = 0;
   for (const t of txns) {
@@ -353,11 +351,11 @@ export interface CategoryShare {
 export function categoryShare(
   txns: readonly Txn[],
   kind: "income" | "expense" = "expense",
+  now = new Date(),
 ): CategoryShare[] {
   const wantType = kind === "income" ? "in" : "out";
-  const now = new Date();
-  const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const byCat: Record<string, number> = {};
+  const key = toLocalYm(now);
+  const byCat: Record<string, number> = Object.create(null);
   let total = 0;
   for (const t of txns) {
     if (t.type !== wantType) continue;
@@ -377,13 +375,22 @@ export function categoryShare(
 }
 
 export function recent(txns: readonly Txn[], limit = 4): Txn[] {
-  return [...txns]
-    .sort((a, b) => {
-      const d = b.date.localeCompare(a.date);
-      if (d !== 0) return d;
-      return (b.time ?? "").localeCompare(a.time ?? "");
-    })
-    .slice(0, limit);
+  if (limit <= 0) return [];
+  // 홈에서 쓰는 최근 몇 건만 유지한다. 같은 시각이면 원래 순서를 지킨다.
+  const rows: Txn[] = [];
+  for (const txn of txns) {
+    let pos = rows.length;
+    while (pos > 0) {
+      const prev = rows[pos - 1];
+      if (prev.date > txn.date || (prev.date === txn.date && (prev.time ?? "") >= (txn.time ?? ""))) break;
+      pos--;
+    }
+    if (pos < limit) {
+      rows.splice(pos, 0, txn);
+      if (rows.length > limit) rows.pop();
+    }
+  }
+  return rows;
 }
 
 export function groupByDay(txns: readonly Txn[]): Map<string, Txn[]> {
@@ -399,8 +406,6 @@ export function groupByDay(txns: readonly Txn[]): Map<string, Txn[]> {
 // ─────────────────────────────────────────────
 // Hook
 // ─────────────────────────────────────────────
-const QUERY_KEY = ["transactions"] as const;
-
 export interface TransactionsFilter {
   /** "YYYY-MM" prefix */
   month?: string;
@@ -417,37 +422,7 @@ export interface TransactionsView extends Omit<
 }
 
 export function useTransactions(filter?: TransactionsFilter): TransactionsView {
-  const qc = useQueryClient();
-  const repo = getDataSource().transactions;
-  const view = useRepositoryQuery(repo, {
-    queryKey: QUERY_KEY,
-    upsertOptions: {
-      onMutate: async (input) => {
-        if (!input.id) return undefined;
-        await qc.cancelQueries({ queryKey: QUERY_KEY });
-        const prev = repo.store.getSnapshot();
-        const existing = prev.find((t) => t.id === input.id);
-        if (existing) repo.store.upsert({ ...existing, ...input } as Txn);
-        return { prev };
-      },
-      onError: (_err, _vars, ctx) => {
-        const prev = (ctx as { prev?: readonly Txn[] } | undefined)?.prev;
-        if (prev) repo.store.setAll(Array.from(prev));
-      },
-    },
-    removeOptions: {
-      onMutate: async (id) => {
-        await qc.cancelQueries({ queryKey: QUERY_KEY });
-        const prev = repo.store.getSnapshot();
-        repo.store.remove(id);
-        return { prev };
-      },
-      onError: (_err, _id, ctx) => {
-        const prev = (ctx as { prev?: readonly Txn[] } | undefined)?.prev;
-        if (prev) repo.store.setAll(Array.from(prev));
-      },
-    },
-  });
+  const view = useRepositoryQuery(getDataSource().transactions, { optimistic: true });
   const { data: all } = view;
 
   const hasFilter = !!filter;

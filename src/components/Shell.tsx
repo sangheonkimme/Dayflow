@@ -26,7 +26,7 @@ interface AppFrameProps {
 
 function AppFrame({ sidebar, top, children }: AppFrameProps) {
   return (
-    <div className={`app ${s.frame}`}>
+    <div className={s.frame}>
       {sidebar}
       <div className={s.column}>
         {top}

@@ -12,6 +12,7 @@ export const CAT_COLOR: Record<string, string> = Object.fromEntries(
 );
 
 export type ParsedEvent = {
+  error?: string;
   date: Date;
   hour: number;
   min: number;
@@ -22,7 +23,7 @@ export type ParsedEvent = {
 };
 
 // 파싱한 토큰은 rest 에서 지워가며 남는 텍스트를 제목으로 쓴다.
-export function parseEvent(input: string): ParsedEvent {
+export function parseEvent(input: string, today = new Date()): ParsedEvent {
   let rest = input;
 
   const cat =
@@ -43,20 +44,19 @@ export function parseEvent(input: string): ParsedEvent {
   }
 
   // 날짜: 내일/모레 → "5/15" 형식 → "금요일"
-  const today = new Date();
+  let error: string | undefined;
   const date = new Date(today);
   const md = rest.match(/(\d{1,2})\s*\/\s*(\d{1,2})/);
   if (/내일/.test(rest)) date.setDate(date.getDate() + 1);
   else if (/모레/.test(rest)) date.setDate(date.getDate() + 2);
   else if (md) {
-    date.setMonth(parseInt(md[1], 10) - 1, parseInt(md[2], 10));
-    // 이미 지난 날짜면 내년으로
-    const startOfToday = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      today.getDate(),
-    );
-    if (date < startOfToday) date.setFullYear(date.getFullYear() + 1);
+    const month = Number(md[1]) - 1;
+    const day = Number(md[2]);
+    const passed = month < today.getMonth() || (month === today.getMonth() && day < today.getDate());
+    date.setFullYear(today.getFullYear() + (passed ? 1 : 0), month, day);
+    if (date.getMonth() !== month || date.getDate() !== day) {
+      error = "달력에 있는 날짜를 적어 주세요.";
+    }
     rest = rest.replace(md[0], "");
   } else {
     // "요" 필수 — 없으면 "월급/입금"의 월·금이 요일로 오인된다.
@@ -86,6 +86,9 @@ export function parseEvent(input: string): ParsedEvent {
     if (tm) {
       hour = parseInt(tm[2], 10);
       min = tm[3] ? parseInt(tm[3], 10) : tm[4] ? parseInt(tm[4], 10) : 0;
+      if (hour > 23 || min > 59 || (tm[1] && (hour < 1 || hour > 12))) {
+        error = "시간을 확인해 주세요. 예) 오후 3시, 15:30";
+      }
       if (tm[1] === "오후" && hour < 12) hour += 12;
       if (tm[1] === "오전" && hour === 12) hour = 0;
       rest = rest.replace(tm[0], "");
@@ -94,7 +97,7 @@ export function parseEvent(input: string): ParsedEvent {
 
   const title = rest.replace(/\s+/g, " ").trim() || "새 일정";
 
-  return { date, hour, min, cat, title, allDay, repeat };
+  return { error, date, hour, min, cat, title, allDay, repeat };
 }
 
 export const fmtDate = (d: Date) =>
@@ -105,3 +108,25 @@ export const fmtTime = (h: number, m: number) => {
   const hh = h === 0 ? 12 : h > 12 ? h - 12 : h;
   return `${ampm} ${hh}:${String(m).padStart(2, "0")}`;
 };
+
+/** 상세 폼에서는 1시간 뒤를 기본 종료로 삼되, 다음 날로 넘어가면 비워 둔다. */
+export function eventFormTimes(parsed: ParsedEvent) {
+  if (parsed.error || parsed.allDay) return { startTime: "", endTime: "" };
+  const hm = (hour: number) =>
+    `${String(hour).padStart(2, "0")}:${String(parsed.min).padStart(2, "0")}`;
+  return {
+    startTime: hm(parsed.hour),
+    endTime: parsed.hour < 23 ? hm(parsed.hour + 1) : "",
+  };
+}
+
+export function eventTimeError(
+  allDay: boolean,
+  start: string,
+  end: string,
+): { field: "start" | "end"; message: string } | null {
+  if (allDay || !end) return null;
+  if (!start) return { field: "start", message: "시작 시간을 적어 주세요" };
+  if (end <= start) return { field: "end", message: "끝나는 시간이 시작보다 늦어야 해요" };
+  return null;
+}

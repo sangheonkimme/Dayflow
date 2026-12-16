@@ -1,16 +1,17 @@
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { Amount, Button, Chip, EmptyState, IconButton } from "@/components/ui";
+import { Amount, Button, Chip, IconButton } from "@/components/ui";
 import {
   SUB_CATEGORY_OPTIONS,
+  daysUntilBilling,
   formatBillingRule,
   monthlyTotal,
   subscriptionColor,
   subscriptionInitial,
   useSubscriptions,
 } from "@/data/subscriptions";
-import { daysUntilBilling } from "@/screens/mobile/shared/subBilling";
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
+import { MobileListState } from "@/screens/mobile/shared/MobileScreenState";
 import type { Subscription } from "@/types";
 import styles from "./Subscriptions.module.css";
 
@@ -62,6 +63,7 @@ export const SubscriptionsScreen = ({ onBack, onAdd, onEdit }: SubscriptionsScre
     const extra = [...used].filter((c) => !known.includes(c));
     return ["all", ...known, ...extra];
   }, [all]);
+  const activeFilter = chips.includes(filter) ? filter : "all";
 
   // 7일 안의 결제 (월·연 결제 모두)
   const upcoming = useMemo(() => {
@@ -77,13 +79,13 @@ export const SubscriptionsScreen = ({ onBack, onAdd, onEdit }: SubscriptionsScre
   }, [active]);
 
   const visible = useMemo(() => {
-    const list = filter === "all" ? all : all.filter((s) => s.cat === filter);
+    const list = activeFilter === "all" ? all : all.filter((s) => s.cat === activeFilter);
     return [...list].sort(
       (a, b) =>
         Number(a.status === "paused") - Number(b.status === "paused") ||
         (a.day ?? 0) - (b.day ?? 0),
     );
-  }, [all, filter]);
+  }, [all, activeFilter]);
 
   const addBtn = (
     <IconButton aria-label="구독 추가" variant="ghost" onClick={onAdd}>
@@ -91,19 +93,24 @@ export const SubscriptionsScreen = ({ onBack, onAdd, onEdit }: SubscriptionsScre
     </IconButton>
   );
 
-  if (status !== "loading" && all.length === 0) {
+  if (status === "error" || all.length === 0) {
     return (
       <div>
         <SubHeader title="구독 관리" onBack={onBack} action={addBtn} />
-        <EmptyState
-          title="아직 구독이 없어요"
-          description="매달 빠져나가는 구독을 추가해 한눈에 관리해 보세요."
-          action={
-            <Button variant="primary" size="md" onClick={onAdd}>
-              <Icon name="plus" size={16} />
-              구독 추가
-            </Button>
-          }
+        <MobileListState
+          status={status}
+          loading="구독을 불러오는 중이에요…"
+          error="구독을 불러오지 못했어요"
+          empty={{
+            title: "아직 구독이 없어요",
+            description: "매달 빠져나가는 구독을 추가해 한눈에 관리해 보세요.",
+            action: (
+              <Button variant="primary" size="md" onClick={onAdd}>
+                <Icon name="plus" size={16} />
+                구독 추가
+              </Button>
+            ),
+          }}
         />
       </div>
     );
@@ -168,7 +175,7 @@ export const SubscriptionsScreen = ({ onBack, onAdd, onEdit }: SubscriptionsScre
         {chips.length > 2 && (
           <div className={styles.chips} role="group" aria-label="분류">
             {chips.map((id) => (
-              <Chip key={id} selected={filter === id} onClick={() => setFilter(id)}>
+              <Chip key={id} selected={activeFilter === id} onClick={() => setFilter(id)}>
                 {id === "all" ? "전체" : catLabel(id)}
               </Chip>
             ))}

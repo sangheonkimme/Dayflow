@@ -1,28 +1,28 @@
-import { Btn } from "@/screens/auth/Btn";
+import { Button } from "@/components/ui";
 import type { AuthText } from "@/screens/auth/authText";
 
 // 가입 후 '인증 메일 확인' 상태 (PC·모바일 공용).
 export const SignupSent = ({
   t,
-  dark,
   email,
   onResend,
+  resending,
   resendRemaining,
   notice,
   error,
   onLogin,
 }: {
   t: AuthText;
-  dark?: boolean;
   email: string;
   onResend: () => void;
+  resending: boolean;
   resendRemaining: number;
   notice: string | null;
   error: string | null;
   onLogin?: () => void;
 }) => {
-  const ink = dark ? "#fff" : "#1a1814";
-  const mute = dark ? "rgba(255,255,255,0.6)" : "rgba(26,24,20,0.6)";
+  const ink = "var(--ink)";
+  const mute = "var(--ink-2)";
   return (
     <div
       role="status"
@@ -43,11 +43,9 @@ export const SignupSent = ({
           alignSelf: "flex-start",
           maxWidth: "100%",
           padding: "8px 14px",
-          background: dark ? "rgba(255,255,255,0.04)" : "#fff",
-          border: dark
-            ? "1px solid rgba(255,255,255,0.08)"
-            : "1px solid rgba(0,0,0,0.06)",
-          borderRadius: 99,
+          background: "var(--surface)",
+          border: "1px solid var(--line)",
+          borderRadius: "var(--radius-pill)",
           fontSize: 13,
           fontWeight: 600,
           overflowWrap: "anywhere",
@@ -59,27 +57,26 @@ export const SignupSent = ({
         {t.signupSentSub}
       </p>
       {error && (
-        <div role="alert" style={{ fontSize: 12, color: "#dc4c3e", lineHeight: 1.5 }}>
+        <div role="alert" style={{ fontSize: 12, color: "var(--alert)", lineHeight: 1.5 }}>
           {error}
         </div>
       )}
       {notice && (
-        <div style={{ fontSize: 12, color: "#4a8d5a", lineHeight: 1.5 }}>
+        <div style={{ fontSize: 12, color: "var(--success)", lineHeight: 1.5 }}>
           {notice}
         </div>
       )}
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <Btn kind="primary" dark={dark} onClick={onLogin}>
+        <Button block variant="primary" onClick={onLogin}>
           {t.goLogin} →
-        </Btn>
-        <Btn
-          kind="ghost"
-          dark={dark}
+        </Button>
+        <Button block
+          variant="secondary"
           onClick={onResend}
-          disabled={resendRemaining > 0}
+          disabled={resending || resendRemaining > 0}
         >
-          {resendRemaining > 0 ? t.resendIn(resendRemaining) : t.resendConfirm}
-        </Btn>
+          {resending ? t.resending : resendRemaining > 0 ? t.resendIn(resendRemaining) : t.resendConfirm}
+        </Button>
       </div>
       <p style={{ fontSize: 12, color: mute, margin: 0, lineHeight: 1.5 }}>
         {t.checkSpam}

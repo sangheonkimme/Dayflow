@@ -8,6 +8,7 @@ import {
 } from "react";
 import { cx } from "./cx";
 import styles from "./Field.module.css";
+import accessibility from "./visuallyHidden.module.css";
 
 // docs/redesign-2026-12.md §4 — Field
 // 라벨 + 입력 상자(44px) + 도움말/오류 문구.
@@ -89,7 +90,7 @@ export function Field({
     >
       <label
         htmlFor={controlId}
-        className={cx(styles.label, hideLabel && styles.srOnly)}
+        className={cx(styles.label, hideLabel && accessibility.visuallyHidden)}
       >
         {label}
       </label>
@@ -104,6 +105,7 @@ export function Field({
         <p
           id={messageId}
           className={invalid ? styles.error : styles.hint}
+          role={invalid ? "alert" : undefined}
         >
           {message}
         </p>

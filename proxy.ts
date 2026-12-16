@@ -4,6 +4,7 @@
 
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { authLoginUrl } from "@/lib/auth/flow";
 
 const PROTECTED_PREFIX = "/dashboard";
 const HOME_PATH = "/dashboard";
@@ -66,9 +67,8 @@ export async function proxy(request: NextRequest) {
   }
 
   if (pathname.startsWith(PROTECTED_PREFIX) && !user) {
-    const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("next", pathname);
-    return redirectTo(loginUrl);
+    const { origin, search } = request.nextUrl;
+    return redirectTo(authLoginUrl(origin, pathname + search));
   }
 
   return response;

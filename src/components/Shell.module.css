@@ -2,13 +2,10 @@
    docs/redesign-2026-12.md §5.1, §5.2-1. 색·글자·모서리·간격은 §3 토큰만 쓴다. */
 
 /* ============== 2단 틀 ============== */
-/* 사이드바 칸 폭은 여기서 정한다. styles.css 의 .app(248px)과 mobile.css 의
-   ≤900px 1단 전환(사이드바가 화면 하나를 통째로 차지하던 상태)을 덮는다.
-   ≤768px 는 layout 이 MobileApp 으로 바꾸므로 이 틀은 PC·태블릿 폭에서만 쓰인다.
-   :global(.app) 을 붙여 전역 CSS 로딩 순서와 무관하게 이기도록 우선순위를 올린다. */
-:global(.app).frame {
+.frame {
+  display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
-  padding-bottom: 0;
+  min-height: 100vh;
 }
 /* 본문 칸 — 데모 배너 같은 띠를 여기 위에 얹어서, 사이드바(100dvh)는 항상 화면 맨 위부터
    시작한다. 배너가 틀 바깥(위)에 있으면 사이드바 하단이 배너 높이만큼 화면 밖으로 밀린다. */

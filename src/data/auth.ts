@@ -6,10 +6,12 @@
 // - 비어있으면 dev mock (localStorage) — 디자인/스타일 QA 용도.
 // 두 모드 모두 동일한 AuthView 인터페이스를 노출하므로 호출부 변경 불필요.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { authErrorMessage, type AuthErrorLike } from "@/lib/auth/errors";
-import { authCallbackUrl, RESET_PASSWORD_PATH } from "@/lib/auth/flow";
+import { authCallbackUrl, authNextFromSearch } from "@/lib/auth/flow";
+import { createMockAuthSession, MOCK_AUTH_KEY } from "@/lib/auth/mock-session";
+import { sendPasswordRecoveryEmail } from "@/lib/auth/recovery-actions";
 
 export interface AuthUser {
   id: string;
@@ -60,26 +62,13 @@ export interface AuthResult {
 // ─────────────────────────────────────────────
 // localStorage mock (dev fallback)
 // ─────────────────────────────────────────────
-const MOCK_KEY = "dayflow.auth.mock";
+const mockAuth = createMockAuthSession(() => window.localStorage);
+const getServerMockUser = () => undefined;
 
-function loadMock(): AuthUser | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(MOCK_KEY);
-    return raw ? (JSON.parse(raw) as AuthUser) : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveMock(user: AuthUser | null) {
-  if (typeof window === "undefined") return;
-  try {
-    if (user) window.localStorage.setItem(MOCK_KEY, JSON.stringify(user));
-    else window.localStorage.removeItem(MOCK_KEY);
-  } catch {
-    /* quota / private mode */
-  }
+if (typeof window !== "undefined" && !isSupabaseConfigured) {
+  window.addEventListener("storage", (event) => {
+    if (event.key === MOCK_AUTH_KEY || event.key === null) mockAuth.syncFromStorage();
+  });
 }
 
 // ─────────────────────────────────────────────
@@ -95,69 +84,50 @@ function fail(error: AuthErrorLike): AuthResult {
 /** 이메일 링크가 돌아올 콜백 URL (브라우저 origin 기준). */
 function callbackUrl(next?: string): string | undefined {
   return typeof window !== "undefined"
-    ? authCallbackUrl(window.location.origin, next)
+    ? authCallbackUrl(window.location.origin, next ?? authNextFromSearch(window.location.search))
     : undefined;
 }
 
-export function useAuth(): AuthView {
-  const [user, setUser] = useState<AuthUser | null>(() =>
-    isSupabaseConfigured ? null : loadMock(),
+export function useAuth(onSessionUser?: (userId: string | null) => void): AuthView {
+  const mockUser = useSyncExternalStore<AuthUser | null | undefined>(
+    mockAuth.subscribe,
+    isSupabaseConfigured ? getServerMockUser : mockAuth.getSnapshot,
+    getServerMockUser,
   );
-  const [status, setStatus] = useState<AuthStatus>(
-    isSupabaseConfigured ? "unknown" : loadMock() ? "authed" : "guest",
-  );
+  const [liveUser, setLiveUser] = useState<AuthUser | null>();
+  const sessionUser = isSupabaseConfigured ? liveUser : mockUser;
+  const user = sessionUser ?? null;
+  const status: AuthStatus = sessionUser === undefined ? "unknown" : user ? "authed" : "guest";
 
-  // 같은 supabase auth 이벤트에 여러 hook 인스턴스가 동시에 반응하지 않도록 가드
-  const mounted = useRef(true);
-
-  // 초기 세션 복원 + onAuthStateChange 구독
   useEffect(() => {
-    mounted.current = true;
     if (!supabase) return;
 
-    const toAuthUser = (u: {
-      id: string;
-      email: string;
-      user_metadata?: Record<string, unknown> | null;
-    }): AuthUser => {
-      const meta = u.user_metadata ?? {};
-      const pick = (k: string) =>
-        typeof meta[k] === "string" && meta[k] ? (meta[k] as string) : undefined;
-      // 이름: 가입 폼 입력값(display_name) → Google(full_name/name)
-      const dn = pick("display_name") ?? pick("full_name") ?? pick("name");
-      // 아바타: Supabase 가 정규화한 avatar_url → Google 원본 picture
-      const av = pick("avatar_url") ?? pick("picture");
-      return { id: u.id, email: u.email, displayName: dn, avatarUrl: av };
-    };
-
-    supabase.auth.getSession().then(({ data }) => {
-      if (!mounted.current) return;
-      const u = data.session?.user;
-      if (u && u.email) {
-        setUser(toAuthUser({ id: u.id, email: u.email, user_metadata: u.user_metadata }));
-        setStatus("authed");
-      } else {
-        setStatus("guest");
+    let receivedEvent = false;
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      // Supabase sends the persisted session once as INITIAL_SESSION.
+      if (event === "INITIAL_SESSION" && receivedEvent) return;
+      receivedEvent = true;
+      const current = session?.user;
+      onSessionUser?.(current?.email ? current.id : null);
+      if (!current?.email) {
+        setLiveUser(null);
+        return;
       }
+      const meta = current.user_metadata ?? {};
+      const textField = (key: string) => {
+        const value = meta[key];
+        return typeof value === "string" && value ? value : undefined;
+      };
+      setLiveUser({
+        id: current.id,
+        email: current.email,
+        displayName: textField("display_name") ?? textField("full_name") ?? textField("name"),
+        avatarUrl: textField("avatar_url") ?? textField("picture"),
+      });
     });
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_evt, session) => {
-      if (!mounted.current) return;
-      const u = session?.user;
-      if (u && u.email) {
-        setUser(toAuthUser({ id: u.id, email: u.email, user_metadata: u.user_metadata }));
-        setStatus("authed");
-      } else {
-        setUser(null);
-        setStatus("guest");
-      }
-    });
-
-    return () => {
-      mounted.current = false;
-      sub.subscription.unsubscribe();
-    };
-  }, []);
+    return () => data.subscription.unsubscribe();
+  }, [onSessionUser]);
 
   // ── signIn ──
   const signIn = useCallback(
@@ -172,9 +142,7 @@ export function useAuth(): AuthView {
       }
       // mock fallback
       const next: AuthUser = { id: "mock-user", email };
-      saveMock(next);
-      setUser(next);
-      setStatus("authed");
+      mockAuth.setUser(next);
       return { ok: true };
     },
     [],
@@ -213,9 +181,7 @@ export function useAuth(): AuthView {
       }
       // mock: 즉시 로그인 처리
       const next: AuthUser = { id: "mock-user", email, displayName: dn };
-      saveMock(next);
-      setUser(next);
-      setStatus("authed");
+      mockAuth.setUser(next);
       return { ok: true };
     },
     [],
@@ -225,15 +191,13 @@ export function useAuth(): AuthView {
   const sendPasswordReset = useCallback(
     async (email: string): Promise<AuthResult> => {
       if (supabase) {
-        // PKCE: 링크의 code 를 /auth/callback 이 세션으로 바꾼 뒤 새 비밀번호 화면으로.
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: callbackUrl(RESET_PASSWORD_PATH),
-        });
-        if (error) return fail(error);
-        return { ok: true };
+        try {
+          return await sendPasswordRecoveryEmail(email, authNextFromSearch(window.location.search));
+        } catch {
+          return { ok: false, message: "재설정 메일을 보내지 못했어요. 다시 시도해 주세요." };
+        }
       }
-      // mock: 항상 성공
-      return { ok: true };
+      return { ok: false, message: "지금은 비밀번호 재설정을 사용할 수 없어요." };
     },
     [],
   );
@@ -280,14 +244,13 @@ export function useAuth(): AuthView {
   // OAuth 전용 사용자는 비밀번호가 없어 실패한다(상위 UI 에서 안내).
   const reauthenticate = useCallback(
     async (password: string): Promise<AuthResult> => {
-      const pw = password.trim();
-      if (!pw) return { ok: false, message: "현재 비밀번호를 입력해 주세요." };
+      if (!password) return { ok: false, message: "현재 비밀번호를 입력해 주세요." };
       if (supabase) {
         if (!user?.email)
           return { ok: false, message: "이메일 정보를 찾을 수 없어요." };
         const { error } = await supabase.auth.signInWithPassword({
           email: user.email,
-          password: pw,
+          password,
         });
         if (error)
           return { ok: false, message: "현재 비밀번호가 올바르지 않아요." };
@@ -318,9 +281,7 @@ export function useAuth(): AuthView {
       return { ok: true };
     }
     // mock: 즉시 로그아웃 처리
-    saveMock(null);
-    setUser(null);
-    setStatus("guest");
+    mockAuth.setUser(null);
     return { ok: true };
   }, []);
 
@@ -330,13 +291,12 @@ export function useAuth(): AuthView {
       const dn = name.trim();
       if (!dn) return { ok: false, message: "이름을 입력해 주세요." };
       if (supabase) {
-        const { error } = await supabase.auth.updateUser({
+        const { data, error } = await supabase.auth.updateUser({
           data: { display_name: dn },
         });
         if (error) return fail(error);
         // onAuthStateChange(USER_UPDATED) 가 setUser 처리.
         // profiles 테이블은 클라가 직접 sync (트리거는 INSERT 전용).
-        const { data } = await supabase.auth.getUser();
         const uid = data.user?.id;
         if (uid) {
           await supabase
@@ -349,8 +309,7 @@ export function useAuth(): AuthView {
       // mock
       if (!user) return { ok: false, message: "로그인 정보를 찾을 수 없어요." };
       const next: AuthUser = { ...user, displayName: dn };
-      saveMock(next);
-      setUser(next);
+      mockAuth.setUser(next);
       return { ok: true };
     },
     [user],
@@ -387,9 +346,7 @@ export function useAuth(): AuthView {
       // onAuthStateChange 가 나머지 처리
       return;
     }
-    saveMock(null);
-    setUser(null);
-    setStatus("guest");
+    mockAuth.setUser(null);
   }, []);
 
   return {

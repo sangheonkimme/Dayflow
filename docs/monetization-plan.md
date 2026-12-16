@@ -96,7 +96,7 @@
 
 > 표시 가격의 소스 오브 트루스는 **`src/lib/payments/pricing.ts`** 다(모바일 `Profile.tsx` 배너만 하드코딩).
 > 월 환산액·할인율은 `PRO_PRICE` 에서 파생된다. 이 문서의 숫자는 설명용 사본이니 같이 갱신할 것.
-> 실제 청구액·체험 기간은 LemonSqueezy variant 가 결정 — 배포 전 `pnpm verify:pricing` 으로 대조. 연간 variant env 가 비면 월간으로 청구됨.
+> 실제 청구액·체험 기간은 LemonSqueezy variant 가 결정 — 배포 전 `pnpm verify:pricing` 으로 대조. 연간 variant env 가 비면 연간 체크아웃은 501을 반환한다.
 
 **무료/Pro 경계 원칙: "기록은 무료, 인사이트·자동화·무제한은 Pro."**
 기록 자체에 한도를 걸면 무료 사용자의 데이터 축적이 멈춰 전환 동력도 죽는다.

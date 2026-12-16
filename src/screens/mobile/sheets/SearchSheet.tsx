@@ -1,13 +1,14 @@
 "use client";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/Icon";
-import { Amount, EmptyState, Field } from "@/components/ui";
+import { matches, searchGroup } from "@/data/recordSearch";
+import { Amount, Button, EmptyState, Field } from "@/components/ui";
 import { useChecklist } from "@/data/checklist";
-import { useEvents } from "@/data/events";
-import { memoPlainText, useMemos } from "@/data/memos";
+import { useRecordSearch } from "@/hooks/useRecordSearch";
+import { memoPlainText } from "@/data/memos";
 import { useStickyNotes } from "@/data/sticky-notes";
 import { formatBillingRule, useSubscriptions } from "@/data/subscriptions";
-import { inferIcon, useTransactions } from "@/data/transactions";
+import { inferIcon } from "@/data/transactions";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
 import type {
   CalendarEvent,
@@ -69,6 +70,7 @@ const md = (ymd: string) => `${Number(ymd.slice(5, 7))}.${Number(ymd.slice(8, 10
 
 export function SearchSheet({ open, onClose, onPick }: SearchSheetProps) {
   const [q, setQ] = useState("");
+  const [limits, setLimits] = useState<Record<string, number>>({});
   const query = useDeferredValue(q.trim().toLowerCase());
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -81,33 +83,21 @@ export function SearchSheet({ open, onClose, onPick }: SearchSheetProps) {
     return () => window.clearTimeout(t);
   }, [open]);
 
-  const { all: txns } = useTransactions();
-  const { data: events } = useEvents();
+  const { txnHits, eventHits, memoHits } = useRecordSearch(query, "newest");
   const { all: subs } = useSubscriptions();
-  const { all: memos } = useMemos();
   const { data: stickies } = useStickyNotes();
   const { data: todos } = useChecklist();
 
+  const subHits = useMemo(() => query ? subs.filter((s) => matches(query, s.name, s.cat, s.price)) : [], [query, subs]);
+  const stickyHits = useMemo(() => query ? stickies.filter((n) => matches(query, n.title, n.text)) : [], [query, stickies]);
+  const todoHits = useMemo(() => query ? todos.filter((t) => matches(query, t.text)) : [], [query, todos]);
+
   const groups = useMemo<Group[]>(() => {
     if (!query) return [];
-    const has = (...parts: Array<string | number | undefined | null>) =>
-      parts.some((p) => p != null && String(p).toLowerCase().includes(query));
     const group = <T,>(label: string, items: T[], toHit: (it: T) => Hit): Group => ({
       label,
-      total: items.length,
-      hits: items.slice(0, PER_GROUP).map(toHit),
+      ...searchGroup(items, limits[label] ?? PER_GROUP, toHit),
     });
-
-    const txnHits = txns
-      .filter((t) => has(t.label, t.cat, t.note, t.memo, t.pay, Math.abs(t.amount)))
-      .sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? ""));
-    const eventHits = events
-      .filter((e) => has(e.title, e.place, e.memo, e.cat))
-      .sort((a, b) => b.date.localeCompare(a.date));
-    const subHits = subs.filter((s) => has(s.name, s.cat, s.price));
-    const memoHits = memos.filter((m) => has(m.title, memoPlainText(m.body), ...m.tags));
-    const stickyHits = stickies.filter((n) => has(n.title, n.text));
-    const todoHits = todos.filter((t) => has(t.text));
 
     return [
       group("거래", txnHits, (t) => ({
@@ -155,7 +145,7 @@ export function SearchSheet({ open, onClose, onPick }: SearchSheetProps) {
         pick: { kind: "todo", task: t },
       })),
     ].filter((g) => g.total > 0);
-  }, [query, txns, events, subs, memos, stickies, todos]);
+  }, [query, txnHits, eventHits, subHits, memoHits, stickyHits, todoHits, limits]);
 
   const total = groups.reduce((a, g) => a + g.total, 0);
 
@@ -181,7 +171,7 @@ export function SearchSheet({ open, onClose, onPick }: SearchSheetProps) {
             autoComplete="off"
             enterKeyHint="search"
             placeholder="가게 이름, 일정, 메모 내용…"
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => { setQ(e.target.value); setLimits({}); }}
           />
         </Field>
       </form>
@@ -250,6 +240,11 @@ export function SearchSheet({ open, onClose, onPick }: SearchSheetProps) {
                   </li>
                 ))}
               </ul>
+              {g.total > g.hits.length && (
+                <Button onClick={() => setLimits((prev) => ({ ...prev, [g.label]: g.hits.length + PER_GROUP }))}>
+                  {g.label} 더 보기
+                </Button>
+              )}
             </section>
           ))}
         </>

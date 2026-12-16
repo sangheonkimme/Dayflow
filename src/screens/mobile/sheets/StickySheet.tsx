@@ -1,9 +1,10 @@
 "use client";
 import { useId, useState, type FormEvent } from "react";
 import { Icon } from "@/components/Icon";
-import { Button, Field } from "@/components/ui";
-import { useStickyNotes } from "@/data/sticky-notes";
+import { Field } from "@/components/ui";
+import { STICKY_COLORS, useStickyNotes } from "@/data/sticky-notes";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
+import { SheetFormActions } from "@/screens/mobile/sheets/SheetFormActions";
 import { SAVE_FAILED, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
 import type { StickyColor, StickyNote } from "@/types";
 import f from "./forms.module.css";
@@ -11,12 +12,6 @@ import styles from "./StickySheet.module.css";
 
 // 스티커 메모 붙이기·고치기·떼기. 저장 → useStickyNotes().upsert (PC 홈 StickyNotes 와 같은 모양),
 // 떼기 → remove(id). 새 스티커는 id 를 넘기지 않는다.
-
-const COLORS: ReadonlyArray<{ value: StickyColor; label: string }> = [
-  { value: "yellow", label: "노랑" },
-  { value: "pink", label: "분홍" },
-  { value: "blue", label: "파랑" },
-];
 
 export interface StickySheetProps {
   open: boolean;
@@ -27,7 +22,8 @@ export interface StickySheetProps {
 
 export function StickySheet({ open, onClose, editing }: StickySheetProps) {
   const { upsert, remove } = useStickyNotes();
-  const { busy, error, run } = useSheetAction(onClose);
+  const action = useSheetAction(onClose);
+  const { error, run, runDelete, close } = action;
   const formId = useId();
   const isEdit = editing != null;
 
@@ -35,7 +31,6 @@ export function StickySheet({ open, onClose, editing }: StickySheetProps) {
   const [title, setTitle] = useState(editing?.title ?? "");
   const [text, setText] = useState(editing?.text ?? "");
   const [textError, setTextError] = useState("");
-  const [confirmDel, setConfirmDel] = useState(false);
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -62,51 +57,29 @@ export function StickySheet({ open, onClose, editing }: StickySheetProps) {
 
   const del = () => {
     if (!editing) return;
-    void run(
+    void runDelete(
       () => remove(editing.id),
       "스티커를 뗐어요",
       "떼지 못했어요. 잠시 후 다시 시도해 주세요.",
     );
   };
 
-  const footer = confirmDel ? (
-    <>
-      <p className={f.confirm}>이 스티커를 뗄까요?</p>
-      <Button size="lg" onClick={() => setConfirmDel(false)} disabled={busy}>
-        아니요
-      </Button>
-      <Button variant="danger" size="lg" onClick={del} disabled={busy}>
-        떼기
-      </Button>
-    </>
-  ) : (
-    <>
-      {isEdit && (
-        <Button variant="danger" size="lg" onClick={() => setConfirmDel(true)}>
-          <Icon name="trash" size={16} />
-          떼기
-        </Button>
-      )}
-      <Button
-        type="submit"
-        form={formId}
-        variant="primary"
-        size="lg"
-        className={f.grow}
-        disabled={busy}
-      >
-        {busy ? "저장 중…" : isEdit ? "저장" : "붙이기"}
-      </Button>
-    </>
-  );
-
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={close}
       title={isEdit ? "스티커 고치기" : "새 스티커"}
       error={error}
-      footer={footer}
+      footer={
+        <SheetFormActions
+          formId={formId}
+          action={action}
+          submitLabel={isEdit ? "저장" : "붙이기"}
+          deleteAction={
+            isEdit ? { message: "이 스티커를 뗄까요?", label: "떼기", onConfirm: del } : undefined
+          }
+        />
+      }
     >
       <form id={formId} className={f.form} onSubmit={submit} noValidate>
         <div className={f.group} role="group" aria-labelledby={`${formId}-color`}>
@@ -114,7 +87,7 @@ export function StickySheet({ open, onClose, editing }: StickySheetProps) {
             색
           </span>
           <div className={styles.swatches}>
-            {COLORS.map((c) => (
+            {STICKY_COLORS.map((c) => (
               <button
                 key={c.value}
                 type="button"

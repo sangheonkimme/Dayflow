@@ -2,8 +2,10 @@
 // Domain types
 // ============================================================
 //
-// 시드 데이터(여러 컴포넌트 mock)와 모달의 `editing` payload, 그리고
-// 추후 Supabase row 매핑 모두 공통으로 따르는 표준 shape.
+// 시드 데이터, 모달의 editing 값과 Supabase 행 매핑에 공통으로 사용한다.
+
+/** 데모 시드는 숫자, 새 데모 기록과 Supabase UUID는 문자열이다. */
+export type RecordId = string | number;
 
 // ─────────────────────────────────────────────
 // 거래 (Transaction)
@@ -11,7 +13,7 @@
 export type TxnType = "in" | "out";
 
 export interface Txn {
-  id: number | string;
+  id: RecordId;
   /** "YYYY-MM-DD" — 모든 거래 시드의 정렬 키 */
   date: string;
   /** "HH:MM" — 옵션 (홈 위젯의 간소 시드는 시간 없을 수 있음) */
@@ -69,7 +71,7 @@ export type EventDraft = Partial<CalendarEvent>;
 export type StickyColor = "yellow" | "pink" | "blue";
 
 export interface StickyNote {
-  id: number;
+  id: RecordId;
   color: StickyColor;
   title: string;
   emoji?: string;
@@ -80,7 +82,7 @@ export interface StickyNote {
 }
 
 export interface MemoDoc {
-  id: number;
+  id: RecordId;
   title: string;
   body: string;
   /** all/work/personal/study/trash */
@@ -98,7 +100,7 @@ export interface MemoDoc {
 // 체크리스트
 // ─────────────────────────────────────────────
 export interface ChecklistTask {
-  id: number;
+  id: RecordId;
   text: string;
   done: boolean;
   /** "오전 10:00" 등 표시용 */
@@ -114,7 +116,7 @@ export type SubCycle = "월" | "년";
 export type SubStatus = "active" | "paused";
 
 export interface Subscription {
-  id: number | string;
+  id: RecordId;
   name: string;
   cat: string;
   price: number;
@@ -191,6 +193,3 @@ export interface Tweaks {
   notifications?: NotificationPrefs;
   [extra: string]: unknown;
 }
-
-export type TweakKey = keyof Tweaks;
-export type SetTweak = <K extends TweakKey>(key: K, value: Tweaks[K]) => void;

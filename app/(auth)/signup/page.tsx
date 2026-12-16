@@ -5,7 +5,7 @@ import { PCSignup } from "@/screens/auth/PcSignup";
 import { SignupScreen } from "@/screens/auth/MobileSignup";
 import { useAuthScreen } from "@/screens/auth/authRoute";
 import { useAuth } from "@/data/auth";
-import { DEFAULT_AFTER_AUTH } from "@/lib/auth/flow";
+import { authNextFromSearch, DEFAULT_AFTER_AUTH } from "@/lib/auth/flow";
 
 export default function SignupPage() {
   const { router, hydrated, isMobile, dark, onSwitch } = useAuthScreen();
@@ -13,7 +13,9 @@ export default function SignupPage() {
 
   // 이메일 인증 없이 바로 세션이 생기는 설정이거나 이미 로그인한 경우 → 대시보드.
   useEffect(() => {
-    if (auth.status === "authed") router.replace(DEFAULT_AFTER_AUTH);
+    if (auth.status === "authed") {
+      router.replace(authNextFromSearch(window.location.search) ?? DEFAULT_AFTER_AUTH);
+    }
   }, [auth.status, router]);
 
   if (!hydrated) return null;

@@ -1,5 +1,4 @@
-/* 모바일 바텀시트 틀 (Sheet.tsx). 위치 기준은 .dfm (position: relative).
-   --sheet-kb: 키보드가 가린 높이 — 시트를 그만큼 올리고 최대 높이를 줄인다. */
+/* 모바일 바텀시트 틀 (Sheet.tsx). 위치 기준은 .dfm (position: relative). */
 
 .scrim {
   position: absolute;
@@ -18,14 +17,15 @@
 /* 닫힌 시트는 visibility:hidden 으로 포커스·낭독에서 뺀다. 퇴장 트랜지션이 끝난
    뒤에 숨기도록 visibility 전환만 지연시킨다. */
 .sheet {
+  --sheet-max-height: calc((100% - var(--sheet-inset-top) - var(--sheet-inset-bottom)) * 0.92);
   position: absolute;
   right: 0;
-  bottom: var(--sheet-kb, 0px);
+  bottom: var(--sheet-inset-bottom);
   left: 0;
   z-index: 51;
   display: flex;
   flex-direction: column;
-  max-height: calc(92% - var(--sheet-kb, 0px));
+  max-height: var(--sheet-max-height);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--surface);
   box-shadow: var(--shadow-lift);
@@ -48,7 +48,7 @@
   outline: none;
 }
 .full {
-  height: calc(92% - var(--sheet-kb, 0px));
+  height: var(--sheet-max-height);
 }
 
 @media (prefers-reduced-motion: reduce) {

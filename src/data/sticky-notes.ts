@@ -3,13 +3,19 @@
 // ============================================================
 
 import { useMemo, useCallback } from "react";
-import type { StickyNote } from "@/types";
+import type { StickyColor, StickyNote } from "@/types";
 import { formatDateTimeShort, getRelativeDateLabel } from "@/lib/date";
 import { getDataSource } from "@/data/source";
 import {
   useRepositoryQuery,
   type RepositoryQueryView,
 } from "@/data/useRepositoryQuery";
+
+export const STICKY_COLORS: ReadonlyArray<{ value: StickyColor; label: string }> = [
+  { value: "yellow", label: "노랑" },
+  { value: "pink", label: "분홍" },
+  { value: "blue", label: "파랑" },
+];
 
 const todayIso = () => new Date().toISOString();
 const yesterdayIso = () =>
@@ -69,32 +75,18 @@ export function stickyAuthorLabel(
 // ─────────────────────────────────────────────
 // Hook (soft-cap 3)
 // ─────────────────────────────────────────────
-const MAX_STICKY = 3;
+export const MAX_STICKIES = 3;
 
 export function useStickyNotes(): RepositoryQueryView<StickyNote> {
-  const view = useRepositoryQuery(getDataSource().stickyNotes, {
-    queryKey: ["stickyNotes"],
-  });
-  const { data: rawData, upsert: rawUpsert } = view;
-
-  // store.upsert가 새 항목을 unshift하므로 시드 순서가 깨진다.
-  // sticky 보드는 placement 순서가 의미를 가지므로 id 오름차순으로 안정 정렬.
-  // (시드 id=1..3, 신규 id=Date.now() → 신규는 항상 우측에 추가)
-  const data = useMemo(() => {
-    const sortable = [...rawData];
-    sortable.sort((a, b) => {
-      const aId = typeof a.id === "number" ? a.id : Number(a.id) || 0;
-      const bId = typeof b.id === "number" ? b.id : Number(b.id) || 0;
-      return aId - bId;
-    });
-    return sortable;
-  }, [rawData]);
+  const view = useRepositoryQuery(getDataSource().stickyNotes);
+  // 저장소는 생성 순서로 읽고 새 스티커를 끝에 추가한다. UUID는 정렬 키로 쓰지 않는다.
+  const { data, upsert: rawUpsert } = view;
 
   const upsert = useCallback<RepositoryQueryView<StickyNote>["upsert"]>(
     async (item) => {
       const exists = item.id != null && data.some((n) => n.id === item.id);
-      if (!exists && data.length >= MAX_STICKY) {
-        return data[0]!;
+      if (!exists && data.length >= MAX_STICKIES) {
+        throw new Error(`스티커는 최대 ${MAX_STICKIES}개까지 붙일 수 있어요.`);
       }
       return rawUpsert(item);
     },

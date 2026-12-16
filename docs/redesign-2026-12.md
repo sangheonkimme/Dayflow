@@ -50,7 +50,10 @@
 | `--surface` | `#FFFDF8` | `#1F1E1B` | 카드, 입력 | `--card`, `--card-elev` |
 | `--sunken` | `#EFEBE1` | `#2A2824` | 트랙, 세그먼트 바탕, 칩 | `--bg-paper` |
 | `--line` | `#E4DFD2` | `#34312C` | 구분선, 카드 테두리 | `--line` |
-| `--line-strong` | `#CFC8B6` | `#4A463F` | 입력·버튼 테두리 | `--line-strong` |
+| `--line-strong` | `#CFC8B6` | `#4A463F` | 강조 구분선 | `--line-strong` |
+| `--control-line` | `#8A8272` | `#7B7468` | 입력·버튼 테두리 | — |
+| `--success` | `#286640` | `#8DD7A4` | 성공 안내 | — |
+| `--warning` | `#875400` | `#EFC26B` | 주의 안내 | — |
 | `--ink` | `#1D1B16` | `#F2EEE4` | 본문, 지출 금액, 주 버튼 바탕 | `--ink`, `--accent` |
 | `--ink-2` | `#55514A` | `#C9C3B6` | 보조 글 | `--ink-soft` |
 | `--ink-3` | `#6E695F` | `#A09A8D` | 캡션·라벨 (대비 4.5:1 이상) | `--ink-mute` |
@@ -58,7 +61,7 @@
 | `--highlight` | `var(--yellow)` | 동일 | 형광펜, 선택 칩, D-day 배지 | `--yellow` (포인트 컬러 설정이 런타임에 바꿈) |
 | `--on-highlight` | `#1D1B16` | `#1D1B16` | 형광·스티커 위 글자 (다크에서도 어두운 색) | — |
 | `--income` | `#2456C7` | `#7FA8F5` | 수입·입금 | — |
-| `--alert` | `#C2410C` | `#F0895A` | 예산 초과, 삭제 | `--red` |
+| `--alert` | `#B73B0C` | `#F0895A` | 예산 초과, 삭제 | `--red` |
 | `--pink` / `--blue` | `#FFC1CE` / `#B9DCEC` | 동일 | 스티커 메모 전용 | 기존 유지 |
 
 - 지출 금액은 `--ink` + `−` 기호, 수입은 `--income` + `+` 기호. 색만으로 구분하지 않는다.
@@ -127,7 +130,7 @@
 2. **1행**: `BudgetHero`(넓게) + `Upcoming`.
    - `BudgetHero`: 남은 예산(= 이번 달 월급 실수령 − 지출, 기존 MoneyFlow 계산 유지), 월급일까지 D-day, 하루 사용 가능 금액, 사용률 막대 + "오늘" 표시(급여 주기 경과율), 분류별 지출 상위 5, 수입/지출/고정비(활성 구독 월 합계) 요약.
    - `Upcoming`: 앞으로 14일의 일정(`useEvents`) + 구독 결제일(`useSubscriptions`) + 다음 월급일을 날짜별로 묶어 최대 6줄.
-3. **2행**: 왼쪽 열에 `RecentTxns`(최근 5건, 실제 `<table>`, 행 클릭 시 수정 모달, "전체 거래" 링크) + `DeskBoard`, 오른쪽 열에 `Checklist`(압축형) + 설정에서 켠 경우 미니 달력.
+3. **2행**: 왼쪽 열에 `DeskBoard` + `RecentTxns`(최근 5건, 실제 `<table>`, 행 클릭 시 수정 모달, "전체 거래" 링크), 오른쪽 열에 `Checklist`(압축형) + 설정에서 켠 경우 미니 달력.
 4. **`DeskBoard` "내 보드"**: 스티커 메모(최대 3장) · 오늘의 한 줄(daily-log) · 자주 쓰는 정보(pinned-info)를 카드 하나 안의 점 무늬 판에 붙여 둔다. 윗줄은 스티커 3장, 아랫줄은 종이 두 장. 따로 떨어진 카드 세 장으로 나누지 않는다(한 판에 모여 있는 밀도가 이 영역의 성격이다). 테이프 장식은 판에 붙은 것에만 쓴다.
    - 자주 쓰는 정보는 한 줄에 정보 하나(제목·구분선 없음). 비워 두고 나가면 지워진다.
    - 오늘의 한 줄은 종이에 바로 적는다(상자 안에 상자를 두지 않는다).
@@ -176,8 +179,8 @@
 
 ## 7. 검증
 
-- 게이트: `corepack pnpm verify` (typecheck + lint + build) 초록.
-- 화면 확인: Supabase env 없이 `next dev` → localStorage `dayflow.auth.mock` 에 임의 사용자 JSON → `/dashboard` 에서 `window.postMessage({type:"__activate_edit_mode"})` 로 Tweaks 를 열고 "데모(시드)" 선택. 라이트·다크, 1440px·390px.
+- 게이트: `corepack pnpm verify` (typecheck + lint + test + build) 초록.
+- 화면 확인: `pnpm dev:demo`로 시드 데이터를 띄우고 `/dashboard`에서 라이트·다크, 1440px·390px 확인.
 
 ## 8. 1단계 구현 결과 — 화면 작업자가 지켜야 할 계약 (2026-12-14)
 
@@ -199,7 +202,8 @@
 - `--surface` #FFFDF8 / #1F1E1B: 카드, 입력, 모달
 - `--sunken` #EFEBE1 / #2A2824: 트랙, 세그먼트 바탕, 칩, 배지 바탕
 - `--line` #E4DFD2 / #34312C: 구분선, 카드 테두리
-- `--line-strong` #CFC8B6 / #4A463F: 입력·버튼 테두리
+- `--line-strong` #CFC8B6 / #4A463F: 강조 구분선
+- 입력·버튼 테두리는 `--control-line`, 성공 안내는 `--success`, 주의 안내는 `--warning`을 씁니다.
 - `--ink` #1D1B16 / #F2EEE4: 본문, 지출 금액, 주 버튼 바탕
 - `--ink-2` #55514A / #C9C3B6: 보조 글
 - `--ink-3` #6E695F / #A09A8D: 캡션·라벨 (대비 4.5:1 이상)
@@ -207,7 +211,7 @@
 - `--highlight` = var(--yellow): 형광펜, 선택 칩, D-day 배지. 포인트 컬러 런타임 변경을 따라갑니다.
 - `--on-highlight` #1D1B16 (다크도 같음): 형광·스티커(yellow/pink/blue/highlight) 위 글자. 스티커 안에서 var(--ink) 를 쓰면 다크에서 밝아지니 반드시 이걸 쓰세요.
 - `--income` #2456C7 / #7FA8F5: 수입·입금 (+ 기호와 함께)
-- `--alert` #C2410C / #F0895A: 예산 초과, 삭제
+- `--alert` #B73B0C / #F0895A: 예산 초과, 삭제
 - `--yellow` #FFE27A: 실제 값. app/dashboard/layout.tsx 가 html 인라인으로 덮어씁니다.
 - `--yellow-edge`, `--pink`, `--pink-edge`, `--blue`, `--blue-edge`, `--tape`, `--tape-edge`: 스티커 전용. 다크에서도 같은 값입니다.
 - `--green`: 레거시. 신규 사용 금지입니다.
@@ -262,7 +266,7 @@
 - `.timer-btn`: 보조 버튼 모양. 36px, --line-strong 테두리, color --ink 명시.
 - `.timer-btn.primary`: 바탕 --ink, 글자 --on-ink. 예전의 노란 글자가 아닙니다.
 - `.icon-btn`: 36px 정사각.
-- `.field` 입력: 44px, --surface 바탕, --line-strong 테두리.
+- `.field` 입력: 44px, --surface 바탕, --control-line 테두리.
 - `.seg`: --sunken 트랙 위에 선택 칸만 --surface + --shadow-sm.
 - `.cat-chip`: 36px 알약. 선택(`.on`)은 --highlight 바탕, --on-highlight 글자, --ink 테두리.
 - `.modal`: --radius-lg, --shadow-lift. 머리 구분선은 실선, 바닥 영역은 --surface.
@@ -289,7 +293,7 @@ Import everything from one path: `import { Button, IconButton, Segmented, Chip, 
   block?: boolean   (full width)
   children?: ReactNode; className?: string
   + button props (onClick, disabled, type="submit", aria-*, ref ...), or href: string + anchor props (target, rel ...; no disabled)
-  Looks: primary = --ink fill with --on-ink text. secondary = --surface with 1px --line-strong border and --ink text. ghost = no border, --ink-2 text, --sunken on hover. danger = secondary look with --alert text. md is --radius-md; sm is --radius-sm. Icon-plus-text works directly (gap 8px).
+  Looks: primary = --ink fill with --on-ink text. secondary = --surface with 1px --control-line border and --ink text. ghost = no border, --ink-2 text, --sunken on hover. danger = secondary look with --alert text. md is --radius-md; sm is --radius-sm. Icon-plus-text works directly (gap 8px).
 
 2) IconButton — square
   "aria-label": string   (required, enforced by the type)
@@ -362,29 +366,12 @@ Import everything from one path: `import { Button, IconButton, Segmented, Chip, 
   compact?: boolean   (smaller padding for small cards)
   className?: string; + div props (no children)
 
-### 8.3 공용 chrome (pages.css · Modal · DemoBanner · SearchOverlay)
+### 8.3 공용 화면 요소
 
-Global class behaviour that screen owners will see (names unchanged):
-- Page head:
-  - .page-head: flex-wrap, centred vertically, gap 16, margin-bottom 20.
-  - .crumb: 13px, --ink-3, normal case.
-  - .page-title: --text-xl/700.
-  - .page-title .hand-sub: plain sans 14px --ink-3. Delete it from markup.
-  - .page-sub: 13px --ink-3.
-- .filter-tabs / .filter-tab(.on): look like the shared Segmented sm (--sunken track, selected cell --surface + --shadow-sm).
-- Money colours:
-  - .txn-amount.in and .bar.in use --income.
-  - .txn-amount.out and .bar.out use --ink, no longer red. Markup must add the − sign itself.
-  - .stat-card .delta.up is --income, .down is --ink-2.
-- Calendar:
-  - .big-event: the inline background shows only as a 3px left stripe. The rest gets a --surface overlay and --ink text, so do not set color:white.
-  - .today-pill: looks like Badge highlight.
-  - .cal-nav: 36px tall.
-- Hover edit buttons (.txn-edit-btn, .upc-edit-btn, .cal-event-edit-btn) and .upc rows are defined only in pages.css. The buttons are at least 36px, absolutely positioned, and appear on row hover or :focus-visible.
-- Modal close button: `.modal-head > .icon-btn` and `.modal-head > .modal-close` become a 44px borderless close button. min-width/min-height override the inline width/height 32 in the markup.
-- Danger buttons:
-  - .timer-btn.danger-btn and .timer-btn.ghost-danger look like Button danger.
-  - .timer-btn.danger is filled --alert with --on-ink text.
+- 페이지 제목은 `PageHeader`, 필터는 `Segmented`, 금액은 `Amount`를 쓴다.
+- 캘린더의 월간 그리드는 `CalendarPage.module.css`에 둔다. 오늘은 강조색, 선택일은 테두리로 구분한다. 좁은 칸에서는 시작 시각을 감추고 선택한 날짜의 목록에 정확한 시간을 표시한다.
+- 홈과 캘린더는 `CalendarEventRow`를 공유한다. 일정 수정 버튼은 마우스를 올리지 않아도 보이고, 일정 제목과 장소가 길면 줄바꿈한다.
+- 모달 닫기는 `ModalCloseButton`, 삭제는 `Button`의 danger 변형을 사용한다.
 - Selected chips: .cat-tile.on, .time-chip.on and .duration-row button.on use --highlight + --on-highlight with an --ink border (no more ink background with yellow text).
 - .seg.big no longer fixes the track height. Its buttons are 38px, so the track is 44px.
 - Search: SearchEntry ids are now home/txns/subs/calendar/memo/salary/loan/crop/pdf/settings. Transaction results use id "txns" (was "ledger"); the SearchEntry type itself is unchanged.
@@ -415,7 +402,7 @@ nav.ts 의 export 는 NAV_KEYS, type NavKey, navKeyToHref(key)(기존과 동일)
 
 - **빠른 기록 전달**: `useModalStore().openTxn(undefined, text)` 를 부르면 거래 모달이 빠른 기록 모드로 열리고 입력칸에 `text` 가 들어간 채 시작한다. (`src/store/modal.ts`, `ModalState.quickText`, `TxnModal` 의 `initialQuickText` → `TxnQuick` 의 `initialText`)
 - **검색 열기**: `useSearchStore((s) => s.setOpen)(true)` (`src/store/search.ts`). dashboard layout 과 `HomeClient` 는 이미 이 store 를 쓴다.
-- **금액 포맷**: `formatWon` / `formatSignedWon` 은 `ko-KR` 로 고정됐다. 금액 표시는 공용 `Amount` 를 우선 쓴다.
+- **금액 포맷**: `formatWon` / `formatAmount` 은 `ko-KR` 로 고정됐다. 금액 표시는 공용 `Amount` 를 우선 쓴다.
 
 ### 8.6 문서 대조에서 확인된 기능 결함 — 해당 화면 작업자가 함께 고친다
 

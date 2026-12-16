@@ -2,8 +2,8 @@ import { useState, type KeyboardEvent } from "react";
 import { AUTH_TEXT } from "@/screens/auth/authText";
 import { EyeIcon } from "@/screens/auth/EyeIcon";
 import { BrandMark } from "@/screens/auth/BrandMark";
-import { Field } from "@/screens/auth/Field";
-import { Btn } from "@/screens/auth/Btn";
+import { AuthField } from "@/screens/auth/AuthField";
+import { Button } from "@/components/ui";
 import { GoogleIcon } from "@/screens/auth/GoogleIcon";
 import type { AuthScreenProps } from "@/screens/auth/authRoute";
 import {
@@ -23,16 +23,16 @@ export const LoginScreen = ({
   const google = useGoogleSignIn(next);
   const callbackError = useCallbackError();
   const [showPwd, setShowPwd] = useState(false);
-  const ink = dark ? "#fff" : "#1a1814";
-  const mute = dark ? "rgba(255,255,255,0.6)" : "rgba(26,24,20,0.6)";
-  const subtle = dark ? "rgba(255,255,255,0.45)" : "rgba(26,24,20,0.45)";
+  const ink = "var(--ink)";
+  const mute = "var(--ink-2)";
+  const subtle = "var(--ink-3)";
   const errorMsg =
     form.error ??
     google.error ??
     (callbackError ? t.loginCallbackErrors[callbackError] : null);
 
   const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void form.submit();
     }
@@ -42,7 +42,7 @@ export const LoginScreen = ({
     <div
       style={{
         minHeight: "100dvh",
-        background: dark ? "#0e0d0a" : "#faf7f0",
+        background: "var(--paper)",
         padding: "48px 24px 32px",
         display: "flex",
         flexDirection: "column",
@@ -70,7 +70,7 @@ export const LoginScreen = ({
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <Field
+        <AuthField
           label={t.email}
           type="email"
           name="email"
@@ -80,9 +80,8 @@ export const LoginScreen = ({
           onChange={(e) => form.setEmail(e.target.value)}
           onKeyDown={onEnter}
           placeholder="you@example.com"
-          dark={dark}
         />
-        <Field
+        <AuthField
           label={t.password}
           type={showPwd ? "text" : "password"}
           name="password"
@@ -91,11 +90,9 @@ export const LoginScreen = ({
           onChange={(e) => form.setPwd(e.target.value)}
           onKeyDown={onEnter}
           placeholder="••••••••"
-          dark={dark}
           rightSlot={
             <EyeIcon
               on={showPwd}
-              dark={dark}
               onToggle={() => setShowPwd((s) => !s)}
               label={showPwd ? t.hidePwd : t.showPwd}
             />
@@ -127,36 +124,36 @@ export const LoginScreen = ({
             role="alert"
             style={{
               fontSize: 12,
-              color: "#dc4c3e",
+              color: "var(--alert)",
               textAlign: "center",
               marginBottom: 4,
               lineHeight: 1.5,
             }}
           >
             {errorMsg}
-            {form.unconfirmed && (
-              <div style={{ marginTop: 6 }}>
-                <button
-                  type="button"
-                  onClick={form.resendConfirmation}
-                  disabled={form.resendRemaining > 0}
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: ink,
-                    background: "none",
-                    border: "none",
-                    padding: "6px 0",
-                    textDecoration: "underline",
-                    opacity: form.resendRemaining > 0 ? 0.5 : 1,
-                  }}
-                >
-                  {form.resendRemaining > 0
-                    ? t.resendIn(form.resendRemaining)
-                    : t.resendConfirm}
-                </button>
-              </div>
-            )}
+          </div>
+        )}
+        {form.unconfirmed && (
+          <div style={{ marginTop: 6 }}>
+            <button
+              type="button"
+              onClick={form.resendConfirmation}
+              disabled={form.resending || form.resendRemaining > 0}
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                color: ink,
+                background: "none",
+                border: "none",
+                padding: "6px 0",
+                textDecoration: "underline",
+                opacity: form.resendRemaining > 0 ? 0.5 : 1,
+              }}
+            >
+              {form.resending ? t.resending : form.resendRemaining > 0
+                ? t.resendIn(form.resendRemaining)
+                : t.resendConfirm}
+            </button>
           </div>
         )}
         {form.notice && (
@@ -164,7 +161,7 @@ export const LoginScreen = ({
             role="status"
             style={{
               fontSize: 12,
-              color: "#4a8d5a",
+              color: "var(--success)",
               textAlign: "center",
               marginBottom: 4,
               lineHeight: 1.5,
@@ -173,14 +170,13 @@ export const LoginScreen = ({
             {form.notice}
           </div>
         )}
-        <Btn
-          kind="primary"
-          dark={dark}
+        <Button block
+          variant="primary"
           onClick={form.submit}
           disabled={!form.canSubmit || google.pending}
         >
           {form.submitting ? t.signingIn : t.signin}
-        </Btn>
+        </Button>
         <div
           style={{
             display: "flex",
@@ -193,7 +189,7 @@ export const LoginScreen = ({
             style={{
               flex: 1,
               height: 1,
-              background: dark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.08)",
+              background: "var(--line)",
             }}
           />
           <span
@@ -211,18 +207,17 @@ export const LoginScreen = ({
             style={{
               flex: 1,
               height: 1,
-              background: dark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.08)",
+              background: "var(--line)",
             }}
           />
         </div>
-        <Btn
-          kind="google"
-          dark={dark}
+        <Button block
+          variant="secondary"
           disabled={google.pending || form.submitting}
           onClick={google.start}
         >
           <GoogleIcon /> {google.pending ? t.googleRedirecting : t.google}
-        </Btn>
+        </Button>
       </div>
 
       <div style={{ marginTop: "auto", textAlign: "center", paddingTop: 24 }}>

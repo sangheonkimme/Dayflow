@@ -1,17 +1,11 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PDFDocument, PageSizes } from "pdf-lib";
+import { buildPdf, pageSizeFor, PAPERS, type PaperId, type PdfItem } from "./pdf";
+import { downloadBlob } from "@/lib/download";
+import { fmtSize } from "./image-files";
 import { Icon } from "@/components/Icon";
-import { Button, PageHeader } from "@/components/ui";
+import { Button, IconButton, PageHeader } from "@/components/ui";
 import styles from "./ImageTools.module.css";
-
-interface PdfItem {
-  id: string;
-  file: File;
-  url: string;
-  w: number;
-  h: number;
-}
 
 interface Props {
   /** 빈 화면에서 고른 첫 이미지들. 이후 추가·삭제·순서는 편집기 안에서 관리한다 */
@@ -19,14 +13,6 @@ interface Props {
   /** 전체 삭제 — 빈 화면으로 돌아간다 */
   onClear: () => void;
 }
-
-const PAPERS = [
-  { id: "a4", label: "A4", sub: "210 × 297 mm", ratio: "210/297" },
-  { id: "lt", label: "Letter", sub: "8.5 × 11 in", ratio: "8.5/11" },
-  { id: "or", label: "원본", sub: "이미지 그대로", ratio: "4/3" },
-] as const;
-
-type PaperId = (typeof PAPERS)[number]["id"];
 
 /** 파일 하나를 미리보기 URL + 원본 크기로. 이미지로 읽지 못하면 reject */
 function loadItem(file: File): Promise<PdfItem> {
@@ -82,68 +68,57 @@ export function PdfEditor({ initialFiles, onClear }: Props) {
   // 만든 미리보기 URL — 지우거나 화면을 떠날 때 정리한다
   const urlsRef = useRef(new Set<string>());
 
-  // 처음 고른 파일들 (빈 화면에서 넘어올 때 한 번)
-  useEffect(() => {
-    let cancelled = false;
-    void loadItems(initialFiles).then(({ items: loaded, failed }) => {
-      if (cancelled) {
-        loaded.forEach((it) => URL.revokeObjectURL(it.url));
-        return;
-      }
-      loaded.forEach((it) => urlsRef.current.add(it.url));
-      setItems(loaded);
-      setError(failedMessage(failed));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [initialFiles]);
+  const [loading, setLoading] = useState(true);
+  const busy = loading || generating;
 
-  // 화면을 떠날 때 남은 URL 정리
-  useEffect(() => {
-    const urls = urlsRef.current;
-    return () => {
-      urls.forEach((u) => URL.revokeObjectURL(u));
-      urls.clear();
-    };
-  }, []);
-
-  // 더 추가 — 지금 목록(순서·삭제 반영) 뒤에 붙인다
+  // 초기 선택과 추가 선택을 직렬화하고, 화면을 떠난 뒤 완료된 URL도 해제한다.
+  const pending = useRef<AbortController | null>(null);
   const addFiles = useCallback(async (files: File[]) => {
-    const images = files.filter((f) => f.type.startsWith("image/"));
-    const skipped = files.filter((f) => !f.type.startsWith("image/")).map((f) => f.name);
-    const { items: loaded, failed } = await loadItems(images);
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setLoading(true);
+    const { items: loaded, failed } = await loadItems(files);
+    if (controller.signal.aborted) {
+      loaded.forEach((it) => URL.revokeObjectURL(it.url));
+      return;
+    }
+    pending.current = null;
     loaded.forEach((it) => urlsRef.current.add(it.url));
     setItems((prev) => [...prev, ...loaded]);
-    setError(failedMessage([...skipped, ...failed]));
+    setError(failedMessage(failed));
+    setLoading(false);
   }, []);
 
-  const removeItem = (id: string) => {
-    setItems((prev) => {
-      const target = prev.find((p) => p.id === id);
-      if (target) {
-        URL.revokeObjectURL(target.url);
-        urlsRef.current.delete(target.url);
-      }
-      return prev.filter((p) => p.id !== id);
-    });
-  };
+  useEffect(() => {
+    const urls = urlsRef.current;
+    void addFiles(initialFiles);
+    return () => {
+      pending.current?.abort();
+      pending.current = null;
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.clear();
+    };
+  }, [initialFiles, addFiles]);
 
-  const onDragStart = (i: number) => setDragIdx(i);
-  const onDragOver = (e: React.DragEvent) => e.preventDefault();
-  const onDropOnCard = (i: number) => {
-    if (dragIdx === null || dragIdx === i) return;
-    setItems((prev) => {
-      const next = [...prev];
-      const [moved] = next.splice(dragIdx, 1);
-      next.splice(i, 0, moved);
-      return next;
-    });
+  const removeItem = (item: PdfItem) => {
+    URL.revokeObjectURL(item.url);
+    urlsRef.current.delete(item.url);
+    setItems((prev) => prev.filter((entry) => entry.id !== item.id));
     setDragIdx(null);
   };
 
+  const moveItem = (from: number | null, to: number) => {
+    setDragIdx(null);
+    if (generating || from === null || from === to || !items[from] || !items[to]) return;
+    const next = [...items];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    setItems(next);
+  };
+
   const handleGenerate = async () => {
-    if (items.length === 0) return;
+    if (busy || items.length === 0) return;
     setGenerating(true);
     setError(null);
     try {
@@ -170,17 +145,17 @@ export function PdfEditor({ initialFiles, onClear }: Props) {
         sub={`${items.length}장 · 원본 ${fmtSize(totalBytes)}`}
         actions={
           <>
-            <Button onClick={onClear}>전체 삭제</Button>
-            <Button onClick={pickMore}>
+            <Button disabled={generating} onClick={onClear}>전체 삭제</Button>
+            <Button disabled={busy} onClick={pickMore}>
               <Icon name="plus" size={16} />더 추가
             </Button>
             <Button
               variant="primary"
               onClick={handleGenerate}
-              disabled={items.length === 0 || generating}
+              disabled={items.length === 0 || busy}
             >
               <Icon name="download" size={16} />
-              {generating ? "만드는 중…" : "PDF 만들기"}
+              {loading ? "불러오는 중…" : generating ? "만드는 중…" : "PDF 만들기"}
             </Button>
           </>
         }
@@ -216,10 +191,11 @@ export function PdfEditor({ initialFiles, onClear }: Props) {
               <div
                 key={it.id}
                 className={styles.stripCard}
-                draggable
-                onDragStart={() => onDragStart(i)}
-                onDragOver={onDragOver}
-                onDrop={() => onDropOnCard(i)}
+                draggable={!generating}
+                onDragEnd={() => setDragIdx(null)}
+                onDragStart={() => setDragIdx(i)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => moveItem(dragIdx, i)}
                 style={{ cursor: "grab" }}
               >
                 <span className={styles.stripNum}>{i + 1}</span>
@@ -228,7 +204,8 @@ export function PdfEditor({ initialFiles, onClear }: Props) {
                 </span>
                 <button
                   className={styles.stripX}
-                  onClick={() => removeItem(it.id)}
+                  disabled={generating}
+                  onClick={() => removeItem(it)}
                   aria-label={`${it.file.name} 빼기`}
                   title="빼기"
                   type="button"
@@ -243,6 +220,24 @@ export function PdfEditor({ initialFiles, onClear }: Props) {
                 />
                 <div className={styles.stripMeta}>
                   <b>{it.file.name}</b>
+                  {items.length > 1 && (
+                    <div>
+                      <IconButton
+                        disabled={generating || !i}
+                        aria-label={`${i + 1}페이지 앞으로`}
+                        onClick={() => moveItem(i, i - 1)}
+                      >
+                        <Icon name="chevronLeft" size={16} />
+                      </IconButton>
+                      <IconButton
+                        disabled={generating || i === items.length - 1}
+                        aria-label={`${i + 1}페이지 뒤로`}
+                        onClick={() => moveItem(i, i + 1)}
+                      >
+                        <Icon name="chevronRight" size={16} />
+                      </IconButton>
+                    </div>
+                  )}
                   <small>
                     {fmtSize(it.file.size)} · {it.w}×{it.h}
                   </small>
@@ -252,7 +247,7 @@ export function PdfEditor({ initialFiles, onClear }: Props) {
             <button
               type="button"
               className={`${styles.stripCard} ${styles.add}`}
-              onClick={pickMore}
+              disabled={busy} onClick={pickMore}
             >
               <span className={styles.addPlus} aria-hidden="true">
                 +
@@ -342,7 +337,7 @@ export function PdfEditor({ initialFiles, onClear }: Props) {
                   key={it.id}
                   className={styles.prevPage}
                   style={{
-                    aspectRatio: pagePreviewAspect(paper, orient, it),
+                    aspectRatio: pageSizeFor(paper, orient, it).join("/"),
                     transform: `translate(${i * 8}px, ${i * 8}px) rotate(${(i - 1) * 1.5}deg)`,
                     zIndex: items.length - i,
                   }}
@@ -365,105 +360,4 @@ export function PdfEditor({ initialFiles, onClear }: Props) {
       </div>
     </div>
   );
-}
-
-// ─── helpers ─────────────────────────────────────────────────
-
-function pagePreviewAspect(paper: PaperId, orient: "portrait" | "landscape", it: PdfItem) {
-  if (paper === "or") return it.w > it.h ? "4/3" : "3/4";
-  const base = paper === "lt" ? "8.5/11" : "210/297";
-  if (orient === "landscape") return base.split("/").reverse().join("/");
-  return base;
-}
-
-function fmtSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function pageSizeFor(
-  paper: PaperId,
-  orient: "portrait" | "landscape",
-  it: PdfItem,
-): [number, number] {
-  if (paper === "or") return [it.w, it.h];
-  const [w, h] = paper === "lt" ? PageSizes.Letter : PageSizes.A4;
-  return orient === "landscape" ? [h, w] : [w, h];
-}
-
-// pdf-lib 가 받는 raw bytes 와 embed 함수를 반환. WebP/HEIC/GIF 등은 JPEG 로 재인코딩.
-async function prepareEmbed(
-  file: File,
-): Promise<{ bytes: ArrayBuffer; embedAs: "jpg" | "png" }> {
-  const lowerType = file.type.toLowerCase();
-  if (lowerType === "image/jpeg" || lowerType === "image/jpg") {
-    return { bytes: await file.arrayBuffer(), embedAs: "jpg" };
-  }
-  if (lowerType === "image/png") {
-    return { bytes: await file.arrayBuffer(), embedAs: "png" };
-  }
-  // WebP / GIF / HEIC / 기타 — canvas 로 JPEG 재인코딩.
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const i = new Image();
-      i.onload = () => resolve(i);
-      i.onerror = () => reject(new Error(`이미지 디코딩 실패: ${file.name}`));
-      i.src = url;
-    });
-    const canvas = document.createElement("canvas");
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("canvas context unavailable");
-    ctx.drawImage(img, 0, 0);
-    const blob: Blob = await new Promise((resolve, reject) =>
-      canvas.toBlob(
-        (b) => (b ? resolve(b) : reject(new Error("toBlob 실패"))),
-        "image/jpeg",
-        0.92,
-      ),
-    );
-    return { bytes: await blob.arrayBuffer(), embedAs: "jpg" };
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-async function buildPdf(
-  items: PdfItem[],
-  paper: PaperId,
-  orient: "portrait" | "landscape",
-): Promise<Blob> {
-  const doc = await PDFDocument.create();
-  for (const it of items) {
-    const { bytes, embedAs } = await prepareEmbed(it.file);
-    const img = embedAs === "png" ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
-    const [pw, ph] = pageSizeFor(paper, orient, it);
-    const page = doc.addPage([pw, ph]);
-    const scale = Math.min(pw / img.width, ph / img.height);
-    const w = img.width * scale;
-    const h = img.height * scale;
-    page.drawImage(img, {
-      x: (pw - w) / 2,
-      y: (ph - h) / 2,
-      width: w,
-      height: h,
-    });
-  }
-  const bytes = await doc.save();
-  // 정확한 Blob 시그니처를 위해 ArrayBuffer 로 옮긴 사본 사용
-  return new Blob([bytes as BlobPart], { type: "application/pdf" });
-}
-
-function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

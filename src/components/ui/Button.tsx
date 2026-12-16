@@ -1,5 +1,5 @@
-import Link from "next/link";
-import type { ComponentPropsWithRef, ReactNode } from "react";
+import type { ReactNode } from "react";
+import { ActionControl, type ActionButtonProps, type ActionLinkProps } from "./ActionControl";
 import { cx } from "./cx";
 import styles from "./Button.module.css";
 
@@ -20,69 +20,21 @@ interface ButtonOwnProps {
   children?: ReactNode;
 }
 
-export type ButtonAsButtonProps = ButtonOwnProps &
-  Omit<ComponentPropsWithRef<"button">, keyof ButtonOwnProps> & {
-    href?: undefined;
-  };
-
-export type ButtonAsLinkProps = ButtonOwnProps &
-  Omit<ComponentPropsWithRef<"a">, keyof ButtonOwnProps | "href"> & {
-    href: string;
-  };
-
+export type ButtonAsButtonProps = ButtonOwnProps & Omit<ActionButtonProps, keyof ButtonOwnProps>;
+export type ButtonAsLinkProps = ButtonOwnProps & Omit<ActionLinkProps, keyof ButtonOwnProps>;
 export type ButtonProps = ButtonAsButtonProps | ButtonAsLinkProps;
 
-function buttonClassName({
+export function Button({
   variant = "secondary",
   size = "md",
   block = false,
   className,
-}: ButtonOwnProps): string {
-  return cx(
-    styles.button,
-    styles[variant],
-    styles[size],
-    block && styles.block,
-    className,
-  );
-}
-
-function isLinkProps(props: ButtonProps): props is ButtonAsLinkProps {
-  return typeof props.href === "string";
-}
-
-export function Button(props: ButtonProps) {
-  if (isLinkProps(props)) {
-    const { variant, size, block, className, children, href, ...rest } =
-      props;
-    return (
-      <Link
-        {...rest}
-        href={href}
-        className={buttonClassName({ variant, size, block, className })}
-      >
-        {children}
-      </Link>
-    );
-  }
-
-  const {
-    variant,
-    size,
-    block,
-    className,
-    children,
-    href: _href,
-    type = "button",
-    ...rest
-  } = props;
+  ...props
+}: ButtonProps) {
   return (
-    <button
-      {...rest}
-      type={type}
-      className={buttonClassName({ variant, size, block, className })}
-    >
-      {children}
-    </button>
+    <ActionControl
+      {...props}
+      className={cx(styles.button, styles[variant], styles[size], block && styles.block, className)}
+    />
   );
 }

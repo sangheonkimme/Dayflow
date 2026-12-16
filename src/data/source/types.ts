@@ -3,10 +3,9 @@
 // ============================================================
 //
 // 컴포넌트는 hooks를 통해서만 데이터를 만지고, hooks는 이 인터페이스를 통해서만
-// 저장소와 통신한다. 현재 구현체는 in-memory mock(MockSource), 추후 SupabaseSource로
-// 교체될 자리.
+// 저장소와 통신한다. 데모 저장소와 Supabase 저장소가 같은 계약을 따른다.
 
-import type { Store } from "@/data/store";
+import type { Store, Identifiable } from "@/data/store";
 import type {
   Txn,
   CalendarEvent,
@@ -18,7 +17,7 @@ import type {
 import type { PinnedInfo } from "@/data/pinned-info";
 import type { DailyLog } from "@/data/daily-log";
 
-export interface Repository<T extends { id: string | number }> {
+export interface Repository<T extends Identifiable> {
   /** 도메인 store를 노출 — hook이 useSyncExternalStore로 구독한다. */
   readonly store: Store<T>;
   /** 초기 로드 (mock은 즉시 시드 채움, supabase는 fetch 후 setAll). */

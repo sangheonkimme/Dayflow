@@ -1,24 +1,19 @@
-"use client";
-import { useState, useEffect, Fragment } from "react";
+import "@/styles/landing.css";
+import { Fragment } from "react";
 import Link from "next/link";
 import { IMAGE_TOOLS_PUBLIC } from "@/lib/feature-flags";
+import { InteractiveDemo } from "./InteractiveDemo";
+import { LandingNav } from "./LandingNav";
+import { LOGIN_HREF, SIGNUP_HREF } from "./links";
 
-// ============================================================
-// LANDING PAGE — Dayflow marketing site (WLD (4) 시안 이식)
-// Phase 2: Next.js App Router 의 / 라우트로 이식. 인터랙션이 많아 통째로 클라
-// 컴포넌트로 다룸. 추후(Phase 4) 정적 섹션을 RSC 로 분리해 hydration 비용 줄임.
-//
 // 문구 원칙: 앱에 실제로 있는 기능만 적는다. 사용자 수·평점·후기 같은 수치와
 // 아직 없는 기능(영수증 자동 인식, 캘린더 연동, 알림 등)은 쓰지 않는다.
 // ============================================================
 
-const LOGIN_HREF = "/login";
-const SIGNUP_HREF = "/signup";
-
 export function LandingPage() {
   return (
     <div className="landing-root">
-      <Nav />
+      <LandingNav />
       <Hero />
       <Features />
       <InteractiveDemo />
@@ -27,76 +22,6 @@ export function LandingPage() {
       <CtaBand />
       <Footer />
     </div>
-  );
-}
-
-// ---------- NAV ----------
-function Nav() {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    document.body.style.overflow = open ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
-  }, [open]);
-  return (
-    <header className="nav-wrap">
-      <nav className="nav">
-        <button
-          type="button"
-          className="nav-brand"
-          onClick={() => {
-            setOpen(false);
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-        >
-          <span className="brand-mark">D</span>
-          <span className="brand-name">Dayflow</span>
-        </button>
-        <div className="nav-links">
-          <a href="#features">기능</a>
-          <a href="#demo">데모</a>
-          <a href="#gallery">미리보기</a>
-          {IMAGE_TOOLS_PUBLIC && <Link href="/tools/crop">무료 도구</Link>}
-          <a href="#faq">FAQ</a>
-        </div>
-        <div className="nav-cta">
-          <Link href={LOGIN_HREF} className="btn btn-ghost">
-            로그인
-          </Link>
-          <Link href={SIGNUP_HREF} className="btn btn-primary">
-            무료로 시작하기 →
-          </Link>
-        </div>
-        <button
-          className={"nav-burger " + (open ? "is-open" : "")}
-          onClick={() => setOpen(o => !o)}
-          aria-label="메뉴"
-          aria-expanded={open}
-        >
-          <span></span><span></span><span></span>
-        </button>
-      </nav>
-      <div className={"mobile-menu " + (open ? "is-open" : "")}
-           role="presentation"
-           onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-        <div className="mobile-menu-inner">
-          <a href="#features" onClick={() => setOpen(false)}>기능</a>
-          <a href="#demo" onClick={() => setOpen(false)}>데모</a>
-          <a href="#gallery" onClick={() => setOpen(false)}>미리보기</a>
-          {IMAGE_TOOLS_PUBLIC && (
-            <Link href="/tools/crop" onClick={() => setOpen(false)}>무료 도구</Link>
-          )}
-          <a href="#faq" onClick={() => setOpen(false)}>FAQ</a>
-          <div className="mobile-menu-cta">
-            <Link href={LOGIN_HREF} className="btn btn-ghost" onClick={() => setOpen(false)}>
-              로그인
-            </Link>
-            <Link href={SIGNUP_HREF} className="btn btn-primary" onClick={() => setOpen(false)}>
-              무료로 시작하기 →
-            </Link>
-          </div>
-        </div>
-      </div>
-    </header>
   );
 }
 
@@ -400,140 +325,6 @@ function Features() {
   );
 }
 
-// ---------- INTERACTIVE DEMO ----------
-function InteractiveDemo() {
-  const [tab, setTab] = useState('todo');
-  return (
-    <section className="section" id="demo">
-      <div className="section-head center">
-        <div className="section-eyebrow">LIVE DEMO</div>
-        <h2 className="section-title" style={{margin:'0 auto 14px'}}>직접 한 번 <span className="hand">눌러보세요.</span></h2>
-        <p className="section-sub">로그인 없이 여기서 바로 눌러 볼 수 있어요. 맛보기라 여기 적은 내용은 저장되지 않아요.</p>
-      </div>
-      <div className="demo">
-        <div className="demo-side">
-          <div>
-            <div className="demo-eyebrow">— 한 번 끄적여보세요</div>
-            <h3>적는 건<br/>한 줄이면 충분해요.</h3>
-            <p>할 일·지출·메모를 적고, 체크하고, 지워 보세요. 앱에서 일정은 &lsquo;내일 3시 회의&rsquo;처럼 문장으로 적으면 날짜와 시간이 채워져요.</p>
-            <div className="demo-tabs">
-              <button className={"demo-tab" + (tab==='todo'?' on':'')} onClick={()=>setTab('todo')}>✓ 할 일</button>
-              <button className={"demo-tab" + (tab==='spend'?' on':'')} onClick={()=>setTab('spend')}>₩ 지출</button>
-              <button className={"demo-tab" + (tab==='memo'?' on':'')} onClick={()=>setTab('memo')}>✎ 메모</button>
-            </div>
-          </div>
-          <div className="demo-tip">
-            <span>💡 Tip —</span>
-            <kbd>Enter</kbd> 추가
-            <kbd>⌘K</kbd> 전체 검색
-          </div>
-        </div>
-        <div className="demo-stage">
-          {tab==='todo' && <TodoDemo/>}
-          {tab==='spend' && <SpendDemo/>}
-          {tab==='memo' && <MemoDemo/>}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function TodoDemo() {
-  const [items, setItems] = useState([
-    { id:1, text:'디자인 시안 발송', tag:'할일', done:false },
-    { id:2, text:'아침 운동 30분', tag:'할일', done:true },
-    { id:3, text:'엄마한테 전화하기', tag:'할일', done:false },
-  ]);
-  const [val, setVal] = useState('');
-  const add = () => {
-    if (!val.trim()) return;
-    setItems([{ id: Date.now(), text: val, tag:'할일', done:false }, ...items]);
-    setVal('');
-  };
-  return (
-    <>
-      <div className="qa-input-row">
-        <input className="qa-input" placeholder="떠오른 일을 적어보세요…" value={val} onChange={e=>setVal(e.target.value)} onKeyDown={e=>e.key==='Enter'&&add()}/>
-        <button className="qa-add" onClick={add}>추가</button>
-      </div>
-      <ul className="qa-list">
-        {items.map(it => (
-          <li key={it.id} className={"qa-item" + (it.done?' done':'')}>
-            <button className="qa-check" onClick={()=>setItems(items.map(x=>x.id===it.id?{...x,done:!x.done}:x))}>
-              {it.done && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7"/></svg>}
-            </button>
-            <span className="qa-text">{it.text}</span>
-            <span className="qa-tag">#{it.tag}</span>
-            <button className="qa-del" onClick={()=>setItems(items.filter(x=>x.id!==it.id))}>×</button>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-function SpendDemo() {
-  const [bars, setBars] = useState([42, 65, 48, 72, 55, 80, 38]);
-  const [cats] = useState([
-    { color:'var(--pink)', name:'식비', amt:'₩ 384,200' },
-    { color:'var(--blue)', name:'교통', amt:'₩ 92,400' },
-    { color:'var(--yellow)', name:'쇼핑', amt:'₩ 218,000' },
-    { color:'var(--green)', name:'기타', amt:'₩ 64,500' },
-  ]);
-  useEffect(() => {
-    const t = setInterval(() => setBars(bars.map(()=> 30 + Math.floor(Math.random()*55))), 2400);
-    return () => clearInterval(t);
-  });
-  return (
-    <>
-      <div className="spend-stat">
-        <b>₩ 759,100</b>
-        <span className="delta">▼ 전월比 32%</span>
-      </div>
-      <div className="spend-bars">
-        {bars.map((h,i) => (
-          <div key={i} className={"b" + (i===bars.length-1?' hi':'')} style={{height: h+'%'}}>
-            <span className="lbl">{['월','화','수','목','금','토','일'][i]}</span>
-          </div>
-        ))}
-      </div>
-      <div className="spend-cats">
-        {cats.map((c,i) => (
-          <div key={i} className="spend-cat">
-            <span className="swatch" style={{background:c.color}}/>
-            <span className="name">{c.name}</span>
-            <span className="amt">{c.amt}</span>
-          </div>
-        ))}
-      </div>
-    </>
-  );
-}
-
-function MemoDemo() {
-  const [text, setText] = useState(`오늘의 메모
-
-— 디자인 시스템 v2 회의록
-색상 토큰을 3단으로 정리하기로 함
-다크 모드는 oklch 기반으로
-
-저녁엔 가까운 빵집 들르기 🥐`);
-  return (
-    <>
-      <div className="memo-demo-wrap">
-        <textarea value={text} onChange={e=>setText(e.target.value)} spellCheck={false}/>
-      </div>
-      <div className="memo-stat">
-        <span><b>{text.length}</b>자</span>
-        <span>·</span>
-        <span><b>{text.split(/\s+/).filter(Boolean).length}</b>단어</span>
-        <span>·</span>
-        <span style={{marginLeft:'auto', color:'#4a8d5a'}}>● 앱에서는 자동 저장</span>
-      </div>
-    </>
-  );
-}
-
 // ---------- GALLERY ----------
 function Gallery() {
   return (
@@ -637,8 +428,8 @@ function Phone() {
 // ---------- FAQ ----------
 function Faq() {
   const items = [
-    { q: '정말로 무료인가요?', a: '네. 지금은 가입만 하면 모든 기능을 무료로 쓸 수 있고, 카드 등록도 필요 없어요.' },
-    { q: '데이터는 어디에 저장되나요?', a: '클라우드 데이터베이스에 내 계정의 기록으로 저장되고, 다른 사용자는 볼 수 없어요. 설정의 데이터 메뉴에서 가계부는 CSV로, 전체 기록은 JSON으로 언제든 내려받을 수 있어요.' },
+    { q: '무료로 시작할 수 있나요?', a: '가계부, 일정, 메모, 구독 관리는 무료로 시작할 수 있어요. 가입할 때 카드 등록은 필요 없어요.' },
+    { q: '데이터는 어디에 저장되나요?', a: '클라우드 데이터베이스에 내 계정의 기록으로 저장되고, 다른 사용자는 볼 수 없어요. 설정의 데이터 메뉴에서 거래 내역은 CSV로, 일정과 메모 등 주요 기록은 JSON으로 내려받을 수 있어요.' },
     { q: '다른 앱(노션, 구글 캘린더)과 연동되나요?', a: '아직은 연동 기능이 없어요. 대신 기록은 CSV·JSON 파일로 내보낼 수 있어요.' },
     { q: '휴대폰에서도 쓸 수 있나요?', a: '네. 휴대폰 브라우저로 접속하면 모바일 화면으로 바뀌고, 홈 화면에 추가하면 앱처럼 열 수 있어요.' },
     { q: '탈퇴하면 기록은 어떻게 되나요?', a: '설정에서 회원 탈퇴를 하면 계정과 모든 기록이 바로 삭제되고 되돌릴 수 없어요. 필요한 기록은 탈퇴 전에 내보내기로 받아 두세요.' },

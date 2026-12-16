@@ -85,7 +85,7 @@ export function computeHomeBudget(
 ): HomeBudget {
   const today = startOfDay(now);
   const todayKey = toYmd(today);
-  const summary = currentMonthSummary(txns);
+  const summary = currentMonthSummary(txns, today);
 
   let budget = 0;
   let hasTxns = false;
@@ -161,7 +161,7 @@ export function computeHomeBudget(
     elapsedPct,
     perDay,
     lastPayAmount: lastPay?.amount ?? 0,
-    categories: categoryShare(txns, "expense").slice(0, TOP_CATEGORIES),
+    categories: categoryShare(txns, "expense", today).slice(0, TOP_CATEGORIES),
     fixedCost: monthlyFixedCost(subs),
     tone,
   };
@@ -232,7 +232,7 @@ export function BudgetHero({ budget: b, onAdd, className }: BudgetHeroProps) {
           <p className={styles.label}>{hasBudget ? "남은 예산" : "이번 달 지출"}</p>
           <p className={styles.big}>
             <span className={styles.marker}>
-              <Amount value={hasBudget ? b.remaining : b.expense} size="hero" />
+              <Amount value={hasBudget ? b.remaining : b.expense} className={styles.mainAmount} />
             </span>
           </p>
         </div>
@@ -253,7 +253,10 @@ export function BudgetHero({ budget: b, onAdd, className }: BudgetHeroProps) {
       {hasBudget ? (
         <div className={styles.meter}>
           <div className={styles.todayRow} aria-hidden="true">
-            <span className={styles.todayLabel} style={{ left: `${b.elapsedPct}%` }}>
+            <span
+              className={styles.todayLabel}
+              style={{ left: `${b.elapsedPct}%`, transform: `translateX(-${b.elapsedPct}%)` }}
+            >
               오늘 · {b.paydayKnown ? "급여 주기" : "이번 달"} {b.elapsedPct}%
             </span>
           </div>

@@ -5,11 +5,9 @@
 // 모든 도메인 repository를 시드 데이터로 채우고, upsert/remove 시
 // 새 id 발급 + store 업데이트를 담당한다.
 //
-// Supabase로 교체 시 이 파일과 동일한 인터페이스의 SupabaseSource를 작성하고
-// `data/source/index.ts`에서 환경변수로 선택만 하면 된다.
+// 새 데모 ID는 문자열이며 기존 숫자 시드 ID는 변경하지 않는다.
 
-import { createStore, type Store } from "@/data/store";
-import type { Identifiable } from "@/data/store";
+import { createStore, type Store, type Identifiable } from "@/data/store";
 import type { DataSource, Repository } from "@/data/source/types";
 import { TRANSACTION_SEEDS } from "@/data/transactions";
 import { EVENT_SEEDS } from "@/data/events";

@@ -5,7 +5,7 @@
 // 'live'  — 실제 Supabase 연결 (인증된 사용자 데이터, 기본값)
 // 'mock'  — 시드 기반 in-memory (시연/디자인 QA 전용, TweaksPanel에서 opt-in)
 //
-// persist 안 함 — 매 부팅 시 'live'로 시작 → 비로그인이면 인증 화면 진입.
+// 개발용 dev:demo에서만 시드로 시작한다. 모드 변경은 새로고침 시 초기화된다.
 
 import { create } from "zustand";
 
@@ -18,7 +18,12 @@ interface DataModeState {
 }
 
 export const useDataModeStore = create<DataModeState>((set) => ({
-  mode: "live",
+  mode: process.env.NODE_ENV === "development" &&
+    process.env.NEXT_PUBLIC_DAYFLOW_DEMO === "1" &&
+    !process.env.NEXT_PUBLIC_SUPABASE_URL &&
+    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    ? "mock"
+    : "live",
   setMode: (mode) => set({ mode }),
   toggle: () => set((s) => ({ mode: s.mode === "mock" ? "live" : "mock" })),
 }));

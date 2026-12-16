@@ -1,13 +1,15 @@
 "use client";
 import { useId, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Icon } from "@/components/Icon";
-import { Button, Chip, Field, Segmented } from "@/components/ui";
+import { Chip, Field, Segmented } from "@/components/ui";
 import {
   SUB_CATEGORY_OPTIONS,
-  billingMonth,
+  subscriptionCategoryOptions,
   useSubscriptions,
 } from "@/data/subscriptions";
+import { billingRule } from "@/lib/subscription-billing";
+import { useSubscriptionPrice } from "@/hooks/useSubscriptionPrice";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
+import { SheetFormActions } from "@/screens/mobile/sheets/SheetFormActions";
 import { DELETE_FAILED, SAVE_FAILED, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
 import type { SubCycle, SubStatus, Subscription } from "@/types";
 import f from "./forms.module.css";
@@ -37,8 +39,6 @@ const PRESETS: ReadonlyArray<{ name: string; price: number; cat: string }> = [
 ];
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
-const digits = (v: string) => v.replace(/[^\d]/g, "").replace(/^0+(?=\d)/, "");
-const withCommas = (v: string) => (v ? Number(v).toLocaleString("ko-KR") : "");
 
 export interface AddSubSheetProps {
   open: boolean;
@@ -49,37 +49,32 @@ export interface AddSubSheetProps {
 
 export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
   const { upsert, remove } = useSubscriptions();
-  const { busy, error, run } = useSheetAction(onClose);
+  const action = useSheetAction(onClose);
+  const { error, run, runDelete, close } = action;
   const formId = useId();
   const isEdit = editing != null;
   const today = new Date();
+  const billing = editing && billingRule(editing);
 
   const [name, setName] = useState(editing?.name ?? "");
-  const [price, setPrice] = useState(editing ? String(editing.price) : "");
+  const { amount: price, formatted, error: invalidPrice, setPrice } = useSubscriptionPrice(editing?.price);
   const [cycle, setCycle] = useState<SubCycle>(editing?.cycle ?? "월");
-  const [day, setDay] = useState(editing?.day ?? today.getDate());
-  const [month, setMonth] = useState(
-    (editing && billingMonth(editing)) ?? today.getMonth() + 1,
-  );
+  const [day, setDay] = useState(billing?.day ?? today.getDate());
+  const [month, setMonth] = useState(billing?.month ?? today.getMonth() + 1);
   const [cat, setCat] = useState(editing?.cat ?? SUB_CATEGORY_OPTIONS[0].id);
   const [status, setStatus] = useState<SubStatus>(editing?.status ?? "active");
 
   const [nameError, setNameError] = useState("");
   const [priceError, setPriceError] = useState("");
-  const [confirmDel, setConfirmDel] = useState(false);
 
-  // 목록에 없는 예전 분류도 잃지 않게 앞에 붙인다.
-  const cats = SUB_CATEGORY_OPTIONS.some((c) => c.id === cat)
-    ? SUB_CATEGORY_OPTIONS
-    : [{ id: cat, label: cat, color: "var(--sunken)" }, ...SUB_CATEGORY_OPTIONS];
+  const cats = subscriptionCategoryOptions(cat);
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const n = name.trim();
-    const p = Number(price) || 0;
     setNameError(n ? "" : "서비스 이름을 적어 주세요");
-    setPriceError(p > 0 ? "" : "금액을 적어 주세요");
-    if (!n || p <= 0) return;
+    setPriceError(invalidPrice);
+    if (!n || invalidPrice) return;
     const nameChanged = editing?.name !== n;
     const catChanged = editing?.cat !== cat;
     void run(
@@ -87,7 +82,7 @@ export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
         upsert({
           ...editing,
           name: n,
-          price: p,
+          price,
           cycle,
           day,
           next: cycle === "년" ? `${pad2(month)}.${pad2(day)}` : undefined,
@@ -104,52 +99,28 @@ export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
 
   const del = () => {
     if (!editing) return;
-    void run(
+    void runDelete(
       () => remove(editing.id),
       "구독을 삭제했어요",
       DELETE_FAILED,
     );
   };
 
-  const footer = confirmDel ? (
-    <>
-      <p className={f.confirm}>목록에서 지울까요?</p>
-      <Button size="lg" onClick={() => setConfirmDel(false)} disabled={busy}>
-        아니요
-      </Button>
-      <Button variant="danger" size="lg" onClick={del} disabled={busy}>
-        삭제
-      </Button>
-    </>
-  ) : (
-    <>
-      {isEdit && (
-        <Button variant="danger" size="lg" onClick={() => setConfirmDel(true)}>
-          <Icon name="trash" size={16} />
-          삭제
-        </Button>
-      )}
-      <Button
-        type="submit"
-        form={formId}
-        variant="primary"
-        size="lg"
-        className={f.grow}
-        disabled={busy}
-      >
-        {busy ? "저장 중…" : isEdit ? "저장" : "구독 추가"}
-      </Button>
-    </>
-  );
-
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={close}
       title={isEdit ? "구독 수정" : "새 구독"}
       description={isEdit ? undefined : "정기적으로 빠져나가는 결제를 적어 둬요"}
       error={error}
-      footer={footer}
+      footer={
+        <SheetFormActions
+          formId={formId}
+          action={action}
+          submitLabel={isEdit ? "저장" : "구독 추가"}
+          deleteAction={isEdit ? { message: "목록에서 지울까요?", onConfirm: del } : undefined}
+        />
+      }
     >
       <form id={formId} className={f.form} onSubmit={submit} noValidate>
         {!isEdit && (
@@ -194,9 +165,9 @@ export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
             autoComplete="off"
             enterKeyHint="done"
             placeholder="0"
-            value={withCommas(price)}
+            value={formatted}
             onChange={(e) => {
-              setPrice(digits(e.target.value));
+              setPrice(e.target.value);
               if (priceError) setPriceError("");
             }}
           />

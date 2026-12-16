@@ -1,31 +1,35 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useFormAction } from "@/hooks/useFormAction";
 import { showToast } from "@/screens/mobile/shared/Toast";
 
-/** 저장 실패 문구 — 모든 시트가 같은 말을 쓴다. */
-export const SAVE_FAILED = "저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.";
-export const DELETE_FAILED = "삭제하지 못했어요. 잠시 후 다시 시도해 주세요.";
+export { SAVE_FAILED, DELETE_FAILED } from "@/hooks/useFormAction";
 
-/**
- * 시트의 저장·삭제 공통 흐름: 한 번에 하나만 실행 → 성공하면 토스트 + 닫기,
- * 실패하면 시트를 열어 둔 채 error 문구를 남긴다(입력값 보존).
- */
+/** 모바일 시트는 저장 성공 시 닫기 전에 토스트를 표시한다. */
 export function useSheetAction(onClose: () => void) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  const run = async (work: () => Promise<unknown>, done: string, fail: string) => {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      await work();
-      showToast(done);
-      onClose();
-    } catch {
-      setError(fail);
-      setBusy(false);
-    }
+  const action = useFormAction(onClose);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const deleteConfirmation = useRef(false);
+  const setDeleteConfirmation = (confirming: boolean) => {
+    deleteConfirmation.current = confirming;
+    setConfirmingDelete(confirming);
+    action.clearError();
   };
+  const perform = (
+    work: () => Promise<unknown>,
+    done: string,
+    fail: string,
+    onSuccess?: () => void,
+  ) =>
+    action.run(work, fail, () => {
+      onSuccess?.();
+      showToast(done);
+    });
 
-  return { busy, error, run };
+  // 폼에서 Enter가 제출을 일으켜도 삭제 확인 중에는 저장하지 않는다.
+  const run: typeof perform = (...args) =>
+    deleteConfirmation.current ? Promise.resolve() : perform(...args);
+  const runDelete: typeof perform = (...args) =>
+    deleteConfirmation.current ? perform(...args) : Promise.resolve();
+
+  return { ...action, run, runDelete, confirmingDelete, setDeleteConfirmation };
 }

@@ -58,64 +58,15 @@ export function useSheet({ open, onClose }: UseSheetOptions) {
     });
   }, [open]);
 
-  // ESC 닫기. onClose 는 ref 로 참조 → open 변화에만 재구독.
+  // 포커스와 배경 inert를 함께 정리해야 닫힌 뒤 트리거가 다시 포커스를 받을 수 있다.
   useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCloseRef.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
-
-  // focus trap: 열릴 때 시트 컨테이너로 포커스(인풋 대신 → 키보드 즉시 팝업
-  // 방지, 스크린리더는 dialog 라벨 낭독), Tab 이 시트 밖으로 못 나가게 순환,
-  // 닫힐 때 트리거 요소로 포커스 반환.
-  useEffect(() => {
-    if (!open) return undefined;
-    const el = sheetRef.current;
-    const prevFocus = document.activeElement as HTMLElement | null;
-    if (el && !el.contains(document.activeElement)) {
-      el.focus({ preventScroll: true });
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Tab" || !el) return;
-      const nodes = el.querySelectorAll<HTMLElement>(
-        'a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])',
-      );
-      if (nodes.length === 0) {
-        e.preventDefault();
-        return;
-      }
-      const first = nodes[0];
-      const last = nodes[nodes.length - 1];
-      const active = document.activeElement;
-      if (e.shiftKey) {
-        if (active === first || active === el) {
-          e.preventDefault();
-          last.focus();
-        }
-      } else if (active === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    el?.addEventListener("keydown", onKey);
-    return () => {
-      el?.removeEventListener("keydown", onKey);
-      prevFocus?.focus?.({ preventScroll: true });
-    };
-  }, [open]);
-
-  // 배경 격리: 열릴 때 시트의 형제 요소(자신/스크림 제외)에 inert 부여 →
-  // 스크린리더/키보드 포커스가 배경 콘텐츠로 새지 않는다. 스크림은 백드롭
-  // 탭 닫기를 살려야 하므로 제외. 시트는 <scrim><sheet> 순으로 렌더하므로
-  // 스크림 = 시트의 직전 형제. 닫힐 때 내가 건 것만 해제.
-  useEffect(() => {
-    if (!open) return undefined;
     const el = sheetRef.current;
     const parent = el?.parentElement;
-    if (!el || !parent) return undefined;
+    if (!open || !el || !parent) return undefined;
+
+    const prevFocus = document.activeElement;
+    if (!el.contains(prevFocus)) el.focus({ preventScroll: true });
+
     const scrim = el.previousElementSibling;
     const inerted: HTMLElement[] = [];
     Array.from(parent.children).forEach((child) => {
@@ -126,8 +77,38 @@ export function useSheet({ open, onClose }: UseSheetOptions) {
         inerted.push(node);
       }
     });
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || el.closest("[inert]")) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const nodes = Array.from(el.querySelectorAll<HTMLElement>(
+        "a[href],button,input,textarea,select,[tabindex],[contenteditable=true]",
+      )).filter((node) =>
+        node.tabIndex >= 0 && !node.matches(":disabled") &&
+        !node.closest("[inert]") && node.getClientRects().length > 0,
+      );
+      const first = nodes[0] ?? el;
+      const last = nodes.at(-1) ?? el;
+      const active = document.activeElement;
+      if (active === (event.shiftKey ? first : last) || active === el || !el.contains(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
     return () => {
+      document.removeEventListener("keydown", onKey);
       inerted.forEach((node) => node.removeAttribute("inert"));
+      if (prevFocus instanceof HTMLElement && prevFocus.isConnected &&
+          (document.activeElement === document.body || el.contains(document.activeElement))) {
+        prevFocus.focus({ preventScroll: true });
+      }
     };
   }, [open]);
 
@@ -151,7 +132,7 @@ export function useSheet({ open, onClose }: UseSheetOptions) {
     setDragY(Math.max(0, rawDy.current));
   };
 
-  const endDrag = () => {
+  const endDrag = (cancelled = false) => {
     if (!draggingRef.current) return;
     draggingRef.current = false;
     setDragging(false);
@@ -159,7 +140,7 @@ export function useSheet({ open, onClose }: UseSheetOptions) {
     const dt = performance.now() - startT.current;
     const velocity = dy / Math.max(1, dt);
     setDragY(0);
-    if (dy > 0 && (dy > CLOSE_DRAG_PX || velocity > CLOSE_VELOCITY)) {
+    if (!cancelled && dy > 0 && (dy > CLOSE_DRAG_PX || velocity > CLOSE_VELOCITY)) {
       onCloseRef.current();
     }
   };
@@ -171,8 +152,8 @@ export function useSheet({ open, onClose }: UseSheetOptions) {
   const gripHandlers = {
     onPointerDown,
     onPointerMove,
-    onPointerUp: endDrag,
-    onPointerCancel: endDrag,
+    onPointerUp: () => endDrag(),
+    onPointerCancel: () => endDrag(true),
   };
 
   return { sheetRef, gripHandlers, sheetStyle };

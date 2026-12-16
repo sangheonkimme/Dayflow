@@ -1,54 +1,22 @@
 import { useId, useState } from "react";
+import { TxnTypeSelector } from "@/components/TxnTypeSelector";
 import { Icon } from "@/components/Icon";
 import { Modal } from "@/components/Modal";
-import { Button, Chip, Field, MINUS_SIGN, Segmented } from "@/components/ui";
-import { toLocalYmd } from "@/lib/date";
-import type { TxnDraft } from "@/types";
+import {
+  DELETE_FAILED,
+  ModalActionError,
+  ModalCloseButton,
+  ModalEditActions,
+  SAVE_FAILED,
+  useModalAction,
+  type ModalAction,
+} from "@/components/ModalActions";
+import { Button, Chip, Field, Amount } from "@/components/ui";
+import { useTxnForm } from "@/hooks/useTxnForm";
+import { parseQuickTxn, quickToDraft, txnAmountError } from "@/lib/txn-parse";
+import type { TxnDraft, TxnType } from "@/types";
 import form from "@/components/ModalForm.module.css";
 import styles from "./TxnModal.module.css";
-
-type TxnKind = "in" | "out";
-
-const OUT_CATS = ["식비", "주거", "교통", "쇼핑", "여가", "건강", "구독", "기타"];
-const IN_CATS = ["월급", "보너스", "부수입", "환급", "기타"];
-
-const TYPE_OPTIONS = [
-  { value: "out", label: "지출" },
-  { value: "in", label: "수입" },
-] as const;
-
-/** 지출은 "−₩", 수입은 "+₩" (U+2212). */
-const signedWon = (type: TxnKind, value: number) =>
-  `${type === "out" ? MINUS_SIGN : "+"}₩${value.toLocaleString("ko-KR")}`;
-
-// ─────────────────────────────────────────────
-// Helper — natural-language quick parse
-// ─────────────────────────────────────────────
-function parseTxn(input: string, type: TxnKind) {
-  const list = type === "in" ? IN_CATS : OUT_CATS;
-  const cat =
-    list.find((c) => input.includes(c)) || (type === "in" ? "월급" : "기타");
-  // 콤마 구분자 제거 후 숫자+단위 매칭. memo 추출도 같은 normalized 본문 기준.
-  const normalized = input.replace(/,/g, "");
-  const num = normalized.match(/(\d+(?:\.\d+)?)([kw만천]?)/i);
-  let amount = 0;
-  let amountToken = "";
-  if (num) {
-    let v = parseFloat(num[1]);
-    const unit = num[2].toLowerCase();
-    if (unit === "k" || unit === "천") v *= 1000;
-    if (unit === "w" || unit === "만") v *= 10000;
-    amount = Math.round(v);
-    amountToken = num[0];
-  }
-  const memo =
-    normalized
-      .replace(amountToken, "")
-      .replace(cat, "")
-      .replace(/\s+/g, " ")
-      .trim() || "—";
-  return { amount, cat, memo };
-}
 
 // ============================================================
 // TXN MODAL — 빠른 기록(한 줄) · 기록 폼(추가·수정 공용)
@@ -58,8 +26,8 @@ export interface TxnModalProps {
   onClose: () => void;
   /** 있으면 폼으로 연다. id 가 없으면(복제) 새 기록으로 저장된다. */
   editing?: TxnDraft;
-  onDelete?: (txn: TxnDraft) => void;
-  onSave?: (txn: TxnDraft) => void;
+  onDelete?: (txn: TxnDraft) => Promise<unknown>;
+  onSave: (txn: TxnDraft) => Promise<unknown>;
   /** 상단 빠른 기록 입력에서 넘어온 한 줄 (§8.5) */
   initialQuickText?: string;
 }
@@ -75,23 +43,31 @@ export function TxnModal({
   const [draft, setDraft] = useState<TxnDraft | null>(editing ?? null);
   // 폼에서 되돌아왔을 때 적던 한 줄이 남아 있게 한다.
   const [quickText, setQuickText] = useState(initialQuickText ?? "");
+  const [quickType, setQuickType] = useState<TxnType>("out");
   const fromQuick = !editing;
+  const action = useModalAction(onClose);
   return (
-    <Modal open={true} onClose={onClose}>
+    <Modal label="거래" onClose={action.close}>
       {draft ? (
         <TxnForm
-          onClose={onClose}
+          action={action}
           draft={draft}
           onDelete={onDelete}
           onSave={onSave}
-          onBack={fromQuick ? () => setDraft(null) : undefined}
+          onBack={fromQuick ? () => {
+            action.clearError();
+            setDraft(null);
+          } : undefined}
         />
       ) : (
         <TxnQuick
-          onClose={onClose}
+          action={action}
           onSave={onSave}
           initialText={quickText}
+          type={quickType}
+          onTypeChange={setQuickType}
           onDetailed={(next, text) => {
+            action.clearError();
             setQuickText(text);
             setDraft(next);
           }}
@@ -101,79 +77,37 @@ export function TxnModal({
   );
 }
 
-function CloseButton({ onClose }: { onClose: () => void }) {
-  return (
-    <button type="button" className="modal-close" onClick={onClose} aria-label="닫기">
-      <Icon name="x" size={16} />
-    </button>
-  );
-}
-
-const nowHm = () => {
-  const d = new Date();
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-};
-
 // ─────────────────────────────────────────────
 // 기록 폼 — 추가 · 수정 공용
 // ─────────────────────────────────────────────
 function TxnForm({
-  onClose,
+  action,
   draft,
   onDelete,
   onSave,
   onBack,
 }: {
-  onClose: () => void;
+  action: ModalAction;
   draft: TxnDraft;
-  onDelete?: (txn: TxnDraft) => void;
-  onSave?: (txn: TxnDraft) => void;
+  onDelete: TxnModalProps["onDelete"];
+  onSave: TxnModalProps["onSave"];
   /** 빠른 기록에서 넘어왔을 때만 — 되돌아가는 버튼을 보인다. */
   onBack?: () => void;
 }) {
   const formId = useId();
   const isExisting = draft.id != null;
-  const [type, setType] = useState<TxnKind>(draft.type === "in" ? "in" : "out");
-  // 숫자만 들고 있고, 화면에는 천 단위 쉼표를 붙여 보여 준다.
-  const [amt, setAmt] = useState(draft.amount ? String(Math.abs(draft.amount)) : "");
-  const [cat, setCat] = useState(draft.cat || (draft.type === "in" ? IN_CATS[0] : OUT_CATS[0]));
-  const [label, setLabel] = useState(draft.label || "");
-  const [note, setNote] = useState(draft.note || "");
-  const [date, setDate] = useState(draft.date || toLocalYmd(new Date()));
-  // 기존 기록은 원래 값 유지 — 시간 없는 기록에 시간이 몰래 붙으면 안 된다.
-  const [time, setTime] = useState(draft.time || (isExisting ? "" : nowHm()));
-  const [showNote, setShowNote] = useState(!!draft.note);
   const [confirmDel, setConfirmDel] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const {
+    type, changeType, cats, cat, setCat, label, setLabel, note, setNote,
+    date, setDate, time, setTime, amount, setAmount, amountError, dateError, submit,
+  } = useTxnForm(draft, (next) => {
+    if (!confirmDel && !action.busy) void action.run(() => onSave(next), SAVE_FAILED);
+  });
+  const [showNote, setShowNote] = useState(!!note);
 
-  const list = type === "in" ? IN_CATS : OUT_CATS;
-  const numeric = parseInt(amt, 10) || 0;
-  const amountError = submitted && numeric <= 0 ? "금액을 적어 주세요." : "";
-
-  // 지출 ↔ 수입을 바꾸면 분류 목록도 바뀐다 — 없는 분류가 남지 않게 첫 항목으로.
-  const changeType = (next: TxnKind) => {
-    setType(next);
-    const nextList = next === "in" ? IN_CATS : OUT_CATS;
-    if (!nextList.includes(cat)) setCat(nextList[0]);
-  };
-
-  const save = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitted(true);
-    if (numeric <= 0) return;
-    onSave?.({
-      ...draft,
-      type,
-      amount: type === "out" ? -numeric : numeric,
-      cat,
-      // 내용을 비우면 분류 이름으로 저장한다(빠른 기록과 같은 규칙).
-      label: label.trim() || cat,
-      note: note.trim(),
-      date,
-      time: time || undefined,
-    });
-    onClose();
-  };
+  const deleteTxn = isExisting && onDelete
+    ? () => void action.run(() => onDelete(draft), DELETE_FAILED)
+    : undefined;
 
   return (
     <>
@@ -188,113 +122,86 @@ function TxnForm({
                 : "복사한 내용을 고쳐서 새로 저장해요"}
           </small>
         </div>
-        <CloseButton onClose={onClose} />
+        <ModalCloseButton action={action} />
       </div>
 
-      <form id={formId} className={`modal-body ${form.form}`} onSubmit={save} noValidate>
-        <Segmented
-          aria-label="유형"
-          block
-          value={type}
-          onChange={changeType}
-          options={TYPE_OPTIONS}
-        />
-
-        <Field label="금액" error={amountError} trailing="원">
-          <input
-            className={`${styles.amountInput} ${type === "in" ? styles.in : ""}`}
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder="0"
-            value={amt ? Number(amt).toLocaleString("ko-KR") : ""}
-            onChange={(e) => setAmt(e.target.value.replace(/\D/g, "").slice(0, 12))}
-            autoFocus
+      <form id={formId} className={`modal-body ${form.form}`} onSubmit={submit} noValidate>
+        <fieldset className={form.fields} disabled={action.busy}>
+          <TxnTypeSelector
+            value={type}
+            onChange={changeType}
           />
-        </Field>
 
-        <Field label="내용">
-          <input
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            placeholder={type === "in" ? "예: 12월 월급" : "예: 점심, 스타벅스"}
-            maxLength={60}
-            autoComplete="off"
-          />
-        </Field>
-
-        <div className={form.group}>
-          <span id={`${formId}-cat`} className={form.cap}>
-            분류
-          </span>
-          <div className={form.chipRow} role="group" aria-labelledby={`${formId}-cat`}>
-            {list.map((c) => (
-              <Chip key={c} size="sm" selected={cat === c} onClick={() => setCat(c)}>
-                {c}
-              </Chip>
-            ))}
-          </div>
-        </div>
-
-        <div className={styles.when}>
-          <Field label="날짜">
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </Field>
-          <Field label="시간">
-            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-          </Field>
-        </div>
-
-        {showNote ? (
-          <Field label="메모">
+          <Field label="금액" error={amountError} trailing="원">
             <input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="덧붙일 설명"
-              maxLength={120}
+              className={`${styles.amountInput} ${type === "in" ? styles.in : ""}`}
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="0"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              autoFocus
             />
           </Field>
-        ) : (
-          <button type="button" className={form.more} onClick={() => setShowNote(true)}>
-            <Icon name="plus" size={14} /> 메모 적기
-          </button>
-        )}
+
+          <Field label="내용">
+            <input
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              placeholder={type === "in" ? "예: 12월 월급" : "예: 점심, 스타벅스"}
+              maxLength={60}
+              autoComplete="off"
+            />
+          </Field>
+
+          <div className={form.group}>
+            <span id={`${formId}-cat`} className={form.cap}>
+              분류
+            </span>
+            <div className={form.chipRow} role="group" aria-labelledby={`${formId}-cat`}>
+              {cats.map((c) => (
+                <Chip key={c} size="sm" selected={cat === c} onClick={() => setCat(c)}>
+                  {c}
+                </Chip>
+              ))}
+            </div>
+          </div>
+
+          <div className={styles.when}>
+            <Field label="날짜" error={dateError}>
+              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            </Field>
+            <Field label="시간">
+              <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+            </Field>
+          </div>
+
+          {showNote ? (
+            <Field label="메모">
+              <input
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="덧붙일 설명"
+                maxLength={120}
+              />
+            </Field>
+          ) : (
+            <button type="button" className={form.more} onClick={() => setShowNote(true)}>
+              <Icon name="plus" size={14} /> 메모 적기
+            </button>
+          )}
+        </fieldset>
       </form>
 
-      <div className="modal-foot edit">
-        {confirmDel ? (
-          <>
-            <span className="del-confirm-label">정말 삭제할까요?</span>
-            <Button onClick={() => setConfirmDel(false)}>아니요</Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                onDelete?.(draft);
-                onClose();
-              }}
-            >
-              네, 삭제
-            </Button>
-          </>
-        ) : (
-          <>
-            {isExisting && (
-              <Button variant="ghost" className={form.del} onClick={() => setConfirmDel(true)}>
-                <Icon name="trash" size={14} /> 삭제
-              </Button>
-            )}
-            {onBack && (
-              <Button variant="ghost" onClick={onBack}>
-                한 줄로 적기
-              </Button>
-            )}
-            <div className={form.spacer} />
-            <Button onClick={onClose}>취소</Button>
-            <Button variant="primary" type="submit" form={formId}>
-              {isExisting ? "저장하기" : "추가하기"}
-            </Button>
-          </>
-        )}
-      </div>
+      <ModalEditActions
+        action={action}
+        formId={formId}
+        isExisting={isExisting}
+        confirmDelete={confirmDel}
+        setConfirmDelete={setConfirmDel}
+        onDelete={deleteTxn}
+        onBack={onBack}
+      />
     </>
   );
 }
@@ -302,50 +209,44 @@ function TxnForm({
 // ─────────────────────────────────────────────
 // 빠른 기록
 // ─────────────────────────────────────────────
-const RECENT_SUGGEST: Record<TxnKind, string[]> = {
+const QUICK_EXAMPLES: Record<TxnType, string[]> = {
   in: ["월급 3,200,000", "환급 12,000"],
   out: ["커피 4500", "점심 9000", "교통 1500", "빵 5000"],
 };
 
 function TxnQuick({
-  onClose,
+  action,
   onSave,
   onDetailed,
   initialText,
+  type,
+  onTypeChange,
 }: {
-  onClose: () => void;
-  onSave?: (txn: TxnDraft) => void;
+  action: ModalAction;
+  onSave: TxnModalProps["onSave"];
   /** 자세히 입력 — 지금까지 해석한 내용과 적던 한 줄을 넘긴다. */
   onDetailed: (draft: TxnDraft, text: string) => void;
   initialText?: string;
+  type: TxnType;
+  onTypeChange: (type: TxnType) => void;
 }) {
-  const [type, setType] = useState<TxnKind>("out");
   const [val, setVal] = useState<string>(initialText ?? "");
-  const parsed = parseTxn(val, type);
+  const parsed = val.trim() ? parseQuickTxn(val, type) : null;
 
   // 금액이 읽혀야 저장할 수 있다 — "점심"만 적고 0원이 저장되는 일을 막는다.
-  const canSave = !!val.trim() && parsed.amount > 0;
+  const canSave = parsed != null && !txnAmountError(parsed.amount);
 
   const save = () => {
     if (!canSave) return;
-    onSave?.({
-      type,
-      amount: type === "out" ? -parsed.amount : parsed.amount,
-      cat: parsed.cat,
-      label: parsed.memo === "—" ? parsed.cat : parsed.memo,
-      date: toLocalYmd(new Date()),
-    });
-    onClose();
+    void action.run(() => onSave(quickToDraft(parsed, type)), SAVE_FAILED);
   };
 
   const openForm = () =>
     onDetailed(
-      val.trim()
+      parsed
         ? {
-            type,
-            amount: type === "out" ? -parsed.amount : parsed.amount,
-            cat: parsed.cat,
-            label: parsed.memo === "—" ? "" : parsed.memo,
+            ...quickToDraft(parsed, type),
+            label: parsed.fallbackLabel ? "" : parsed.label,
           }
         : { type },
       val,
@@ -358,15 +259,13 @@ function TxnQuick({
           <h3>빠른 기록</h3>
           <small>한 줄로 적으면 금액과 분류를 알아서 채워요</small>
         </div>
-        <CloseButton onClose={onClose} />
+        <ModalCloseButton action={action} />
       </div>
       <div className="modal-body" style={{ gap: 16 }}>
-        <Segmented
-          aria-label="유형"
-          block
+        <TxnTypeSelector
           value={type}
-          onChange={setType}
-          options={TYPE_OPTIONS}
+          onChange={onTypeChange}
+          disabled={action.busy}
         />
 
         <input
@@ -378,33 +277,32 @@ function TxnQuick({
             type === "in" ? "예: 월급 3200000" : "예: 점심 8000 식비"
           }
           autoFocus
+          disabled={action.busy}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.nativeEvent.isComposing) save();
           }}
         />
 
-        {val.trim() && (
+        {parsed && (
           <div className="parsed-preview">
-            <span className={"pp-amount " + type}>
-              {signedWon(type, parsed.amount)}
-            </span>
+            <Amount className={"pp-amount " + type} type={type} value={parsed.amount} />
             <span className="parsed-chip">{parsed.cat}</span>
-            <span className={styles.parsedMemo}>{parsed.memo}</span>
-            <span className={styles.parsedDate}>오늘</span>
+            <span className={styles.parsedMemo}>{parsed.label}</span>
+            <span className={styles.parsedDate}>{parsed.dayLabel}</span>
           </div>
         )}
 
         <div>
           <div className="qs-label" id="txn-quick-recent">
-            자주 쓴 항목
+            입력 예시
           </div>
           <div
             className={form.chipRow}
             role="group"
             aria-labelledby="txn-quick-recent"
           >
-            {RECENT_SUGGEST[type].map((label) => (
-              <Chip key={label} size="sm" onClick={() => setVal(label)}>
+            {QUICK_EXAMPLES[type].map((label) => (
+              <Chip key={label} size="sm" onClick={() => setVal(label)} disabled={action.busy}>
                 {label}
               </Chip>
             ))}
@@ -413,16 +311,17 @@ function TxnQuick({
 
         <div className="quick-tip">
           <code>8000 점심</code> · <code>커피 4.5k</code> ·{" "}
-          <code>+50000 월급</code>
+          <code>어제 택시 12000</code>
         </div>
       </div>
+      <ModalActionError message={parsed?.amount && !canSave ? txnAmountError(parsed.amount) : action.error} />
       <div className="modal-foot">
-        <Button variant="ghost" onClick={openForm}>
+        <Button variant="ghost" onClick={openForm} disabled={action.busy}>
           자세히 입력
         </Button>
         <div className={form.spacer} />
-        <Button variant="primary" onClick={save} disabled={!canSave}>
-          저장
+        <Button variant="primary" onClick={save} disabled={!canSave || action.busy}>
+          {action.busy ? "저장 중…" : "저장"}
         </Button>
       </div>
     </>

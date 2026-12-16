@@ -1,16 +1,14 @@
 import { pwdScore } from "@/screens/auth/pwdScore";
 import type { AuthText } from "@/screens/auth/authText";
 
-const COLORS = ["#dc4c3e", "#dc4c3e", "#e8a93a", "#4a8d5a"];
+const COLORS = ["var(--alert)", "var(--alert)", "var(--warning)", "var(--success)"];
 
 // 비밀번호 입력칸 아래 강도 막대 (가입·재설정 공용). 비어 있으면 그리지 않는다.
 export const PasswordStrength = ({
   pwd,
-  dark,
   t,
 }: {
   pwd: string;
-  dark?: boolean;
   t: AuthText;
 }) => {
   if (!pwd) return null;
@@ -28,17 +26,12 @@ export const PasswordStrength = ({
               flex: 1,
               height: 4,
               borderRadius: 2,
-              background:
-                i < score
-                  ? COLORS[score]
-                  : dark
-                    ? "rgba(255,255,255,0.1)"
-                    : "rgba(0,0,0,0.08)",
+              background: i < score ? COLORS[score] : "var(--line)",
             }}
           />
         ))}
       </div>
-      <span style={{ fontSize: 11, fontWeight: 700, color: COLORS[score] }}>
+      <span style={{ fontSize: "var(--text-xs)", fontWeight: "var(--weight-semibold)", color: COLORS[score] }}>
         {labels[score]}
       </span>
     </div>

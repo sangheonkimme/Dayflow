@@ -19,6 +19,8 @@ export function verifyHmacSha256(
 ): boolean {
   if (!secret || !provided) return false;
 
+  if (encoding === "hex" && !/^[a-fA-F0-9]{64}$/.test(provided)) return false;
+
   const expected = createHmac("sha256", secret).update(rawBody).digest();
   let providedBuf: Buffer;
   try {

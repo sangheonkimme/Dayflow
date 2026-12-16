@@ -1,6 +1,7 @@
 "use client";
 // 클라 측 체크아웃 시작. UpgradeSheet(모바일)·Account(설정)에서 공용으로 호출.
 // 성공 시 결제사 hosted checkout URL 반환 → 호출부가 redirect.
+import { parseCheckoutUrl } from "./checkout-url";
 import type { CheckoutBilling } from "./types";
 
 export type StartCheckoutResult =
@@ -24,12 +25,13 @@ export async function startCheckout(
   if (!res.ok) {
     const reason = await res
       .json()
-      .then((j) => (j as { error?: string }).error)
+      .then((body: { error?: unknown } | null) => body?.error)
       .catch(() => undefined);
-    return { ok: false, status: res.status, reason: reason ?? "error" };
+    return { ok: false, status: res.status, reason: typeof reason === "string" ? reason : "error" };
   }
 
-  const json = (await res.json()) as { url?: string };
-  if (!json.url) return { ok: false, status: res.status, reason: "no_url" };
-  return { ok: true, url: json.url };
+  const json: { url?: unknown } | null = await res.json().catch(() => null);
+  const url = parseCheckoutUrl(json?.url);
+  if (!url) return { ok: false, status: res.status, reason: "no_url" };
+  return { ok: true, url: url.href };
 }

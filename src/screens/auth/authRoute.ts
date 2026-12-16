@@ -6,10 +6,11 @@
 // 서버 HTML 과 첫 클라이언트 렌더가 어긋나 하이드레이션 오류가 났다. 그래서 인증 화면은
 // 하이드레이션이 끝난 뒤(hydrated)에만 그린다. 로그인 폼은 JS 없이는 어차피 동작하지 않는다.
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useLayoutEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { usePreferences } from "@/data/preferences";
+import { authNextFromSearch, authPathWithNext } from "@/lib/auth/flow";
 import type { AuthLang } from "@/screens/auth/authText";
 
 export type AuthView = "login" | "signup" | "forgot";
@@ -38,9 +39,15 @@ export function useAuthScreen() {
   );
   const isMobile = useMediaQuery("(max-width: 768px)");
   const [tweaks] = usePreferences();
+  const dark = !!tweaks.dark;
+  useLayoutEffect(() => {
+    if (!hydrated) return;
+    document.body.classList.toggle("dark", dark);
+    return () => document.body.classList.remove("dark");
+  }, [dark, hydrated]);
   const onSwitch = useCallback(
-    (view: AuthView) => router.push(AUTH_ROUTES[view]),
+    (view: AuthView) => router.push(authPathWithNext(AUTH_ROUTES[view], authNextFromSearch(window.location.search))),
     [router],
   );
-  return { router, hydrated, isMobile, dark: !!tweaks.dark, onSwitch };
+  return { router, hydrated, isMobile, dark, onSwitch };
 }

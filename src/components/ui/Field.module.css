@@ -15,18 +15,6 @@
   color: var(--ink-2);
 }
 
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
 .box {
   display: flex;
   align-items: center;
@@ -34,7 +22,7 @@
   box-sizing: border-box;
   min-height: 44px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--control-line);
   border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--ink);
@@ -46,7 +34,7 @@
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
-.box:has(:disabled) {
+.box:has(> :is(input, select, textarea):disabled) {
   background: var(--sunken);
   cursor: not-allowed;
   opacity: 0.6;

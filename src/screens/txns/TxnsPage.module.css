@@ -21,27 +21,10 @@
   border: 0;
 }
 
-/* ── 월 이동 ─────────────────────────────── */
-.monthNav {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.monthLabel {
-  min-width: 7.5em;
-  padding: 0 var(--space-2);
-  text-align: center;
-  font-size: var(--text-md);
-  font-weight: var(--weight-semibold);
-}
-
 /* ── 합계 띠 ─────────────────────────────── */
 .summary {
   display: flex;
   flex-wrap: wrap;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
 }
 .sumCell {
   flex: 1 1 180px;
@@ -351,6 +334,9 @@
   background: var(--ink);
 }
 
+.trendCard {
+  container-type: inline-size;
+}
 .chart {
   display: flex;
   align-items: stretch;
@@ -420,13 +406,57 @@
   color: var(--ink-2);
 }
 
-/* 좁은 폭에선 값 라벨을 줄여 겹치지 않게 */
-@media (max-width: 900px) {
+/* 분석은 두 열과 한 열 사이에서 전환되므로 카드의 실제 너비를 따른다. */
+@container (max-width: 840px) {
+  .chartBars {
+    gap: var(--space-1);
+  }
   .barValue {
     display: none;
   }
 }
 
+@container (min-width: 841px) {
+  .chartBars {
+    gap: var(--space-6);
+  }
+  .barValue {
+    max-width: 5ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+.trendDetails {
+  margin-top: var(--space-4);
+  font-size: var(--text-sm);
+}
+.trendDetails summary {
+  cursor: pointer;
+  padding-block: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+.trendDetails summary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.trendDetails table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+.trendDetails th,
+.trendDetails td {
+  padding: var(--space-2) var(--space-1);
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.trendDetails th:first-child {
+  text-align: left;
+}
+.trendDetails thead {
+  color: var(--ink-2);
+  background: var(--sunken);
+}
 .catList {
   display: flex;
   flex-direction: column;
@@ -443,6 +473,7 @@
   row-gap: var(--space-2);
 }
 .catName {
+  overflow-wrap: anywhere;
   font-weight: var(--weight-semibold);
 }
 .catPct {

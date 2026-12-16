@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import { useId, type HTMLAttributes, type ReactNode } from "react";
 import { cx } from "./cx";
 import styles from "./Card.module.css";
 
@@ -43,17 +43,23 @@ export function Card({
   children,
   ...rest
 }: CardProps) {
+  const id = useId();
   const Heading = headingLevel === 3 ? "h3" : "h2";
-  const hasHead = heading != null || actions != null;
+  const hasHeading = heading != null && typeof heading !== "boolean" && heading !== "";
+  const hasHead = hasHeading || actions != null;
+  const headingId = Tag === "section" && hasHeading &&
+    rest["aria-label"] === undefined && rest["aria-labelledby"] === undefined
+    ? `${id}-heading` : undefined;
   return (
     <Tag
       {...rest}
+      aria-labelledby={rest["aria-labelledby"] ?? headingId}
       className={cx(styles.card, PADDING_CLASS[padding], className)}
     >
       {hasHead && (
         <div className={styles.head}>
-          {heading != null && (
-            <Heading className={styles.heading}>{heading}</Heading>
+          {hasHeading && (
+            <Heading id={headingId} className={styles.heading}>{heading}</Heading>
           )}
           {actions != null && <div className={styles.actions}>{actions}</div>}
         </div>

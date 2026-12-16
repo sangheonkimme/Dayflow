@@ -1,55 +1,25 @@
-.features {
-  margin: 0 0 var(--space-5);
-  padding: 0;
-  overflow: hidden;
-  list-style: none;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-}
-.feature {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 56px;
-  padding: var(--space-3) var(--space-4);
-}
-.feature + .feature {
-  border-top: 1px solid var(--line);
-}
-.featureIco {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-sm);
-  background: var(--highlight);
-  color: var(--on-highlight);
-}
-.featureText {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.featureText b {
-  font-size: var(--text-base);
-  font-weight: var(--weight-semibold);
-}
-.featureText small {
-  font-size: var(--text-sm);
-  color: var(--ink-3);
-}
-
 .plans {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
+}
+.planOption {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.planRadio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
 }
 .plan {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
+  min-width: 0;
   min-height: 96px;
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--line-strong);
@@ -60,16 +30,20 @@
   text-align: left;
   cursor: pointer;
 }
-.plan[aria-checked="true"] {
+.planRadio:checked + .plan {
   border: 2px solid var(--ink);
   background: var(--sunken);
 }
-.plan:focus-visible {
+.planRadio:focus-visible + .plan {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
+.planRadio:disabled + .plan {
+  cursor: default;
+}
 .planHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   font-size: var(--text-sm);
@@ -84,8 +58,10 @@
   font-weight: var(--weight-semibold);
 }
 .planPrice {
+  max-width: 100%;
   font-size: var(--text-lg);
   font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
 }
 .planSub {
   font-size: var(--text-xs);

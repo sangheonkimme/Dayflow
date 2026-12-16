@@ -1,10 +1,20 @@
 import { useId, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Modal } from "@/components/Modal";
+import {
+  DELETE_FAILED,
+  ModalActionError,
+  ModalCloseButton,
+  ModalEditActions,
+  SAVE_FAILED,
+  useModalAction,
+  type ModalAction,
+} from "@/components/ModalActions";
 import { Button, Chip, Field, Segmented } from "@/components/ui";
-import { toLocalYmd } from "@/lib/date";
+import { moveEventEnd } from "@/lib/event-time";
+import { isValidYmd, toLocalYmd } from "@/lib/date";
 import { EVENT_CATEGORIES, EVENT_COLOR_PALETTE } from "@/lib/categories";
-import { CAT_COLOR, parseEvent, fmtDate, fmtTime } from "@/lib/event-parse";
+import { CAT_COLOR, parseEvent, fmtDate, fmtTime, eventTimeError, eventFormTimes } from "@/lib/event-parse";
 import type { EventDraft, EventRepeat } from "@/types";
 import form from "@/components/ModalForm.module.css";
 import styles from "./EventModal.module.css";
@@ -20,8 +30,8 @@ export interface EventModalProps {
   onClose: () => void;
   /** id 가 있으면 수정, { date } 처럼 일부만 있으면 그 값으로 새 일정, 없으면 빠른 입력 */
   editing?: EventDraft;
-  onDelete?: (event: EventDraft) => void;
-  onSave?: (event: EventDraft) => void;
+  onDelete?: (event: EventDraft) => Promise<unknown>;
+  onSave: (event: EventDraft) => Promise<unknown>;
 }
 
 const REPEAT_OPTIONS: ReadonlyArray<{ value: EventRepeat; label: string }> = [
@@ -39,23 +49,30 @@ export function EventModal({ onClose, editing, onDelete, onSave }: EventModalPro
   const [draft, setDraft] = useState<EventDraft | null>(editing ?? null);
   // 폼에서 되돌아왔을 때 적던 한 줄이 남아 있게 한다.
   const [quickText, setQuickText] = useState("");
-  const fromQuick = !editing;
+  const action = useModalAction(onClose);
+
+  const backToQuick = () => {
+    action.clearError();
+    setDraft(null);
+  };
+
   return (
-    <Modal open={true} onClose={onClose}>
+    <Modal label="일정" onClose={action.close}>
       {draft ? (
         <EventForm
-          onClose={onClose}
+          action={action}
           draft={draft}
           onDelete={onDelete}
           onSave={onSave}
-          onBack={fromQuick ? () => setDraft(null) : undefined}
+          onBack={editing ? undefined : backToQuick}
         />
       ) : (
         <EventQuick
-          onClose={onClose}
+          action={action}
           onSave={onSave}
           initialText={quickText}
           onDetailed={(next, text) => {
+            action.clearError();
             setQuickText(text);
             setDraft(next);
           }}
@@ -65,28 +82,20 @@ export function EventModal({ onClose, editing, onDelete, onSave }: EventModalPro
   );
 }
 
-function CloseButton({ onClose }: { onClose: () => void }) {
-  return (
-    <button type="button" className="modal-close" onClick={onClose} aria-label="닫기">
-      <Icon name="x" size={16} />
-    </button>
-  );
-}
-
 // ─────────────────────────────────────────────
 // 일정 폼 — 추가 · 수정 공용
 // ─────────────────────────────────────────────
 function EventForm({
-  onClose,
+  action,
   draft,
   onDelete,
   onSave,
   onBack,
 }: {
-  onClose: () => void;
+  action: ModalAction;
   draft: EventDraft;
-  onDelete?: (event: EventDraft) => void;
-  onSave?: (event: EventDraft) => void;
+  onDelete: EventModalProps["onDelete"];
+  onSave: EventModalProps["onSave"];
   /** 빠른 입력에서 넘어왔을 때만 — 되돌아가는 버튼을 보인다. */
   onBack?: () => void;
 }) {
@@ -100,10 +109,10 @@ function EventForm({
   const [repeat, setRepeat] = useState<EventRepeat>(draft.repeat ?? "none");
   // 기존 일정은 원래 값 유지 — 시간 없는 일정에 14:00 이 몰래 주입되면 안 됨.
   const [startTime, setStartTime] = useState(
-    isExisting ? (draft.startTime ?? "") : (draft.startTime ?? "14:00"),
+    draft.startTime ?? (isExisting ? "" : "14:00"),
   );
   const [endTime, setEndTime] = useState(
-    isExisting ? (draft.endTime ?? "") : (draft.endTime ?? "15:00"),
+    draft.endTime ?? (isExisting ? "" : "15:00"),
   );
   const [place, setPlace] = useState(draft.place ?? "");
   const [memo, setMemo] = useState(draft.memo ?? "");
@@ -113,27 +122,21 @@ function EventForm({
   const [submitted, setSubmitted] = useState(false);
 
   const titleError = submitted && !title.trim() ? "제목을 적어 주세요." : "";
-  const timeInvalid = !allDay && !!startTime && !!endTime && endTime < startTime;
+  const dateValid = isValidYmd(date);
+  const timeError = eventTimeError(allDay, startTime, endTime);
 
   // 시작 시간을 바꾸면 끝 시간도 같은 길이만큼 따라 옮긴다.
   const changeStart = (next: string) => {
-    if (startTime && endTime && next) {
-      const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-      const end = Math.min(23 * 60 + 59, toMin(next) + (toMin(endTime) - toMin(startTime)));
-      if (end > toMin(next)) {
-        setEndTime(
-          `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`,
-        );
-      }
-    }
+    setEndTime(moveEventEnd(startTime, endTime, next));
     setStartTime(next);
   };
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
+    if (confirmDel || action.busy) return;
     setSubmitted(true);
-    if (!title.trim() || timeInvalid) return;
-    onSave?.({
+    if (!title.trim() || !dateValid || timeError) return;
+    const updated: EventDraft = {
       ...draft,
       title: title.trim(),
       cat,
@@ -147,9 +150,13 @@ function EventForm({
       endTime: allDay || !startTime || !endTime ? undefined : endTime,
       place: place.trim() || undefined,
       memo: memo.trim() || undefined,
-    });
-    onClose();
+    };
+    void action.run(() => onSave(updated), SAVE_FAILED);
   };
+
+  const deleteEvent = isExisting && onDelete
+    ? () => void action.run(() => onDelete(draft), DELETE_FAILED)
+    : undefined;
 
   return (
     <>
@@ -162,152 +169,124 @@ function EventForm({
               : "제목과 날짜만 적어도 저장돼요"}
           </small>
         </div>
-        <CloseButton onClose={onClose} />
+        <ModalCloseButton action={action} />
       </div>
 
       <form id={formId} className={`modal-body ${form.form}`} onSubmit={save} noValidate>
-        <Field label="제목" error={titleError}>
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="예: 팀 회의"
-            maxLength={80}
-            autoComplete="off"
-            autoFocus
-          />
-        </Field>
-
-        <div className={styles.when}>
-          <Field label="날짜" className={styles.whenDate}>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <fieldset className={form.fields} disabled={action.busy}>
+          <Field label="제목" error={titleError}>
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="예: 팀 회의"
+              maxLength={80}
+              autoComplete="off"
+              autoFocus
+            />
           </Field>
-          {!allDay && (
+
+          <div className={styles.when}>
+            <Field label="날짜" className={styles.whenDate} error={submitted && !dateValid ? "올바른 날짜를 적어 주세요." : ""}>
+              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            </Field>
+            {!allDay && (
+              <>
+                <Field label="시작" error={timeError?.field === "start" ? timeError.message : ""}>
+                  <input
+                    type="time"
+                    value={startTime}
+                    onChange={(e) => changeStart(e.target.value)}
+                  />
+                </Field>
+                <Field label="끝" error={timeError?.field === "end" ? timeError.message : ""}>
+                  <input
+                    type="time"
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                  />
+                </Field>
+              </>
+            )}
+          </div>
+          <label className={styles.allDay}>
+            <input
+              type="checkbox"
+              checked={allDay}
+              onChange={(e) => setAllDay(e.target.checked)}
+            />
+            하루 종일
+          </label>
+
+          <div className={form.group}>
+            <span id={`${formId}-repeat`} className={form.cap}>
+              반복
+            </span>
+            <Segmented
+              aria-labelledby={`${formId}-repeat`}
+              options={REPEAT_OPTIONS}
+              value={repeat}
+              onChange={setRepeat}
+              block
+            />
+          </div>
+
+          <div className={form.group}>
+            <span id={`${formId}-cat`} className={form.cap}>
+              분류
+            </span>
+            <div className={form.chipRow} role="group" aria-labelledby={`${formId}-cat`}>
+              {EVENT_CATEGORIES.map((c) => (
+                <Chip key={c} size="sm" selected={cat === c} onClick={() => setCat(c)}>
+                  <span
+                    className={styles.dot}
+                    style={{ background: colorOf(c) }}
+                    aria-hidden="true"
+                  />
+                  {c}
+                </Chip>
+              ))}
+            </div>
+          </div>
+
+          {showMore ? (
             <>
-              <Field label="시작">
+              <Field label="장소">
                 <input
-                  type="time"
-                  value={startTime}
-                  onChange={(e) => changeStart(e.target.value)}
+                  value={place}
+                  onChange={(e) => setPlace(e.target.value)}
+                  placeholder="예: 회의실 A, Zoom"
                 />
               </Field>
-              <Field label="끝" error={timeInvalid ? "시작보다 빨라요" : ""}>
-                <input
-                  type="time"
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
+              <Field label="메모">
+                <textarea
+                  rows={2}
+                  value={memo}
+                  onChange={(e) => setMemo(e.target.value)}
+                  placeholder="준비물이나 참고할 내용"
                 />
               </Field>
             </>
+          ) : (
+            <button
+              type="button"
+              className={form.more}
+              onClick={() => setShowMore(true)}
+            >
+              <Icon name="plus" size={14} /> 장소·메모 적기
+            </button>
           )}
-        </div>
-        <label className={styles.allDay}>
-          <input
-            type="checkbox"
-            checked={allDay}
-            onChange={(e) => setAllDay(e.target.checked)}
-          />
-          하루 종일
-        </label>
-
-        <div className={form.group}>
-          <span id={`${formId}-repeat`} className={form.cap}>
-            반복
-          </span>
-          <Segmented
-            aria-labelledby={`${formId}-repeat`}
-            options={REPEAT_OPTIONS}
-            value={repeat}
-            onChange={setRepeat}
-            block
-          />
-        </div>
-
-        <div className={form.group}>
-          <span id={`${formId}-cat`} className={form.cap}>
-            분류
-          </span>
-          <div className={form.chipRow} role="group" aria-labelledby={`${formId}-cat`}>
-            {EVENT_CATEGORIES.map((c) => (
-              <Chip key={c} size="sm" selected={cat === c} onClick={() => setCat(c)}>
-                <span
-                  className={styles.dot}
-                  style={{ background: colorOf(c) }}
-                  aria-hidden="true"
-                />
-                {c}
-              </Chip>
-            ))}
-          </div>
-        </div>
-
-        {showMore ? (
-          <>
-            <Field label="장소">
-              <input
-                value={place}
-                onChange={(e) => setPlace(e.target.value)}
-                placeholder="예: 회의실 A, Zoom"
-              />
-            </Field>
-            <Field label="메모">
-              <textarea
-                rows={2}
-                value={memo}
-                onChange={(e) => setMemo(e.target.value)}
-                placeholder="준비물이나 참고할 내용"
-              />
-            </Field>
-          </>
-        ) : (
-          <button
-            type="button"
-            className={form.more}
-            onClick={() => setShowMore(true)}
-          >
-            <Icon name="plus" size={14} /> 장소·메모 적기
-          </button>
-        )}
+        </fieldset>
       </form>
 
-      <div className="modal-foot edit">
-        {confirmDel ? (
-          <>
-            <span className="del-confirm-label">정말 삭제할까요?</span>
-            <Button onClick={() => setConfirmDel(false)}>아니요</Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                onDelete?.(draft);
-                onClose();
-              }}
-            >
-              네, 삭제
-            </Button>
-          </>
-        ) : (
-          <>
-            {isExisting && (
-              <Button
-                variant="ghost"
-                className={form.del}
-                onClick={() => setConfirmDel(true)}
-              >
-                <Icon name="trash" size={14} /> 삭제
-              </Button>
-            )}
-            {onBack && (
-              <Button variant="ghost" onClick={onBack}>
-                한 줄로 적기
-              </Button>
-            )}
-            <div className={form.spacer} />
-            <Button onClick={onClose}>취소</Button>
-            <Button variant="primary" type="submit" form={formId}>
-              {isExisting ? "저장하기" : "추가하기"}
-            </Button>
-          </>
-        )}
-      </div>
+      <ModalEditActions
+        action={action}
+        formId={formId}
+        isExisting={isExisting}
+        confirmDelete={confirmDel}
+        setConfirmDelete={setConfirmDel}
+        onDelete={deleteEvent}
+        onBack={onBack}
+      />
     </>
   );
 }
@@ -322,13 +301,13 @@ const QUICK_EXAMPLES = [
 ];
 
 function EventQuick({
-  onClose,
+  action,
   onSave,
   onDetailed,
   initialText,
 }: {
-  onClose: () => void;
-  onSave?: (event: EventDraft) => void;
+  action: ModalAction;
+  onSave: EventModalProps["onSave"];
   /** 자세히 입력 — 지금까지 해석한 내용과 적던 한 줄을 넘긴다. */
   onDetailed: (draft: EventDraft, text: string) => void;
   initialText?: string;
@@ -340,10 +319,10 @@ function EventQuick({
 
   const toDraft = (): EventDraft | null => {
     if (!parsed) return null;
-    const startTime = `${String(parsed.hour).padStart(2, "0")}:${String(parsed.min).padStart(2, "0")}`;
+    const { startTime } = eventFormTimes(parsed);
     return {
       title: parsed.title,
-      date: toLocalYmd(parsed.date),
+      date: parsed.error ? "" : toLocalYmd(parsed.date),
       startTime: parsed.allDay ? undefined : startTime,
       allDay: parsed.allDay || undefined,
       repeat: parsed.repeat !== "none" ? parsed.repeat : undefined,
@@ -353,21 +332,17 @@ function EventQuick({
   };
 
   const save = () => {
+    if (parsed?.error) return;
     const draft = toDraft();
     if (!draft) return;
-    onSave?.(draft);
-    onClose();
+    void action.run(() => onSave(draft), SAVE_FAILED);
   };
 
   // 자세히 입력 — 끝 시간은 시작 1시간 뒤로 잡아 준다.
   const openForm = () => {
     const draft = toDraft();
     if (!draft) return onDetailed({ title: val.trim() }, val);
-    const end =
-      draft.startTime && parsed && parsed.hour < 23
-        ? `${String(parsed.hour + 1).padStart(2, "0")}:${draft.startTime.slice(3)}`
-        : undefined;
-    onDetailed({ ...draft, endTime: end }, val);
+    onDetailed({ ...draft, endTime: parsed ? eventFormTimes(parsed).endTime : undefined }, val);
   };
 
   return (
@@ -377,7 +352,7 @@ function EventQuick({
           <h3>빠른 일정</h3>
           <small>한 줄로 적으면 날짜와 시간을 알아서 채워요</small>
         </div>
-        <CloseButton onClose={onClose} />
+        <ModalCloseButton action={action} />
       </div>
       <div className="modal-body" style={{ gap: 16 }}>
         <input
@@ -387,13 +362,14 @@ function EventQuick({
           placeholder="예: 내일 오후 3시 팀 미팅"
           aria-label="일정 한 줄 입력"
           autoFocus
+          disabled={action.busy}
           onKeyDown={(e) => {
             // 한글 조합 중 Enter(isComposing)는 무시 — 조합 확정 키로 저장되는 사고 방지
             if (e.key === "Enter" && !e.nativeEvent.isComposing && val.trim()) save();
           }}
         />
 
-        {parsed && (
+        {parsed && !parsed.error && (
           <div className="parsed-preview" aria-live="polite">
             <span
               className={styles.previewBar}
@@ -423,6 +399,7 @@ function EventQuick({
                 type="button"
                 className={`nl-example ${styles.exampleBtn}`}
                 onClick={() => setVal(e.label)}
+                disabled={action.busy}
               >
                 <b>{e.label}</b>
                 <span>{e.desc}</span>
@@ -436,13 +413,14 @@ function EventQuick({
           <code>오전 11시 30분</code>
         </div>
       </div>
+      <ModalActionError message={action.error || parsed?.error || ""} />
       <div className="modal-foot">
-        <Button variant="ghost" onClick={openForm}>
+        <Button variant="ghost" onClick={openForm} disabled={action.busy}>
           자세히 입력
         </Button>
         <div className={form.spacer} />
-        <Button variant="primary" onClick={save} disabled={!parsed}>
-          저장
+        <Button variant="primary" onClick={save} disabled={!parsed || !!parsed.error || action.busy}>
+          {action.busy ? "저장 중…" : "저장"}
         </Button>
       </div>
     </>

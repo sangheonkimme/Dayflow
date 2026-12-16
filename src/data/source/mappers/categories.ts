@@ -1,3 +1,4 @@
+import { readAll } from "@/data/source/read-all";
 // ============================================================
 // Categories — lazy-create 헬퍼 (FK resolution)
 // ============================================================
@@ -22,9 +23,7 @@ interface CategoryCache {
   byKey: Map<string, Category>; // key: `${kind}:${name}`
 }
 
-const _cacheByUser = new Map<string, CategoryCache>();
-
-function key(kind: CategoryKind, name: string) {
+function key(kind: string, name: string) {
   return `${kind}:${name}`;
 }
 
@@ -32,18 +31,20 @@ function key(kind: CategoryKind, name: string) {
 export async function loadCategoryCache(
   client: SupabaseClient<Database>,
   userId: string,
+  assertActive?: () => void,
+  signal?: AbortSignal,
 ): Promise<CategoryCache> {
-  const { data, error } = await client
+  const query = client
     .from("categories")
-    .select("*")
-    .eq("user_id", userId);
-  if (error) throw error;
+    .select("*", { count: "exact" })
+    .eq("user_id", userId)
+    .order("id");
+  const data = await readAll(query, assertActive, signal);
   const cache: CategoryCache = { byId: new Map(), byKey: new Map() };
-  for (const row of data ?? []) {
+  for (const row of data) {
     cache.byId.set(row.id, row);
-    cache.byKey.set(key(row.kind as CategoryKind, row.name), row);
+    cache.byKey.set(key(row.kind, row.name), row);
   }
-  _cacheByUser.set(userId, cache);
   return cache;
 }
 
@@ -54,28 +55,29 @@ export async function loadCategoryCache(
 export async function resolveCategoryId(
   client: SupabaseClient<Database>,
   userId: string,
+  cache: CategoryCache,
   name: string | undefined,
   kind: CategoryKind,
+  assertActive: () => void,
 ): Promise<string | null> {
+  assertActive();
   if (!name) return null;
-  const cache =
-    _cacheByUser.get(userId) ?? (await loadCategoryCache(client, userId));
   const hit = cache.byKey.get(key(kind, name));
   if (hit) return hit.id;
-  // lazy create
-  const { data, error } = await client
+  const inserted = await client
     .from("categories")
     .insert({ user_id: userId, name, kind, position: cache.byKey.size })
     .select()
     .single();
+  assertActive();
+  // 다른 탭에서 먼저 만든 분류의 색상과 순서를 덮어쓰지 않는다.
+  const { data, error } = inserted.error?.code === "23505"
+    ? await client.from("categories").select("*")
+        .eq("user_id", userId).eq("kind", kind).eq("name", name).single()
+    : inserted;
+  assertActive();
   if (error) throw error;
   cache.byId.set(data.id, data);
   cache.byKey.set(key(kind, name), data);
   return data.id;
-}
-
-/** 캐시 무효화 (모드 전환, 로그아웃 시). */
-export function clearCategoryCache(userId?: string): void {
-  if (userId) _cacheByUser.delete(userId);
-  else _cacheByUser.clear();
 }

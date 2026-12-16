@@ -1,14 +1,15 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { PageHeader } from "@/components/ui";
-import { CropEditor } from "./CropEditor";
-import { PdfEditor } from "./PdfEditor";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Button, EmptyState, PageHeader } from "@/components/ui";
 import styles from "./ImageTools.module.css";
 
 // ============================================================
 // IMAGE TOOLS — Crop & PDF 진입점 (드롭존 → Editor)
 // 실작동: react-easy-crop (Crop), pdf-lib (PDF). 100% client-side.
 // ============================================================
+
+const CropEditor = lazy(() => import("./CropEditor").then((m) => ({ default: m.CropEditor })));
+const PdfEditor = lazy(() => import("./PdfEditor").then((m) => ({ default: m.PdfEditor })));
 
 // 시안 placeholder. empty state 시각 일러스트로만 사용.
 function SampleImg({
@@ -55,238 +56,129 @@ function SampleImg({
   );
 }
 
-// ─── CROP 진입 ────────────────────────────────────────────────
-
-function CropEmpty({ onPick }: { onPick: (file: File) => void }) {
+function ImageToolPage({ pdf }: { pdf: boolean }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [isDragOver, setDragOver] = useState(false);
-
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      const items = e.clipboardData?.items;
-      if (!items) return;
-      for (const it of Array.from(items)) {
-        if (it.kind === "file" && it.type.startsWith("image/")) {
-          const f = it.getAsFile();
-          if (f) {
-            onPick(f);
-            return;
-          }
-        }
-      }
-    };
-    window.addEventListener("paste", onPaste);
-    return () => window.removeEventListener("paste", onPaste);
-  }, [onPick]);
-
-  return (
-    <div className={styles.toolPage}>
-      <PageHeader
-        className={styles.head}
-        title="이미지 자르기"
-        sub="JPG · PNG · WebP · GIF 지원 · 한 번에 한 장씩"
-      />
-
-      {/* 영역 클릭은 마우스 편의 — 키보드 접근은 내부 '파일 선택' 버튼이 담당 */}
-      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events */}
-      <div
-        className={styles.dropzone}
-        onClick={() => inputRef.current?.click()}
-        onDragOver={(e) => {
-          e.preventDefault();
-          if (!isDragOver) setDragOver(true);
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragOver(false);
-          const f = e.dataTransfer.files[0];
-          if (f && f.type.startsWith("image/")) onPick(f);
-        }}
-        data-dragover={isDragOver || undefined}
-      >
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) onPick(f);
-            e.currentTarget.value = "";
-          }}
-        />
-        <div className={styles.dzPile}>
-          <SampleImg aspect="4/3" w="160px" rotated={-3} />
-        </div>
-        <h2>여기로 이미지를 끌어다 놓으세요</h2>
-        <p>
-          또는{" "}
-          <button
-            className={styles.dzLink}
-            onClick={(e) => {
-              e.stopPropagation();
-              inputRef.current?.click();
-            }}
-            type="button"
-          >
-            파일 선택
-          </button>{" "}
-          · 클립보드 붙여넣기 (⌘V) 도 지원해요
-        </p>
-
-        <div className={styles.dzFormats}>
-          <span>JPG</span>
-          <span>PNG</span>
-          <span>WebP</span>
-          <span>GIF</span>
-        </div>
-
-        <div className={styles.dzTips}>
-          <div className={styles.tip}>
-            <b>1.</b>
-            <span>드래그로 자를 영역을 선택해요</span>
-          </div>
-          <div className={styles.tip}>
-            <b>2.</b>
-            <span>비율(1:1 / 16:9 / 자유)을 골라 정렬해요</span>
-          </div>
-          <div className={styles.tip}>
-            <b>3.</b>
-            <span>원하는 포맷·크기로 내보내요</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function CropCanvasPage() {
-  const [file, setFile] = useState<File | null>(null);
-  return file ? (
-    <CropEditor file={file} onClear={() => setFile(null)} />
-  ) : (
-    <CropEmpty onPick={setFile} />
-  );
-}
-
-// ─── PDF 진입 ─────────────────────────────────────────────────
-
-function PdfEmpty({ onPick }: { onPick: (files: File[]) => void }) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [isDragOver, setDragOver] = useState(false);
-
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      const items = e.clipboardData?.items;
-      if (!items) return;
-      const imgs: File[] = [];
-      for (const it of Array.from(items)) {
-        if (it.kind === "file" && it.type.startsWith("image/")) {
-          const f = it.getAsFile();
-          if (f) imgs.push(f);
-        }
-      }
-      if (imgs.length) onPick(imgs);
-    };
-    window.addEventListener("paste", onPaste);
-    return () => window.removeEventListener("paste", onPaste);
-  }, [onPick]);
-
-  return (
-    <div className={styles.toolPage}>
-      <PageHeader
-        className={styles.head}
-        title="이미지를 PDF로"
-        sub="JPG · PNG · WebP · GIF 지원 · 여러 장 한꺼번에"
-      />
-
-      {/* 영역 클릭은 마우스 편의 — 키보드 접근은 내부 '파일 선택' 버튼이 담당 */}
-      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events */}
-      <div
-        className={styles.dropzone}
-        onClick={() => inputRef.current?.click()}
-        onDragOver={(e) => {
-          e.preventDefault();
-          if (!isDragOver) setDragOver(true);
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragOver(false);
-          const fs = Array.from(e.dataTransfer.files).filter((f) =>
-            f.type.startsWith("image/"),
-          );
-          if (fs.length) onPick(fs);
-        }}
-        data-dragover={isDragOver || undefined}
-      >
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          onChange={(e) => {
-            const fs = Array.from(e.target.files ?? []);
-            if (fs.length) onPick(fs);
-            e.currentTarget.value = "";
-          }}
-        />
-        <div className={styles.dzPile}>
-          <SampleImg aspect="3/4" w="120px" rotated={-7} />
-          <SampleImg aspect="3/4" w="120px" rotated={3} />
-          <SampleImg aspect="3/4" w="120px" rotated={-2} />
-        </div>
-        <h2>여기로 이미지를 끌어다 놓으세요</h2>
-        <p>
-          또는{" "}
-          <button
-            className={styles.dzLink}
-            onClick={(e) => {
-              e.stopPropagation();
-              inputRef.current?.click();
-            }}
-            type="button"
-          >
-            파일 선택
-          </button>{" "}
-          · 클립보드 붙여넣기 (⌘V) 도 지원해요
-        </p>
-
-        <div className={styles.dzFormats}>
-          <span>JPG</span>
-          <span>PNG</span>
-          <span>WebP</span>
-          <span>GIF</span>
-        </div>
-
-        <div className={styles.dzTips}>
-          <div className={styles.tip}>
-            <b>1.</b>
-            <span>여러 이미지를 한꺼번에 끌어다 놓아요</span>
-          </div>
-          <div className={styles.tip}>
-            <b>2.</b>
-            <span>드래그로 순서를 바꿀 수 있어요</span>
-          </div>
-          <div className={styles.tip}>
-            <b>3.</b>
-            <span>용지 크기(A4 / Letter / 원본) 선택 후 내보내기</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function PdfCanvasPage() {
   const [files, setFiles] = useState<File[]>([]);
-  return files.length > 0 ? (
-    <PdfEditor initialFiles={files} onClear={() => setFiles([])} />
-  ) : (
-    <PdfEmpty onPick={setFiles} />
+  const [isDragOver, setDragOver] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+  const pick = useCallback((selection: FileList) => {
+    if (!selection.length) return;
+    const images = Array.from(selection).filter((file) => file.type.startsWith("image/"));
+    setInvalid(!images.length);
+    if (images.length) setFiles(pdf ? images : images.slice(0, 1));
+  }, [pdf]);
+
+  useEffect(() => {
+    if (files.length) return;
+    const onPaste = (event: ClipboardEvent) => {
+      if (event.clipboardData) pick(event.clipboardData.files);
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [files, pick]);
+
+  const clear = () => setFiles([]);
+  if (files.length) {
+    return (
+      <Suspense fallback={
+        <EmptyState
+          role="status"
+          title="편집기를 불러오고 있어요"
+          action={<Button onClick={clear}>선택 취소</Button>}
+        />
+      }>
+        {pdf
+          ? <PdfEditor initialFiles={files} onClear={clear} />
+          : <CropEditor file={files[0]} onClear={clear} />}
+      </Suspense>
+    );
+  }
+
+  const tips = pdf
+    ? ["여러 이미지를 한꺼번에 끌어다 놓아요", "페이지 순서를 바꿀 수 있어요", "용지 크기를 선택한 후 내보내요"]
+    : ["드래그로 자를 영역을 선택해요", "원하는 비율을 골라 정렬해요", "원하는 포맷·크기로 내보내요"];
+
+  return (
+    <div className={styles.toolPage}>
+      <PageHeader
+        className={styles.head}
+        title={pdf ? "이미지를 PDF로" : "이미지 자르기"}
+        sub={`JPG · PNG · WebP · GIF 지원 · ${pdf ? "여러 장 한꺼번에" : "한 번에 한 장씩"}`}
+      />
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        multiple={pdf}
+        hidden
+        onChange={({ currentTarget }) => {
+          if (currentTarget.files) pick(currentTarget.files);
+          currentTarget.value = "";
+        }}
+      />
+      {invalid && <p role="alert" className={styles.error}>이미지 파일을 선택해 주세요.</p>}
+      {/* 영역 클릭은 마우스 편의 — 키보드 접근은 내부 '파일 선택' 버튼이 담당 */}
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events */}
+      <div
+        className={styles.dropzone}
+        onClick={() => inputRef.current?.click()}
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (!isDragOver) setDragOver(true);
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragOver(false);
+          pick(e.dataTransfer.files);
+        }}
+        data-dragover={isDragOver || undefined}
+      >
+        <div className={styles.dzPile}>
+          {pdf ? [-7, 3, -2].map((angle) => (
+            <SampleImg key={angle} aspect="3/4" w="120px" rotated={angle} />
+          )) : <SampleImg aspect="4/3" w="160px" rotated={-3} />}
+        </div>
+        <h2>여기로 이미지를 끌어다 놓으세요</h2>
+        <p>
+          또는{" "}
+          <button
+            className={styles.dzLink}
+            onClick={(e) => {
+              e.stopPropagation();
+              inputRef.current?.click();
+            }}
+            type="button"
+          >
+            파일 선택
+          </button>{" "}
+          · 클립보드 붙여넣기 (Ctrl/⌘ + V)도 지원해요
+        </p>
+
+        <div className={styles.dzFormats}>
+          <span>JPG</span>
+          <span>PNG</span>
+          <span>WebP</span>
+          <span>GIF</span>
+        </div>
+
+        <div className={styles.dzTips}>
+          {tips.map((tip, index) => (
+            <div key={tip} className={styles.tip}>
+              <b>{index + 1}.</b>
+              <span>{tip}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 
-export { CropCanvasPage, PdfCanvasPage };
+export function CropCanvasPage() {
+  return <ImageToolPage pdf={false} />;
+}
+
+export function PdfCanvasPage() {
+  return <ImageToolPage pdf />;
+}

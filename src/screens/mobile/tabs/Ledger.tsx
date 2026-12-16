@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
-import { DOW, MONTHS } from "@/lib/date";
+import { DOW, MONTHS, toLocalYmd } from "@/lib/date";
 import {
   useTransactions,
-  groupByDay,
   inferIcon,
   currentMonthSummary,
   monthlyTotals,
@@ -10,21 +9,23 @@ import {
 } from "@/data/transactions";
 import { TRANSACTION_CATEGORIES } from "@/lib/categories";
 import { Icon } from "@/components/Icon";
-import { Amount, Badge, Button, Card, Chip, EmptyState } from "@/components/ui";
+import { Amount, Badge, Button, Card, Chip } from "@/components/ui";
+import { MobileListState } from "@/screens/mobile/shared/MobileScreenState";
 import { SwipeRow } from "@/screens/mobile/shared/SwipeRow";
-import { showSaveError, showToast } from "@/screens/mobile/shared/Toast";
+import { showToast } from "@/screens/mobile/shared/Toast";
 import { paydayBadge, type MonthBudget } from "@/screens/mobile/shared/budget";
 import type { Txn, TxnType } from "@/types";
+import {
+  groupLedgerHistory,
+  ledgerFilterCounts,
+  ledgerHistoryPage,
+  type LedgerScope,
+} from "./ledgerHistory";
 import styles from "./Ledger.module.css";
 
 // 분류 색은 데이터(카테고리 팔레트)라 인라인 동적 값으로 쓴다.
 const catColor = (c: string): string =>
   (TRANSACTION_CATEGORIES as Record<string, string>)[c] ?? "var(--line-strong)";
-
-type Scope = "all" | "out" | "in" | "sub" | "uncat";
-
-/** 처음 보여 줄 날 수, "더 보기" 한 번에 늘어나는 날 수 */
-const DAY_PAGE = 10;
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -36,11 +37,11 @@ export interface MobileLedgerProps {
 
 /** 모바일 거래 탭 — 이번 달 요약 · 월별 흐름 · 분류 분석 · 날짜별 내역. */
 export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps) => {
-  const [scope, setScope] = useState<Scope>("all");
-  const [dayLimit, setDayLimit] = useState(DAY_PAGE);
-  const { all: ledgerTxns, remove: removeTxn } = useTransactions();
+  const [scope, setScope] = useState<LedgerScope>("all");
+  const [page, setPage] = useState(1);
+  const { all: ledgerTxns, status, remove: removeTxn } = useTransactions();
   const deleteTxn = (t: Txn) =>
-    removeTxn(t.id).then(() => showToast("거래를 삭제했어요"), showSaveError);
+    removeTxn(t.id).then(() => showToast("거래를 삭제했어요"));
 
   const hero = useMemo(() => {
     const now = new Date();
@@ -95,50 +96,23 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
   const r = 42;
   const C = 2 * Math.PI * r;
 
-  const counts = useMemo(
-    () => ({
-      all: ledgerTxns.length,
-      out: ledgerTxns.filter((t) => t.type === "out").length,
-      in: ledgerTxns.filter((t) => t.type === "in").length,
-      sub: ledgerTxns.filter((t) => t.cat === "구독").length,
-      uncat: ledgerTxns.filter((t) => !t.cat || t.cat === "기타").length,
-    }),
-    [ledgerTxns],
-  );
-
-  // 날짜별 거래 — scope 필터, 최근순. dayLimit 일까지만 그리고 "더 보기"로 늘린다.
-  const { days, totalDays } = useMemo(() => {
-    const scoped = ledgerTxns.filter((t) => {
-      if (scope === "out") return t.type === "out";
-      if (scope === "in") return t.type === "in";
-      if (scope === "sub") return t.cat === "구독";
-      if (scope === "uncat") return !t.cat || t.cat === "기타";
-      return true;
+  const counts = useMemo(() => ledgerFilterCounts(ledgerTxns), [ledgerTxns]);
+  const history = useMemo(() => groupLedgerHistory(ledgerTxns, scope), [ledgerTxns, scope]);
+  const todayKey = toLocalYmd(new Date());
+  const { days, hasMore } = useMemo(() => {
+    const visible = ledgerHistoryPage(history, page);
+    const days = visible.days.map((day) => {
+      const date = new Date(`${day.date}T00:00:00`);
+      return {
+        ...day,
+        label: `${date.getMonth() + 1}월 ${date.getDate()}일`,
+        weekday: (day.date === todayKey ? "오늘 · " : "") + DOW[date.getDay()],
+      };
     });
-    const d = new Date();
-    const todayKey = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-    const out: {
-      key: string;
-      date: string;
-      dow: string;
-      total: number;
-      items: Txn[];
-    }[] = [];
-    const grouped = [...groupByDay(scoped)];
-    for (const [date, items] of grouped.slice(0, dayLimit)) {
-      const dt = new Date(`${date}T00:00:00`);
-      out.push({
-        key: date,
-        date: `${dt.getMonth() + 1}월 ${dt.getDate()}일`,
-        dow: (date === todayKey ? "오늘 · " : "") + DOW[dt.getDay()],
-        total: items.reduce((a, t) => a + t.amount, 0),
-        items: [...items],
-      });
-    }
-    return { days: out, totalDays: grouped.length };
-  }, [ledgerTxns, scope, dayLimit]);
+    return { days, hasMore: visible.hasMore };
+  }, [history, page, todayKey]);
 
-  const chips: [Scope, string, number][] = [
+  const chips: [LedgerScope, string, number][] = [
     ["all", "전체", counts.all],
     ["out", "지출", counts.out],
     ["in", "수입", counts.in],
@@ -310,7 +284,7 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
               selected={scope === key}
               onClick={() => {
                 setScope(key);
-                setDayLimit(DAY_PAGE);
+                setPage(1);
               }}
             >
               {label}
@@ -319,28 +293,30 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
           ))}
         </div>
 
-        {days.length === 0 &&
-          (ledgerTxns.length === 0 ? (
-            <EmptyState
-              compact
-              title="아직 기록한 거래가 없어요"
-              description="＋ 버튼으로 '점심 9500'처럼 한 줄로 적어 보세요."
-              action={
+        {days.length === 0 && (
+          <MobileListState
+            compact
+            status={status}
+            loading="거래를 불러오고 있어요…"
+            error="거래를 불러오지 못했어요"
+            empty={ledgerTxns.length === 0 ? {
+              title: "아직 기록한 거래가 없어요",
+              description: "＋ 버튼으로 '점심 9500'처럼 한 줄로 적어 보세요.",
+              action: (
                 <Button variant="primary" size="md" onClick={() => onAddTxn("out")}>
                   기록하기
                 </Button>
-              }
-            />
-          ) : (
-            <EmptyState compact title="해당 조건의 거래가 없어요" />
-          ))}
+              ),
+            } : { title: "해당 조건의 거래가 없어요" }}
+          />
+        )}
 
         {days.map((d) => (
-          <div key={d.key} className={styles.day}>
+          <div key={d.date} className={styles.day}>
             <div className={styles.dayHead}>
               <span className={styles.dayDate}>
-                {d.date}
-                <small>{d.dow}</small>
+                {d.label}
+                <small>{d.weekday}</small>
               </span>
               <Amount value={d.total} signed className={styles.dayTotal} />
             </div>
@@ -359,7 +335,7 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
                       label: "삭제",
                       color: "delete",
                       icon: "trash",
-                      onClick: () => void deleteTxn(t),
+                      onClick: () => deleteTxn(t),
                     },
                   ]}
                 >
@@ -389,8 +365,8 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
           </div>
         ))}
 
-        {totalDays > days.length && (
-          <Button block size="md" onClick={() => setDayLimit((n) => n + DAY_PAGE)}>
+        {hasMore && (
+          <Button block size="md" onClick={() => setPage((current) => current + 1)}>
             지난 기록 더 보기
           </Button>
         )}

@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Button, Field } from "@/components/ui";
 import styles from "@/screens/settings/SettingsPage.module.css";
 import { SettingRow } from "@/screens/settings/SettingRow";
 import { ToggleSwitch } from "@/screens/settings/ToggleSwitch";
@@ -17,6 +19,22 @@ export interface LedgerSettingsSectionProps {
 export const LedgerSettingsSection = ({ tweaks, setTweak }: LedgerSettingsSectionProps) => {
   const paydayType = tweaks.paydayType ?? "";
   const payday = tweaks.payday ?? DEFAULT_PAYDAY;
+  const [draft, setDraft] = useState<string | null>(null);
+  const [paydayError, setPaydayError] = useState("");
+
+  const commitPayday = () => {
+    if (draft === null) return;
+    const value = draft.trim();
+    const day = Number(value);
+    if (!/^\d{1,2}$/.test(value) || day < 1 || day > 31) {
+      setPaydayError("1일부터 31일 사이의 날짜를 입력해 주세요.");
+      return;
+    }
+    if (day !== payday) setTweak("payday", day);
+    setDraft(null);
+    setPaydayError("");
+  };
+
   return (
     <>
       <div className={styles.group}>
@@ -29,12 +47,14 @@ export const LedgerSettingsSection = ({ tweaks, setTweak }: LedgerSettingsSectio
             className={styles.setInput}
             aria-label="월급일"
             value={paydayType}
-            onChange={(e) =>
+            onChange={(e) => {
+              setDraft(null);
+              setPaydayError("");
               setTweak(
                 "paydayType",
                 e.target.value === "" ? undefined : (e.target.value as PaydayType),
-              )
-            }
+              );
+            }}
           >
             <option value="">급여 입금 기록으로 추정</option>
             <option value="fixed">매월 고정일</option>
@@ -44,21 +64,34 @@ export const LedgerSettingsSection = ({ tweaks, setTweak }: LedgerSettingsSectio
         </SettingRow>
         {paydayType === "fixed" && (
           <SettingRow label="고정 월급일" sub="그 달에 없는 날이면 말일로 계산해요">
-            <div className={styles.paydayPick}>
+            <Field
+              label="고정 월급일 (일)"
+              hideLabel
+              className={styles.paydayField}
+              trailing="일"
+              error={paydayError ? <span role="alert">{paydayError}</span> : undefined}
+            >
               <input
-                type="number"
-                min="1"
-                max="31"
-                aria-label="고정 월급일 (일)"
-                className={`${styles.setInput} ${styles.paydayInput}`}
-                value={payday}
+                type="text"
+                inputMode="numeric"
+                value={draft ?? String(payday)}
+                onBlur={commitPayday}
                 onChange={(e) => {
-                  const v = parseInt(e.target.value, 10);
-                  if (!isNaN(v) && v >= 1 && v <= 31) setTweak("payday", v);
+                  setDraft(e.target.value);
+                  setPaydayError("");
+                }}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing) return;
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    commitPayday();
+                  } else if (event.key === "Escape") {
+                    setDraft(null);
+                    setPaydayError("");
+                  }
                 }}
               />
-              <span className={styles.unit}>일</span>
-            </div>
+            </Field>
           </SettingRow>
         )}
         <SettingRow label="가계부 주기 시작일" sub="한 달 통계의 시작점" comingSoon>
@@ -115,9 +148,7 @@ export const LedgerSettingsSection = ({ tweaks, setTweak }: LedgerSettingsSectio
           <ToggleSwitch label="정기 결제 자동 등록" on={false} />
         </SettingRow>
         <SettingRow label="카테고리 관리" comingSoon>
-          <button type="button" className="timer-btn">
-            편집
-          </button>
+          <Button size="sm">편집</Button>
         </SettingRow>
       </div>
     </>

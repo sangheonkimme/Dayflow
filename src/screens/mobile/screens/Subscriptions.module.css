@@ -6,7 +6,6 @@
   gap: var(--space-4);
   padding-bottom: var(--space-4);
 }
-
 .hero {
   padding: var(--space-4);
   border: 1px solid var(--line-strong);

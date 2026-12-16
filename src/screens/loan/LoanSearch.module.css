@@ -1,124 +1,34 @@
-/* ===== Loan Calculator =====
-   머리는 공용 PageHeader, 상환 방식은 공용 Segmented. 색은 토큰만 쓴다. */
-
-.head {
-  margin-bottom: var(--space-5);
-}
-
-.loanCard {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  padding: var(--space-5) var(--space-6);
-}
-.loanCardGap {
-  margin-top: 18px;
-}
-.loanH3 {
-  margin: 0 0 var(--space-4);
-  font-size: var(--text-md);
-  font-weight: var(--weight-bold);
-  color: var(--ink);
-}
-
-.loanGrid2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-bottom: 14px;
-}
-.loanGrid3 {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 14px;
-  margin-bottom: 14px;
-}
-
-.loanField {
+.page {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-5);
+  min-width: 0;
 }
-.loanField label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-2);
+
+.loanGrid2,
+.loanGrid3 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.loanGrid3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .loanHint {
   font-size: var(--text-xs);
   color: var(--ink-3);
-  margin-top: 2px;
 }
 
-.loanInputWrap {
-  position: relative;
-  display: flex;
-  align-items: center;
+.stepInput {
+  appearance: textfield;
+  text-align: center;
 }
-.loanInputWrap input {
-  width: 100%;
-  height: 42px;
-  padding: 0 36px 0 14px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  border-radius: var(--radius-md);
-  font-family: inherit;
-  font-size: var(--text-base);
-  font-weight: var(--weight-semibold);
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
-.loanInputWrap input:focus-visible {
-  border-color: var(--ink);
-  outline: 2px solid var(--ink);
-  outline-offset: 1px;
-}
-.loanInputWrap input[type="number"] {
-  -moz-appearance: textfield;
-}
-.loanInputWrap input[type="number"]::-webkit-outer-spin-button,
-.loanInputWrap input[type="number"]::-webkit-inner-spin-button {
+.stepInput::-webkit-outer-spin-button,
+.stepInput::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
-}
-.loanSuffix {
-  position: absolute;
-  right: 12px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-2);
-  pointer-events: none;
-}
-.loanSpinner {
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.loanSpinner button {
-  width: 18px;
-  height: 14px;
-  background: transparent;
-  border: none;
-  font-size: 8px; /* ▲▼ 글리프 크기 */
-  color: var(--ink-3);
-  cursor: pointer;
-  padding: 0;
-  line-height: 1;
-}
-.loanSpinner button:hover:not(:disabled) {
-  color: var(--ink);
-}
-.loanSpinner button:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-.loanSpinner button:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 1px;
 }
 
 .loanTypeTabs {
@@ -128,29 +38,29 @@
 /* ==== Summary ==== */
 .loanSummaryGrid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-  margin-bottom: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
 }
 .loanStat {
+  overflow-wrap: anywhere;
   background: var(--sunken);
   border: 1px solid transparent;
-  border-radius: 10px;
-  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
 }
 .lsLbl {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
   color: var(--ink-2);
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 .lsVal {
-  font-family: var(--mono);
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-xl);
   color: var(--ink);
-  margin-bottom: 6px;
+  margin-bottom: var(--space-2);
 }
 .lsSub {
   font-size: var(--text-xs);
@@ -161,21 +71,11 @@
 .loanChips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-.loanChip {
-  padding: 4px 10px;
-  background: var(--sunken);
-  border: 1px solid var(--line);
-  border-radius: 99px;
-  font-family: var(--mono);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--ink-2);
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
 }
 .loanDisclaimer {
-  margin: 6px 0 0;
+  margin: var(--space-2) 0 0;
   font-size: var(--text-xs);
   color: var(--ink-3);
 }
@@ -184,16 +84,14 @@
 .loanScheduleHead {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
 }
-.loanEmpty {
-  margin: 0;
-  padding: var(--space-5) 0;
-  text-align: center;
-  font-size: var(--text-sm);
-  color: var(--ink-3);
+.loanTableWrap:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .loanTableWrap {
@@ -203,38 +101,37 @@
 .loanTable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  white-space: nowrap;
+  font-size: var(--text-sm);
 }
 .loanTable thead th {
   text-align: left;
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-3);
-  padding: 10px 12px;
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--line);
   background: var(--sunken);
 }
 .loanTable tbody td {
-  padding: 10px 12px;
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px dashed var(--line);
 }
 .loanTable tbody tr:hover {
   background: var(--sunken);
 }
 .loanNo {
-  font-family: var(--mono);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   color: var(--ink-2);
 }
 .loanNum {
-  font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--text-sm);
   text-align: left;
 }
 .loanNum b {
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 .loanNum.loanNumOrange {
   color: var(--alert);
@@ -243,24 +140,25 @@
   color: var(--ink-3);
 }
 
-@media (max-width: 900px) {
-  .loanGrid2,
-  .loanGrid3 {
-    grid-template-columns: 1fr;
-  }
+@container (width < 920px) {
   .loanSummaryGrid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .lsVal {
-    font-size: 18px;
+    font-size: var(--text-lg);
   }
 }
-@media (max-width: 640px) {
+@container (width < 680px) {
+  .loanGrid3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (width < 520px) {
+  .loanGrid2,
   .loanSummaryGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.loanPartners {
-  margin-top: 18px;
+  .loanTypeTabs[role="group"] {
+    grid-auto-flow: row;
+  }
 }

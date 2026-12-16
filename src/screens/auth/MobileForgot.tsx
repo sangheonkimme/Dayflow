@@ -1,8 +1,8 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { AUTH_TEXT } from "@/screens/auth/authText";
 import { EyeIcon } from "@/screens/auth/EyeIcon";
-import { Field } from "@/screens/auth/Field";
-import { Btn } from "@/screens/auth/Btn";
+import { AuthField } from "@/screens/auth/AuthField";
+import { Button } from "@/components/ui";
 import { PasswordStrength } from "@/screens/auth/PasswordStrength";
 import type { ForgotScreenProps } from "@/screens/auth/PcForgot";
 import {
@@ -22,11 +22,11 @@ export const ForgotScreen = (props: ForgotScreenProps) =>
 
 const YELLOW = "#ffd84d";
 
-const palette = (dark: boolean) => ({
-  ink: dark ? "#fff" : "#1a1814",
-  mute: dark ? "rgba(255,255,255,0.6)" : "rgba(26,24,20,0.6)",
-  bg: dark ? "#0e0d0a" : "#faf7f0",
-});
+const palette = {
+  ink: "var(--ink)",
+  mute: "var(--ink-2)",
+  bg: "var(--paper)",
+};
 
 const titleStyle = {
   fontSize: 26,
@@ -41,13 +41,13 @@ function MobileRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProp
   const t = AUTH_TEXT[lang];
   const req = usePasswordResetRequest();
   const callbackError = useCallbackError();
-  const { ink, mute } = palette(dark);
+  const { ink, mute } = palette;
   const errorMsg =
     req.error ?? (callbackError ? t.forgotCallbackErrors[callbackError] : null);
   const step = req.sentTo ? 1 : 0;
 
   const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void req.send();
     }
@@ -63,14 +63,14 @@ function MobileRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProp
       {step === 0 ? (
         <>
           <div style={{ marginTop: 20 }}>
-            <IconTile dark={dark} glyph="🔑" />
-            <StepLabel dark={dark}>{t.fpStep} 1/3</StepLabel>
+            <IconTile glyph="🔑" />
+            <StepLabel>{t.fpStep} 1/3</StepLabel>
             <h1 style={titleStyle}>{t.fpTitle}</h1>
             <p style={{ fontSize: 13, color: mute, margin: 0, lineHeight: 1.5 }}>
               {t.fpSub}
             </p>
           </div>
-          <Field
+          <AuthField
             label={t.email}
             type="email"
             name="email"
@@ -80,12 +80,11 @@ function MobileRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProp
             onChange={(e) => req.setEmail(e.target.value)}
             onKeyDown={onEnter}
             placeholder="you@example.com"
-            dark={dark}
           />
           {errorMsg && <ErrorText>{errorMsg}</ErrorText>}
-          <Btn kind="primary" dark={dark} disabled={!req.canSend} onClick={req.send}>
+          <Button block variant="primary" disabled={!req.canSend} onClick={req.send}>
             {req.sending ? t.fpSending : `${t.fpSend} →`}
-          </Btn>
+          </Button>
           <div style={{ textAlign: "center", marginTop: "auto", paddingTop: 8 }}>
             <TextButton color={ink} onClick={() => onSwitch?.("login")}>
               ← {t.fpBackToLogin}
@@ -119,7 +118,7 @@ function MobileRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProp
             >
               📬
             </div>
-            <StepLabel dark={dark}>{t.fpStep} 2/3</StepLabel>
+            <StepLabel>{t.fpStep} 2/3</StepLabel>
             <h1 style={titleStyle}>{t.fpSentTitle}</h1>
             <p
               style={{
@@ -158,9 +157,8 @@ function MobileRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProp
           {req.error && <ErrorText>{req.error}</ErrorText>}
           {req.notice && <NoticeText>{req.notice}</NoticeText>}
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <Btn
-              kind="ghost"
-              dark={dark}
+            <Button block
+              variant="secondary"
               onClick={req.resend}
               disabled={req.sending || req.resendRemaining > 0}
             >
@@ -169,7 +167,7 @@ function MobileRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProp
                 : req.resendRemaining > 0
                   ? t.resendIn(req.resendRemaining)
                   : t.fpResend}
-            </Btn>
+            </Button>
             <TextButton color={mute} onClick={req.changeEmail}>
               {t.fpChangeEmail}
             </TextButton>
@@ -197,14 +195,14 @@ function MobileRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProp
 }
 
 // ─────────── 새 비밀번호 → 완료 ───────────
-function MobileReset({ lang = "ko", dark = false, onSwitch, onDone }: ForgotScreenProps) {
+function MobileReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmail = null }: ForgotScreenProps) {
   const t = AUTH_TEXT[lang];
-  const f = useNewPasswordForm();
+  const f = useNewPasswordForm(recoveryEmail);
   const [showPwd, setShowPwd] = useState(false);
-  const { ink, mute } = palette(dark);
+  const { ink, mute } = palette;
 
   const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void f.submit();
     }
@@ -217,32 +215,26 @@ function MobileReset({ lang = "ko", dark = false, onSwitch, onDone }: ForgotScre
       backLabel={t.fpBackToLogin}
       onBack={f.phase === "invalid" ? () => onSwitch?.("login") : undefined}
     >
-      {f.phase === "checking" && (
-        <p role="status" style={{ fontSize: 14, color: mute, textAlign: "center", marginTop: 40 }}>
-          {t.fpChecking}
-        </p>
-      )}
-
       {f.phase === "invalid" && (
         <>
           <div style={{ marginTop: 12 }}>
-            <IconTile dark={dark} glyph="⏳" />
+            <IconTile glyph="⏳" />
             <h1 style={titleStyle}>{t.fpInvalidTitle}</h1>
             <p style={{ fontSize: 13, color: mute, margin: 0, lineHeight: 1.5 }}>
               {t.fpInvalidSub}
             </p>
           </div>
-          <Btn kind="primary" dark={dark} onClick={() => onSwitch?.("forgot")}>
+          <Button block variant="primary" onClick={() => onSwitch?.("forgot")}>
             {t.fpRequestAgain} →
-          </Btn>
+          </Button>
         </>
       )}
 
       {f.phase === "form" && (
         <>
           <div style={{ marginTop: 12 }}>
-            <IconTile dark={dark} glyph="🔒" inverted />
-            <StepLabel dark={dark}>{t.fpStep} 3/3</StepLabel>
+            <IconTile glyph="🔒" inverted />
+            <StepLabel>{t.fpStep} 3/3</StepLabel>
             <h1 style={titleStyle}>{t.fpResetTitle}</h1>
             <p style={{ fontSize: 13, color: mute, margin: 0, lineHeight: 1.5 }}>
               {t.fpResetSub}
@@ -259,7 +251,7 @@ function MobileReset({ lang = "ko", dark = false, onSwitch, onDone }: ForgotScre
               hidden
             />
             <div>
-              <Field
+              <AuthField
                 label={t.fpNewPwd}
                 type={showPwd ? "text" : "password"}
                 name="new-password"
@@ -269,19 +261,17 @@ function MobileReset({ lang = "ko", dark = false, onSwitch, onDone }: ForgotScre
                 onKeyDown={onEnter}
                 placeholder={t.pwdPlaceholder}
                 hint={f.tooShort ? t.pwdTooShort : null}
-                dark={dark}
                 rightSlot={
                   <EyeIcon
                     on={showPwd}
-                    dark={dark}
                     onToggle={() => setShowPwd((s) => !s)}
                     label={showPwd ? t.hidePwd : t.showPwd}
                   />
                 }
               />
-              <PasswordStrength pwd={f.pwd} dark={dark} t={t} />
+              <PasswordStrength pwd={f.pwd} t={t} />
             </div>
-            <Field
+            <AuthField
               label={t.fpNewPwd2}
               type={showPwd ? "text" : "password"}
               name="confirm-password"
@@ -289,7 +279,6 @@ function MobileReset({ lang = "ko", dark = false, onSwitch, onDone }: ForgotScre
               value={f.pwd2}
               onChange={(e) => f.setPwd2(e.target.value)}
               onKeyDown={onEnter}
-              dark={dark}
               error={f.mismatch ? t.fpEmailNotMatch : null}
             />
           </div>
@@ -309,9 +298,9 @@ function MobileReset({ lang = "ko", dark = false, onSwitch, onDone }: ForgotScre
             {t.fpSecurityTip}
           </div>
           {f.error && <ErrorText>{f.error}</ErrorText>}
-          <Btn kind="primary" dark={dark} disabled={!f.canSubmit} onClick={f.submit}>
+          <Button block variant="primary" disabled={!f.canSubmit} onClick={f.submit}>
             {f.saving ? t.fpResetting : t.fpReset}
-          </Btn>
+          </Button>
         </>
       )}
 
@@ -360,9 +349,9 @@ function MobileReset({ lang = "ko", dark = false, onSwitch, onDone }: ForgotScre
             {t.fpResetDoneSub}
           </p>
           <div style={{ width: "100%" }}>
-            <Btn kind="primary" dark={dark} onClick={onDone}>
+            <Button block variant="primary" onClick={onDone}>
               {t.fpGoDashboard} →
-            </Btn>
+            </Button>
           </div>
         </div>
       )}
@@ -386,7 +375,7 @@ function Frame({
   onBack?: () => void;
   children: ReactNode;
 }) {
-  const { ink, bg } = palette(dark);
+  const { ink, bg } = palette;
   return (
     <div
       style={{
@@ -450,7 +439,7 @@ function Frame({
 }
 
 function Progress({ dark, step }: { dark: boolean; step: number }) {
-  const { ink } = palette(dark);
+  const { ink } = palette;
   return (
     <div style={{ display: "flex", gap: 6 }} aria-hidden="true">
       {[0, 1, 2].map((i) => {
@@ -478,8 +467,8 @@ function Progress({ dark, step }: { dark: boolean; step: number }) {
   );
 }
 
-function IconTile({ dark, glyph, inverted }: { dark: boolean; glyph: string; inverted?: boolean }) {
-  const { ink } = palette(dark);
+function IconTile({ glyph, inverted }: { glyph: string; inverted?: boolean }) {
+  const { ink } = palette;
   return (
     <div
       aria-hidden="true"
@@ -499,8 +488,8 @@ function IconTile({ dark, glyph, inverted }: { dark: boolean; glyph: string; inv
   );
 }
 
-function StepLabel({ dark, children }: { dark: boolean; children: ReactNode }) {
-  const { mute } = palette(dark);
+function StepLabel({ children }: { children: ReactNode }) {
+  const { mute } = palette;
   return (
     <div
       style={{
@@ -550,7 +539,7 @@ function ErrorText({ children }: { children: ReactNode }) {
   return (
     <div
       role="alert"
-      style={{ fontSize: 12, color: "#dc4c3e", textAlign: "center", lineHeight: 1.5 }}
+      style={{ fontSize: 12, color: "var(--alert)", textAlign: "center", lineHeight: 1.5 }}
     >
       {children}
     </div>
@@ -561,7 +550,7 @@ function NoticeText({ children }: { children: ReactNode }) {
   return (
     <div
       role="status"
-      style={{ fontSize: 12, color: "#4a8d5a", textAlign: "center", lineHeight: 1.5 }}
+      style={{ fontSize: 12, color: "var(--success)", textAlign: "center", lineHeight: 1.5 }}
     >
       {children}
     </div>

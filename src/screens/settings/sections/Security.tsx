@@ -1,15 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import styles from "@/screens/settings/SettingsPage.module.css";
 import { SettingRow } from "@/screens/settings/SettingRow";
 import { ToggleSwitch } from "@/screens/settings/ToggleSwitch";
 import { useAuth } from "@/data/auth";
+import { Button, Field } from "@/components/ui";
+import { MIN_PASSWORD_LENGTH } from "@/screens/auth/useAuthForms";
 import {
   formatProviderLabel,
   providerAccountUrl,
   useAuthMethods,
 } from "@/lib/auth/hasPassword";
+
+type PasswordField = "current" | "new" | "confirm";
 
 /**
  * 보안 설정 — 앱 잠금(예정) + 비밀번호 변경.
@@ -26,7 +30,12 @@ export const SecuritySection = () => {
   const [pw, setPw] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<{
+    ok: boolean;
+    text: string;
+    field?: PasswordField;
+  } | null>(null);
+  const pending = useRef(false);
 
   const authed = status === "authed";
   // 조회 전에는 기존 동작(비번 유저)을 가정 — 폼이 깜빡였다 잠기지 않도록.
@@ -37,33 +46,51 @@ export const SecuritySection = () => {
   const linkProvider = providers.find((p) => providerAccountUrl(p));
   const accountUrl = linkProvider ? providerAccountUrl(linkProvider) : null;
   const linkLabel = linkProvider ? formatProviderLabel(linkProvider) : "";
-  const formDisabled = !authed || busy || oauthOnly;
+  const formDisabled = !authed || busy || methodsLoading || oauthOnly;
+  const canSubmit = !formDisabled && current.length > 0 && pw.length > 0 && confirm.length > 0;
 
   const submit = async () => {
+    if (!canSubmit || pending.current) return;
     setMsg(null);
+    if (pw.length < MIN_PASSWORD_LENGTH) {
+      setMsg({
+        ok: false,
+        field: "new",
+        text: `새 비밀번호는 ${MIN_PASSWORD_LENGTH}자 이상으로 적어 주세요.`,
+      });
+      return;
+    }
     if (pw !== confirm) {
-      setMsg({ ok: false, text: "두 비밀번호가 일치하지 않아요." });
+      setMsg({ ok: false, field: "confirm", text: "두 비밀번호가 일치하지 않아요." });
       return;
     }
+    pending.current = true;
     setBusy(true);
-    // 현재 비밀번호로 본인 재인증 후 변경 진행.
-    const reauth = await reauthenticate(current);
-    if (!reauth.ok) {
-      setBusy(false);
-      setMsg({ ok: false, text: reauth.message ?? "현재 비밀번호를 확인해주세요." });
-      return;
-    }
-    const res = await updatePassword(pw);
-    setBusy(false);
-    if (res.ok) {
+    try {
+      const reauth = await reauthenticate(current);
+      if (!reauth.ok) {
+        setMsg({ ok: false, field: "current", text: reauth.message ?? "현재 비밀번호를 확인해 주세요." });
+        return;
+      }
+      const res = await updatePassword(pw);
+      if (!res.ok) {
+        setMsg({ ok: false, text: res.message ?? "변경에 실패했어요." });
+        return;
+      }
       setCurrent("");
       setPw("");
       setConfirm("");
       setMsg({ ok: true, text: "비밀번호가 변경되었어요." });
-    } else {
-      setMsg({ ok: false, text: res.message ?? "변경에 실패했어요." });
+    } catch {
+      setMsg({ ok: false, text: "비밀번호를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요." });
+    } finally {
+      pending.current = false;
+      setBusy(false);
     }
   };
+
+  const fieldError = (field: PasswordField) =>
+    msg?.field === field ? <span role="alert">{msg.text}</span> : undefined;
 
   return (
     <>
@@ -105,70 +132,59 @@ export const SecuritySection = () => {
             )}
           </p>
         )}
-        <div className={styles.pwForm}>
-          <div className="field">
-            <label htmlFor="sec-current-pw">현재 비밀번호</label>
+        <form className={styles.pwForm} aria-busy={busy || methodsLoading} onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}>
+          <Field label="현재 비밀번호" error={fieldError("current")}>
             <input
-              id="sec-current-pw"
-              className={styles.setInput}
               type="password"
               value={current}
-              onChange={(e) => setCurrent(e.target.value)}
+              onChange={(e) => { setCurrent(e.target.value); setMsg(null); }}
               placeholder="변경 전 본인 확인"
               autoComplete="current-password"
               disabled={formDisabled}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="sec-new-pw">새 비밀번호</label>
+          </Field>
+          <Field label="새 비밀번호" error={fieldError("new")}>
             <input
-              id="sec-new-pw"
-              className={styles.setInput}
               type="password"
               value={pw}
-              onChange={(e) => setPw(e.target.value)}
-              placeholder="6자 이상"
+              onChange={(e) => { setPw(e.target.value); setMsg(null); }}
+              placeholder={`${MIN_PASSWORD_LENGTH}자 이상`}
               autoComplete="new-password"
               disabled={formDisabled}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="sec-confirm-pw">새 비밀번호 확인</label>
+          </Field>
+          <Field label="새 비밀번호 확인" error={fieldError("confirm")}>
             <input
-              id="sec-confirm-pw"
-              className={styles.setInput}
               type="password"
               value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
+              onChange={(e) => { setConfirm(e.target.value); setMsg(null); }}
               autoComplete="new-password"
               disabled={formDisabled}
             />
-          </div>
+          </Field>
           <div className={styles.pwActions}>
-            <button
-              type="button"
-              className="timer-btn primary"
-              onClick={submit}
-              disabled={
-                formDisabled || methodsLoading || !current || !pw || !confirm
-              }
-            >
+            <Button type="submit" variant="primary" disabled={!canSubmit}>
               {busy ? "변경 중…" : "비밀번호 변경"}
-            </button>
+            </Button>
             {!authed && (
               <small className={styles.status}>로그인 후 변경할 수 있어요.</small>
             )}
-            {msg && (
+            {authed && methodsLoading && (
+              <small className={styles.status} role="status">로그인 방법을 확인하고 있어요…</small>
+            )}
+            {msg && !msg.field && (
               <small
-                role="status"
-                aria-live="polite"
+                role={msg.ok ? "status" : "alert"}
                 className={msg.ok ? styles.status : `${styles.status} ${styles.error}`}
               >
                 {msg.text}
               </small>
             )}
           </div>
-        </div>
+        </form>
         <SettingRow label="생체 인증" sub="Face ID / 지문" comingSoon>
           <ToggleSwitch label="생체 인증" on={false} />
         </SettingRow>

@@ -1,8 +1,9 @@
 "use client";
-import { useState } from "react";
-import { Icon } from "@/components/Icon";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui";
-import { useCheckout } from "@/lib/payments/useCheckout";
+import { useAuth } from "@/data/auth";
+import { PLAN_ACCESS_MESSAGE } from "@/data/plan/types";
+import { usePlanCheckout } from "@/data/plan/useUserPlan";
 import {
   BILLING_LABEL,
   TRIAL_DAYS,
@@ -12,18 +13,10 @@ import {
   yearlySavingsLabel,
 } from "@/lib/payments/pricing";
 import type { CheckoutBilling } from "@/lib/payments/types";
+import { MobileScreenState } from "@/screens/mobile/shared/MobileScreenState";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
 import f from "./forms.module.css";
 import styles from "./UpgradeSheet.module.css";
-
-// Pro 업그레이드. 가격·체험 문구는 lib/payments/pricing 단일 소스, 결제는 useCheckout().start.
-// 혜택 문구는 PC 설정 > 계정 과 같은 세 가지만 적는다(없는 기능을 약속하지 않는다).
-
-const FEATURES: ReadonlyArray<{ icon: string; title: string; sub: string }> = [
-  { icon: "sparkle", title: "무제한 기록", sub: "거래 · 일정 · 메모를 한도 없이" },
-  { icon: "check", title: "광고 없는 화면", sub: "기록에만 집중할 수 있어요" },
-  { icon: "user", title: "우선 지원", sub: "문의에 먼저 답해 드려요" },
-];
 
 const PLANS: ReadonlyArray<{ id: CheckoutBilling; sub: string; best: boolean }> = [
   { id: "month", sub: billingCadenceLabel("month"), best: false },
@@ -37,15 +30,34 @@ export interface UpgradeSheetProps {
 
 export function UpgradeSheet({ open, onClose }: UpgradeSheetProps) {
   const [plan, setPlan] = useState<CheckoutBilling>("year");
-  const { busy, notice, start } = useCheckout();
+  const planName = useId();
+  const auth = useAuth();
+  const { access, retry, busy, notice, checkout } = usePlanCheckout(auth);
   const trial = TRIAL_DAYS > 0;
+  const close = () => { if (!busy) onClose(); };
+
+  if (access !== "free") {
+    return (
+      <Sheet
+        open={open}
+        onClose={close}
+        title="Dayflow Pro"
+        footer={access === "error" ? <Button onClick={retry}>다시 확인</Button> : undefined}
+      >
+        <MobileScreenState
+          compact
+          tone={access === "error" ? "error" : "status"}
+          title={PLAN_ACCESS_MESSAGE[access]}
+        />
+      </Sheet>
+    );
+  }
 
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={close}
       title="Dayflow Pro"
-      description="기록을 멈추지 않게 도와드릴게요"
       error={notice}
       footer={
         <Button
@@ -53,7 +65,7 @@ export function UpgradeSheet({ open, onClose }: UpgradeSheetProps) {
           size="lg"
           className={f.grow}
           disabled={busy}
-          onClick={() => void start(plan)}
+          onClick={() => checkout(plan)}
         >
           {busy
             ? "결제 화면으로 이동 중…"
@@ -63,37 +75,28 @@ export function UpgradeSheet({ open, onClose }: UpgradeSheetProps) {
         </Button>
       }
     >
-      <ul className={styles.features}>
-        {FEATURES.map((it) => (
-          <li key={it.title} className={styles.feature}>
-            <span className={styles.featureIco} aria-hidden="true">
-              <Icon name={it.icon} size={18} />
-            </span>
-            <span className={styles.featureText}>
-              <b>{it.title}</b>
-              <small>{it.sub}</small>
-            </span>
-          </li>
-        ))}
-      </ul>
-
       <div className={styles.plans} role="radiogroup" aria-label="결제 주기">
         {PLANS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            role="radio"
-            aria-checked={plan === p.id}
-            className={styles.plan}
-            onClick={() => setPlan(p.id)}
-          >
-            <span className={styles.planHead}>
-              {BILLING_LABEL[p.id]}
-              {p.best && <span className={styles.best}>추천</span>}
-            </span>
-            <span className={styles.planPrice}>{priceLabel(p.id)}</span>
-            <span className={styles.planSub}>{p.sub}</span>
-          </button>
+          <div key={p.id} className={styles.planOption}>
+            <input
+              id={`${planName}-${p.id}`}
+              className={styles.planRadio}
+              type="radio"
+              name={planName}
+              value={p.id}
+              checked={plan === p.id}
+              disabled={busy}
+              onChange={() => setPlan(p.id)}
+            />
+            <label htmlFor={`${planName}-${p.id}`} className={styles.plan}>
+              <span className={styles.planHead}>
+                {BILLING_LABEL[p.id]}
+                {p.best && <span className={styles.best}>추천</span>}
+              </span>
+              <span className={styles.planPrice}>{priceLabel(p.id)}</span>
+              <span className={styles.planSub}>{p.sub}</span>
+            </label>
+          </div>
         ))}
       </div>
 

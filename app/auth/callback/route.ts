@@ -4,75 +4,55 @@
 // - ?token_hash=&type=  메일 템플릿을 token_hash 형식으로 바꾼 경우. 브라우저와 무관하게 동작한다.
 // - ?error=&error_code= Supabase 가 링크를 거절한 경우 (만료·이미 사용).
 //
-// 성공하면 next(내부 경로만 허용)로, 실패하면 영어 원문 대신 사유 코드만 붙여
-// 재설정 흐름은 /forgot, 그 밖은 /login 으로 보낸다.
+// 성공하면 세션을 저장한 뒤 이동한다. 실패하면 재설정 흐름은 /forgot,
+// 그 밖은 /login 으로 보내고 화면용 사유 코드를 전달한다.
 
-import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { completeAuthCallback, RESET_PASSWORD_PATH } from "@/lib/auth/flow";
 import {
-  DEFAULT_AFTER_AUTH,
-  RESET_PASSWORD_PATH,
-  safeNextPath,
-  toAuthCallbackError,
-  type AuthCallbackError,
-} from "@/lib/auth/flow";
-
-const EMAIL_OTP_TYPES: ReadonlySet<string> = new Set<EmailOtpType>([
-  "signup",
-  "invite",
-  "magiclink",
-  "recovery",
-  "email_change",
-  "email",
-]);
-
-function isEmailOtpType(v: string | null): v is EmailOtpType {
-  return v !== null && EMAIL_OTP_TYPES.has(v);
-}
+  createRecoveryTicket,
+  readRecoveryRequestTicket,
+  recoveryCookieOptions,
+  recoveryRequestCookieOptions,
+  recoverySecret,
+  recoveryVerifierCookieName,
+  RECOVERY_COOKIE,
+  RECOVERY_REQUEST_COOKIE,
+} from "@/lib/auth/recovery";
 
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = new URL(request.url);
-  const code = searchParams.get("code");
-  const tokenHash = searchParams.get("token_hash");
-  const otpType = searchParams.get("type");
-  const next = safeNextPath(searchParams.get("next"), DEFAULT_AFTER_AUTH);
-  const isRecovery = next === RESET_PASSWORD_PATH || otpType === "recovery";
-
-  const fail = (reason: AuthCallbackError, detail?: string) => {
-    if (detail) console.error("[auth/callback]", reason, detail);
-    const to = new URL(isRecovery ? "/forgot" : "/login", origin);
-    to.searchParams.set("error", reason);
-    return NextResponse.redirect(to);
-  };
-
-  // Supabase 가 링크를 거절하고 돌려보낸 경우 (예: error_code=otp_expired).
-  const linkError = searchParams.get("error_code") ?? searchParams.get("error");
-  if (linkError && !code && !tokenHash) {
-    return fail(
-      toAuthCallbackError(linkError),
-      searchParams.get("error_description") ?? linkError,
-    );
+  const url = new URL(request.url);
+  const secure = url.protocol === "https:";
+  const secret = recoverySecret();
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const verifier = supabaseUrl
+    ? request.cookies.get(recoveryVerifierCookieName(supabaseUrl))?.value
+    : undefined;
+  const signedRequest = request.cookies.get(RECOVERY_REQUEST_COOKIE)?.value;
+  const recoveryRequest = readRecoveryRequestTicket(signedRequest, verifier, secret);
+  let recoveryTicket: string | null = null;
+  const destination = await completeAuthCallback(
+    url,
+    async () => (await createClient()).auth,
+    (accessToken, format) => {
+      if (!secret) return "recovery_unavailable";
+      if (format === "pkce" && !recoveryRequest) {
+        return "link_expired";
+      }
+      recoveryTicket = createRecoveryTicket(accessToken, secret);
+      return recoveryTicket ? null : "auth_failed";
+    },
+  );
+  if (recoveryRequest?.next && (destination.pathname === RESET_PASSWORD_PATH || destination.pathname === "/forgot")) {
+    destination.searchParams.set("next", recoveryRequest.next);
   }
-
-  if (!code && !tokenHash) return fail("auth_failed", "missing code");
-
-  const supabase = await createClient();
-
-  if (tokenHash && isEmailOtpType(otpType)) {
-    const { error } = await supabase.auth.verifyOtp({
-      type: otpType,
-      token_hash: tokenHash,
-    });
-    if (error) return fail(toAuthCallbackError(error.code), error.message);
-    const dest = otpType === "recovery" ? RESET_PASSWORD_PATH : next;
-    return NextResponse.redirect(new URL(dest, origin));
+  const response = NextResponse.redirect(destination);
+  if (recoveryTicket) {
+    response.cookies.set(RECOVERY_COOKIE, recoveryTicket, recoveryCookieOptions(secure));
+    if (signedRequest) {
+      response.cookies.set(RECOVERY_REQUEST_COOKIE, "", { ...recoveryRequestCookieOptions(secure), maxAge: 0 });
+    }
   }
-
-  if (!code) return fail("auth_failed", `unsupported otp type: ${otpType}`);
-
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
-  if (error) return fail(toAuthCallbackError(error.code), error.message);
-
-  return NextResponse.redirect(new URL(next, origin));
+  return response;
 }

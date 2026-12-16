@@ -1,0 +1,36 @@
+.credentials,
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.fields {
+  gap: var(--space-3);
+}
+.agreement {
+  padding: var(--space-3) var(--space-4);
+  background: var(--sunken);
+  border-radius: var(--radius-md);
+}
+.error {
+  color: var(--alert);
+  overflow-wrap: anywhere;
+  text-align: center;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+.separator {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  font-weight: var(--weight-semibold);
+}
+.separator::before,
+.separator::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}

@@ -6,16 +6,15 @@ import {
   useMemoFacets,
   useMemos,
 } from "@/data/memos";
-import { useStickyNotes, stickyDateLabel } from "@/data/sticky-notes";
+import { MAX_STICKIES, useStickyNotes, stickyDateLabel } from "@/data/sticky-notes";
 import { Icon } from "@/components/Icon";
-import { Button, Chip, EmptyState } from "@/components/ui";
+import { Button, Chip } from "@/components/ui";
+import { MobileListState } from "@/screens/mobile/shared/MobileScreenState";
 import type { MemoDoc, StickyNote } from "@/types";
 import styles from "./Memo.module.css";
 
 // 휴지통은 목록이 항상 비어 있어(useMemos 가 [] 반환) 모바일 칩에서 뺀다.
 const FOLDER_CHIPS = FOLDERS.filter((f) => f.id !== "trash");
-/** PC 홈 스티커 보드와 같은 한도 */
-const MAX_STICKIES = 3;
 
 export interface MobileMemoProps {
   /** 메모 항목을 눌렀을 때. 편집 화면(MemoEditor)은 MobileApp 이 붙인다. */
@@ -28,7 +27,7 @@ export interface MobileMemoProps {
 
 export const MobileMemo = ({ onOpenMemo, onNewMemo, onOpenSticky }: MobileMemoProps) => {
   const [folder, setFolder] = useState("all");
-  const { data: memos } = useMemos(folder);
+  const { data: memos, status } = useMemos(folder);
   const facets = useMemoFacets();
   const { data: stickies } = useStickyNotes();
 
@@ -108,9 +107,11 @@ export const MobileMemo = ({ onOpenMemo, onNewMemo, onOpenSticky }: MobileMemoPr
       </div>
 
       {sorted.length === 0 ? (
-        <EmptyState
-          title="메모가 없어요"
-          description="떠오른 생각을 바로 적어두세요."
+        <MobileListState
+          status={status}
+          loading="메모를 불러오고 있어요…"
+          error="메모를 불러오지 못했어요"
+          empty={{ title: "메모가 없어요", description: "떠오른 생각을 바로 적어두세요." }}
         />
       ) : (
         <ul className={styles.list}>

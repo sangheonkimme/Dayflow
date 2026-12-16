@@ -23,10 +23,10 @@ export default function ToolsLayout({
           <span className={styles.name}>Dayflow</span>
         </Link>
         <nav className={styles.nav}>
-          <Link href="/tools/crop" className={isCrop ? "on" : ""}>
+          <Link href="/tools/crop" aria-current={isCrop ? "page" : undefined}>
             이미지 자르기
           </Link>
-          <Link href="/tools/pdf" className={isPdf ? "on" : ""}>
+          <Link href="/tools/pdf" aria-current={isPdf ? "page" : undefined}>
             이미지 → PDF
           </Link>
         </nav>

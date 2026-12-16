@@ -12,7 +12,7 @@ import {
 import { DOW } from "@/lib/date";
 import { formatWon } from "@/lib/format";
 import {
-  billingMonth,
+  daysUntilBilling,
   formatBillingRule,
   formatStarted,
   monthlyTotal,
@@ -36,40 +36,6 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
 ];
 const WEEK_DAYS = 7;
 const SOON_DAYS = 3;
-const MS_DAY = 86_400_000;
-
-/** month0: 0~11 (넘치면 Date 가 다음 해로 넘긴다) */
-const daysIn = (year: number, month0: number) =>
-  new Date(year, month0 + 1, 0).getDate();
-
-/**
- * 오늘부터 다음 결제일까지 남은 날(오늘이면 0). 결제일을 모르면 null.
- * 결제일이 없는 달(예: 31일 결제인데 30일까지인 달)은 말일에 결제된다고 본다.
- */
-function daysUntilBilling(sub: Subscription, today: Date): number | null {
-  if (!sub.day) return null;
-  const y = today.getFullYear();
-  const m = today.getMonth();
-  const t = today.getDate();
-
-  if (sub.cycle === "년") {
-    const month = billingMonth(sub);
-    if (!month) return null;
-    const start = new Date(y, m, t).getTime();
-    const at = (year: number) =>
-      new Date(
-        year,
-        month - 1,
-        Math.min(sub.day as number, daysIn(year, month - 1)),
-      ).getTime();
-    const next = at(y) >= start ? at(y) : at(y + 1);
-    return Math.round((next - start) / MS_DAY);
-  }
-
-  const thisMonth = Math.min(sub.day, daysIn(y, m));
-  if (thisMonth >= t) return thisMonth - t;
-  return daysIn(y, m) - t + Math.min(sub.day, daysIn(y, m + 1));
-}
 
 function dueLabel(days: number): string {
   if (days === 0) return "오늘 결제";
@@ -100,8 +66,8 @@ function SubsPage() {
     0,
   );
   const nextUp = active
-    .filter((r) => r.due !== null)
-    .sort((a, b) => (a.due as number) - (b.due as number))[0];
+    .filter((row): row is { sub: Subscription; due: number } => row.due !== null)
+    .sort((a, b) => a.due - b.due)[0];
 
   const sorted = useMemo(() => {
     const far = Number.MAX_SAFE_INTEGER;
@@ -172,6 +138,7 @@ function SubsPage() {
       {status === "error" ? (
         <Card>
           <EmptyState
+            role="alert"
             title="구독을 불러오지 못했어요"
             description="잠시 후 새로고침해 주세요."
           />
@@ -179,7 +146,7 @@ function SubsPage() {
       ) : empty ? (
         <Card>
           {isLoading ? (
-            <p className={styles.loading}>불러오는 중이에요…</p>
+            <EmptyState compact role="status" title="불러오는 중이에요…" />
           ) : (
             <EmptyState
               title="아직 등록한 구독이 없어요"
@@ -265,7 +232,6 @@ function SubsPage() {
             <ul className={styles.list}>
               {sorted.map(({ sub, due }) => {
                 const paused = sub.status !== "active";
-                const soon = !paused && due !== null && due <= SOON_DAYS;
                 return (
                   <li key={sub.id}>
                     <button
@@ -287,9 +253,9 @@ function SubsPage() {
                         <span className={styles.rowName}>
                           {sub.name}
                           {paused && <Badge>일시정지</Badge>}
-                          {soon && (
+                          {!paused && due !== null && due <= SOON_DAYS && (
                             <Badge tone="highlight">
-                              {dueLabel(due as number)}
+                              {dueLabel(due)}
                             </Badge>
                           )}
                         </span>

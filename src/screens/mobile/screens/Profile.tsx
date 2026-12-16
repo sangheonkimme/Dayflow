@@ -1,18 +1,19 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
-import { IconButton } from "@/components/ui";
 import { useAuth } from "@/data/auth";
-import { useUserPlan } from "@/data/plan/useUserPlan";
+import { PLAN_ACCESS_MESSAGE } from "@/data/plan/types";
+import { usePlanAccess } from "@/data/plan/useUserPlan";
 import { useTransactions } from "@/data/transactions";
 import { pricePerPeriodLabel, TRIAL_DAYS } from "@/lib/payments/pricing";
+import { MobileScreenState } from "@/screens/mobile/shared/MobileScreenState";
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
 import { DeleteAccountModal } from "@/screens/settings/DeleteAccountModal";
 import {
   buildTransactionsCsv,
   exportFilename,
   triggerDownload,
-} from "@/screens/settings/exportData";
+} from "@/lib/exportData";
 import { useDataModeStore } from "@/store/dataMode";
 import styles from "./Profile.module.css";
 
@@ -34,13 +35,12 @@ export const ProfileScreen = ({
   onEditProfile,
   onChangePassword,
 }: ProfileScreenProps) => {
-  const { user, signOut } = useAuth();
-  const { isPro, isLoading: planLoading } = useUserPlan();
+  const auth = useAuth();
+  const { user, signOut } = auth;
+  const { access, liveAccount: hasLiveAccount, retry } = usePlanAccess(auth);
   const mode = useDataModeStore((s) => s.mode);
   const router = useRouter();
   const [deleteOpen, setDeleteOpen] = useState(false);
-  // 데모(시드) 모드에는 지울 계정이 없다.
-  const canDelete = !!user && mode !== "mock";
   const { all: txns } = useTransactions();
   const name = user?.displayName || user?.email?.split("@")[0] || "나";
   const email = user?.email ?? "";
@@ -84,15 +84,7 @@ export const ProfileScreen = ({
 
   return (
     <div>
-      <SubHeader
-        title="프로필"
-        onBack={onBack}
-        action={
-          <IconButton aria-label="이름 바꾸기" variant="ghost" onClick={onEditProfile}>
-            <Icon name="edit" size={18} />
-          </IconButton>
-        }
-      />
+      <SubHeader title="프로필" onBack={onBack} />
 
       <section className={styles.hero} aria-label="내 계정">
         <span className={styles.avatar} aria-hidden="true">
@@ -105,10 +97,10 @@ export const ProfileScreen = ({
         </span>
         <p className={styles.name}>{name}</p>
         {email && <p className={styles.email}>{email}</p>}
-        {!planLoading && (
+        {(access === "free" || access === "pro") && (
           <span className={styles.plan}>
-            <Icon name={isPro ? "starFilled" : "tag"} size={12} />
-            {isPro ? "Pro 플랜" : "무료 플랜"}
+            <Icon name={access === "pro" ? "starFilled" : "tag"} size={12} />
+            {access === "pro" ? "Pro 플랜" : "무료 플랜"}
           </span>
         )}
       </section>
@@ -125,7 +117,17 @@ export const ProfileScreen = ({
         ))}
       </dl>
 
-      {!planLoading && !isPro && (
+      {(access === "checking" || access === "error") && (
+        <MobileScreenState
+          compact
+          tone={access === "error" ? "error" : "status"}
+          title={PLAN_ACCESS_MESSAGE[access]}
+          onRetry={access === "error" ? retry : undefined}
+          retryLabel="다시 확인"
+        />
+      )}
+
+      {access === "free" && (
         <button type="button" className={styles.upgrade} onClick={onUpgrade}>
           <span className={styles.upgradeIco} aria-hidden="true">
             <Icon name="sparkle" size={18} />
@@ -141,25 +143,29 @@ export const ProfileScreen = ({
         </button>
       )}
 
-      <Group title="계정">
-        <li>
-          <button type="button" className={styles.row} onClick={onEditProfile}>
-            <RowBody icon="user" title="이름" sub={name} />
-            <Icon name="chevronRight" size={16} />
-          </button>
-        </li>
-        {email && (
-          <li className={styles.row}>
-            <RowBody icon="link" title="로그인 이메일" sub={email} />
+      {user && (
+        <Group title="계정">
+          <li>
+            <button type="button" className={styles.row} onClick={onEditProfile}>
+              <RowBody icon="user" title="이름" sub={name} />
+              <Icon name="chevronRight" size={16} />
+            </button>
           </li>
-        )}
-        <li>
-          <button type="button" className={styles.row} onClick={onChangePassword}>
-            <RowBody icon="settings" title="비밀번호 변경" sub="이메일로 재설정 링크를 받아요" />
-            <Icon name="chevronRight" size={16} />
-          </button>
-        </li>
-      </Group>
+          {email && (
+            <li className={styles.row}>
+              <RowBody icon="link" title="로그인 이메일" sub={email} />
+            </li>
+          )}
+          {hasLiveAccount && (
+            <li>
+              <button type="button" className={styles.row} onClick={onChangePassword}>
+                <RowBody icon="settings" title="비밀번호 변경" sub="이메일로 재설정 링크를 받아요" />
+                <Icon name="chevronRight" size={16} />
+              </button>
+            </li>
+          )}
+        </Group>
+      )}
 
       <Group title="데이터">
         <li className={styles.row}>
@@ -194,32 +200,34 @@ export const ProfileScreen = ({
         </li>
       </Group>
 
-      <ul className={styles.group}>
-        <li>
-          <button
-            type="button"
-            className={`${styles.row} ${styles.danger}`}
-            onClick={() => void signOut()}
-          >
-            <RowBody icon="logout" title="로그아웃" />
-          </button>
-        </li>
-        {canDelete && (
+      {user && (
+        <ul className={styles.group}>
           <li>
             <button
               type="button"
               className={`${styles.row} ${styles.danger}`}
-              onClick={() => setDeleteOpen(true)}
+              onClick={() => void signOut()}
             >
-              <RowBody
-                icon="trash"
-                title="계정 삭제"
-                sub="모든 기록이 지워지고 되돌릴 수 없어요"
-              />
+              <RowBody icon="logout" title="로그아웃" />
             </button>
           </li>
-        )}
-      </ul>
+          {hasLiveAccount && (
+            <li>
+              <button
+                type="button"
+                className={`${styles.row} ${styles.danger}`}
+                onClick={() => setDeleteOpen(true)}
+              >
+                <RowBody
+                  icon="trash"
+                  title="계정 삭제"
+                  sub="모든 기록이 지워지고 되돌릴 수 없어요"
+                />
+              </button>
+            </li>
+          )}
+        </ul>
+      )}
 
       {deleteOpen && (
         <DeleteAccountModal

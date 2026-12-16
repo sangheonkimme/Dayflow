@@ -1,27 +1,27 @@
 "use client";
-// 결제 후 /dashboard?upgraded=1 로 복귀하면 plan 캐시를 무효화해 최신 상태를 반영한다.
-// plan 갱신은 webhook 비동기라 즉시 반영이 아닐 수 있음 — 무효화 후 재조회로 곧 수렴.
-// window.location 사용(useSearchParams 의 Suspense 요구 회피). 렌더 없음(null).
+
 import { useEffect } from "react";
+import { fetchUserPlanClient } from "@/data/plan/useUserPlan";
+import { refreshPlanAfterCheckout } from "@/lib/payments/checkout-return";
 import { queryClient } from "@/lib/query-client";
-import { queryKeys } from "@/server/keys";
+import { useDataModeStore } from "@/store/dataMode";
 
 export function UpgradeReturnWatcher() {
+  const mode = useDataModeStore((state) => state.mode);
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("upgraded") !== "1") return;
+    const url = new URL(window.location.href);
+    if (
+      url.searchParams.get("upgraded") !== "1" || mode !== "live" ||
+      !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    ) return;
 
-    queryClient.invalidateQueries({ queryKey: queryKeys.userPlan });
-
-    // 파라미터 제거 — 새로고침/공유 시 재트리거 방지.
-    params.delete("upgraded");
-    const qs = params.toString();
-    window.history.replaceState(
-      null,
-      "",
-      window.location.pathname + (qs ? `?${qs}` : ""),
-    );
-  }, []);
+    return refreshPlanAfterCheckout(queryClient, fetchUserPlanClient, () => {
+      const current = new URL(window.location.href);
+      if (current.searchParams.get("upgraded") !== "1") return;
+      current.searchParams.delete("upgraded");
+      window.history.replaceState(window.history.state, "", current);
+    });
+  }, [mode]);
 
   return null;
 }

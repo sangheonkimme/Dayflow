@@ -1,0 +1,423 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import { createClient } from "@supabase/supabase-js";
+import { repositoryActions } from "@/data/repositoryActions";
+import { createDataSourceController } from "@/data/source";
+import type { Database } from "@/data/source/db.types";
+import { createSupabaseSource } from "@/data/source/supabase";
+
+// 이 파일은 별도 테스트 프로세스에서 한국 시간 기준으로 실행한다.
+process.env.TZ = "Asia/Seoul";
+
+type Row = { id: string; user_id: string } & Record<string, unknown>;
+
+const createdAt = "2026-11-29T15:00:00.000Z";
+
+function createPersistenceFixture(pageSize = 1000, beforeResponse?: (table: string) => Promise<void>, legacyBilling = false) {
+  const requests: string[] = [];
+  let failOffset: number | undefined;
+  const tables: Record<string, Row[]> = {};
+  let sessionUser: string | null = null;
+
+  const client = createClient<Database>("https://dayflow-test.invalid", "test-key", {
+    accessToken: async () => sessionUser,
+    global: {
+      fetch: async (input, init) => {
+        const request = new Request(input, init);
+        const url = new URL(request.url);
+        const table = url.pathname.replace(/^\/rest\/v1\//, "");
+        requests.push(`${request.method} ${table}`);
+        const rows = (tables[table] ??= []);
+        assert.ok(sessionUser);
+        assert.equal(request.headers.get("authorization"), `Bearer ${sessionUser}`);
+
+        const selected = (row: Row) => row.user_id === sessionUser &&
+          (url.searchParams.get("date") == null || url.searchParams.get("date") === `eq.${row.date}`) &&
+          (url.searchParams.get("id") == null || url.searchParams.get("id") === `eq.${row.id}`);
+        const join = (row: Row) => table === "transactions" || table === "subscriptions"
+          ? {
+              ...row,
+              ...(table === "transactions" ? { accounts: tables.accounts?.find(({ id }) => id === row.account_id) ?? null } : {}),
+              categories: tables.categories?.find(({ id }) => id === row.category_id) ?? null,
+            }
+          : row;
+
+        switch (request.method) {
+          case "GET": {
+            assert.equal(url.searchParams.get("user_id"), `eq.${sessionUser}`);
+            if (table === "categories" && url.searchParams.has("name")) {
+              const match = rows.find((row) => selected(row) &&
+                url.searchParams.get("kind") === `eq.${row.kind}` &&
+                url.searchParams.get("name") === `eq.${row.name}`);
+              assert.ok(match);
+              return Response.json(match);
+            }
+            const all = rows.filter(selected);
+            const offset = Number(url.searchParams.get("offset"));
+            if (offset === failOffset) return Response.json({ message: "page failed" }, { status: 400 });
+            const page = all.slice(offset, offset + pageSize).map(join);
+            await beforeResponse?.(table);
+            const count = request.headers.get("prefer")?.includes("count=exact") ? all.length : "*";
+            return Response.json(page, {
+              headers: { "content-range": `${page.length ? offset + "-" + (offset + page.length - 1) : "*"}/${count}` },
+            });
+          }
+          case "POST": {
+            const body = (await request.json()) as Omit<Row, "id"> & { id?: string };
+            assert.equal(body.user_id, sessionUser);
+            assert.equal(request.headers.get("accept"), "application/vnd.pgrst.object+json");
+            if (legacyBilling && table === "subscriptions" && "billing_day" in body) {
+              return Response.json({ code: "PGRST204", message: "Missing column billing_day" }, { status: 400 });
+            }
+            if (table === "categories" && rows.some((row) => row.user_id === sessionUser &&
+                row.kind === body.kind && row.name === body.name)) {
+              return Response.json({ code: "23505", message: "duplicate category" }, { status: 409 });
+            }
+            let id = body.id;
+            if (table === "daily_logs") {
+              assert.equal(url.searchParams.get("on_conflict"), "user_id,date");
+              id = rows.find((r) => r.user_id === sessionUser && r.date === body.date)?.id;
+            }
+            id ??= randomUUID();
+            const index = rows.findIndex((row) => row.id === id);
+            const prior = rows[index];
+            if (prior) {
+              assert.equal(prior.user_id, sessionUser);
+              assert.match(request.headers.get("prefer") ?? "", /resolution=merge-duplicates/);
+            }
+            const row = { created_at: createdAt, ...prior, ...body, id, user_id: sessionUser };
+            if (index < 0) rows.push(row);
+            else rows[index] = row;
+            return Response.json(join(row), { status: 201 });
+          }
+          case "DELETE":
+            assert.equal(url.searchParams.get("user_id"), `eq.${sessionUser}`);
+            assert.ok(url.searchParams.get(table === "daily_logs" ? "date" : "id"));
+            tables[table] = rows.filter((row) => !selected(row));
+            return new Response(null, { status: 204 });
+          default:
+            assert.fail(`Unexpected ${request.method} ${table}`);
+        }
+      },
+    },
+  });
+  const source = createDataSourceController((userId, assertActive) =>
+    createSupabaseSource(client, userId, assertActive),
+  );
+
+  async function signIn(userId: string) {
+    sessionUser = userId;
+    source.configureDataSource({ mode: "live", userId });
+    await source.getReadyPromise();
+    return source.getDataSource();
+  }
+
+  function signOut() {
+    sessionUser = null;
+    source.configureDataSource({ mode: "live", userId: null });
+    assert.throws(source.getDataSource, /not ready/);
+  }
+
+  async function reload(userId: string) {
+    signOut();
+    return signIn(userId);
+  }
+
+  return { tables, requests, signIn, signOut, reload, failPage: (offset: number) => { failOffset = offset; } };
+}
+
+test("live transaction add, edit, and delete survive re-login", async () => {
+  const { tables, signIn, reload } = createPersistenceFixture();
+  const userId = randomUUID();
+  const source = await signIn(userId);
+  const saved = await source.transactions.upsert({
+    label: "출근길 커피",
+    date: "2026-12-01",
+    time: "08:30",
+    type: "out",
+    amount: -4800,
+    cat: "카페",
+    note: "영수증 보관",
+  });
+  assert.ok(saved.id);
+  assert.equal(tables.transactions[0].occurred_at, "2026-11-30T23:30:00.000Z");
+  assert.equal(tables.transactions[0].amount, 4800);
+  assert.equal(tables.categories[0].name, "카페");
+
+  const reloaded = await reload(userId);
+  assert.notEqual(reloaded.transactions, source.transactions);
+  assert.deepEqual(reloaded.transactions.store.getSnapshot(), [saved]);
+
+  const edited = await reloaded.transactions.upsert({
+    ...saved,
+    label: "커피와 샌드위치",
+    amount: -8300,
+    cat: "식비",
+  });
+  assert.equal(edited.id, saved.id);
+  assert.equal(edited.amount, -8300);
+  assert.equal(edited.cat, "식비");
+
+  const beforeDelete = await reload(userId);
+  assert.deepEqual(beforeDelete.transactions.store.getSnapshot(), [edited]);
+  await beforeDelete.transactions.remove(saved.id);
+  assert.deepEqual((await reload(userId)).transactions.store.getSnapshot(), []);
+});
+
+test("editing an existing transaction preserves its account and saves the updated memo", async () => {
+  const { tables, signIn, reload } = createPersistenceFixture();
+  const userId = randomUUID();
+  const accountId = randomUUID();
+  tables.accounts = [{ id: accountId, user_id: userId, name: "신한카드" }];
+  tables.transactions = [{
+    id: randomUUID(),
+    user_id: userId,
+    occurred_at: "2026-12-01T03:30:00.000Z",
+    description: "점심",
+    amount: 9200,
+    kind: "expense",
+    account_id: accountId,
+    memo: "이전 메모",
+  }];
+
+  const { transactions } = await signIn(userId);
+  const [existing] = transactions.store.getSnapshot();
+  assert.equal(existing.pay, "신한카드");
+  // 거래 상세의 메모 편집은 저장 당시의 note와 새 memo를 함께 보낸다.
+  await transactions.upsert({ ...existing, memo: "새 메모" });
+
+  const [edited] = (await reload(userId)).transactions.store.getSnapshot();
+  assert.equal(tables.transactions[0].account_id, accountId);
+  assert.equal(edited.pay, "신한카드");
+  assert.equal(edited.memo, "새 메모");
+  assert.equal(edited.note, "새 메모");
+});
+
+test("live event details, all-day edits, and deletion survive re-login", async () => {
+  const { tables, signIn, reload } = createPersistenceFixture();
+  const userId = randomUUID();
+  const source = await signIn(userId);
+  const saved = await source.events.upsert({
+    title: "팀 회의",
+    date: "2026-12-01",
+    startTime: "08:30",
+    endTime: "09:30",
+    cat: "업무",
+    color: "var(--red)",
+    place: "회의실 A",
+    memo: "안건 준비",
+    alarm: 30,
+    repeat: "매주",
+  });
+  assert.ok(saved.id);
+  assert.equal(tables.calendar_events[0].starts_at, "2026-11-30T23:30:00.000Z");
+  assert.equal(tables.calendar_events[0].ends_at, "2026-12-01T00:30:00.000Z");
+  assert.equal(saved.alarm, 30);
+  assert.equal(saved.repeat, "매주");
+  assert.equal(saved.place, "회의실 A");
+  assert.equal(saved.memo, "안건 준비");
+
+  const reloaded = await reload(userId);
+  assert.notEqual(reloaded.events, source.events);
+  assert.deepEqual(reloaded.events.store.getSnapshot(), [saved]);
+
+  const edited = await reloaded.events.upsert({
+    ...saved,
+    title: "워크숍",
+    allDay: true,
+    alarm: null,
+    repeat: "none",
+  });
+  assert.equal(edited.id, saved.id);
+  assert.equal(edited.allDay, true);
+  assert.equal(edited.startTime, undefined);
+  assert.equal(edited.endTime, undefined);
+  assert.equal(edited.alarm, null);
+  assert.equal(edited.repeat, undefined);
+
+  const beforeDelete = await reload(userId);
+  assert.deepEqual(beforeDelete.events.store.getSnapshot(), [edited]);
+  await beforeDelete.events.remove(saved.id);
+  assert.deepEqual((await reload(userId)).events.store.getSnapshot(), []);
+});
+
+test("메모, 스티커, 체크리스트의 UUID는 재로그인 후에도 수정과 삭제에 그대로 쓰인다", async () => {
+  const { signIn, reload } = createPersistenceFixture();
+  const user = randomUUID();
+  const source = await signIn(user);
+  const memo = await source.memos.upsert({ title: "제목" });
+  const sticky = await source.stickyNotes.upsert({ text: "장보기" });
+  const task = await source.checklist.upsert({ text: "퇴근" });
+  for (const item of [memo, sticky, task]) assert.equal(typeof item.id, "string");
+
+  const editing = await reload(user);
+  await editing.memos.upsert({ ...memo, title: "수정" });
+  await editing.stickyNotes.upsert({ ...sticky, text: "약속" });
+  await editing.checklist.upsert({ ...task, done: true });
+  const saved = await reload(user);
+  assert.deepEqual(saved.memos.store.getSnapshot().map((m) => [m.id, m.title]), [[memo.id, "수정"]]);
+  assert.deepEqual(saved.stickyNotes.store.getSnapshot().map((s) => [s.id, s.text]), [[sticky.id, "약속"]]);
+  assert.deepEqual(saved.checklist.store.getSnapshot().map((t) => [t.id, t.done]), [[task.id, true]]);
+  await saved.memos.remove(memo.id);
+  await saved.stickyNotes.remove(sticky.id);
+  await saved.checklist.remove(task.id);
+  const empty = await reload(user);
+  for (const repo of [empty.memos, empty.stickyNotes, empty.checklist]) {
+    assert.deepEqual(repo.store.getSnapshot(), []);
+  }
+});
+
+test("서버가 두 행씩만 반환해도 전체 거래를 복원하고 다음 페이지 오류 시 기존 목록을 유지한다", async () => {
+  const { tables, signIn, failPage } = createPersistenceFixture(2);
+  const userId = randomUUID();
+  tables.transactions = Array.from({ length: 5 }, (_, i) => ({
+    id: randomUUID(), user_id: userId, description: `거래 ${i}`,
+    occurred_at: createdAt, kind: "expense", amount: 100 + i,
+  }));
+  const { transactions } = await signIn(userId);
+  const before = transactions.store.getSnapshot();
+  assert.deepEqual(before.map((row) => row.id), tables.transactions.map((row) => row.id));
+  assert.equal(before.reduce((sum, row) => sum + row.amount, 0), -510);
+  failPage(2);
+  await assert.rejects(transactions.init(), { message: "page failed" });
+  assert.equal(transactions.store.getStatus(), "error");
+  assert.equal(transactions.store.getSnapshot(), before);
+});
+
+test("구독 분류와 결제일을 재로그인 후 복원하고 일시정지·수정·삭제를 반영한다", async () => {
+  const { signIn, reload, tables } = createPersistenceFixture();
+  const user = randomUUID();
+  const first = await signIn(user);
+  const saved = await first.subscriptions.upsert({
+    name: "음악", price: 9000, cat: "문화", cycle: "월", day: 31, status: "active",
+  });
+  assert.equal(saved.day, 31);
+  assert.equal(saved.cat, "문화");
+  const second = await reload(user);
+  assert.deepEqual(second.subscriptions.store.getSnapshot(), [saved]);
+  const paused = await second.subscriptions.upsert({
+    ...saved, status: "paused", price: 96000, cycle: "년", day: 7, next: "05.07",
+  });
+  assert.equal(paused.next, "05.07");
+  assert.equal(paused.status, "paused");
+  assert.equal(tables.categories.length, 1);
+  const third = await reload(user);
+  assert.deepEqual(third.subscriptions.store.getSnapshot(), [paused]);
+  await third.subscriptions.remove(saved.id);
+  assert.deepEqual((await reload(user)).subscriptions.store.getSnapshot(), []);
+});
+
+test("고정 정보와 같은 날짜의 일일 기록을 계정별로 분리하고 삭제 후 복원하지 않는다", async () => {
+  const { signIn, reload, tables } = createPersistenceFixture();
+  const user = randomUUID();
+  const first = await signIn(user);
+  const date = "2026-12-15";
+  const pin = await first.pinnedInfo.upsert({ label: "연락처", value: "개인", isSecret: true });
+  const entry = await first.dailyLog.upsert({ date, mood: "happy", oneLine: "오늘" });
+  const other = await reload(randomUUID());
+  assert.deepEqual(other.pinnedInfo.store.getSnapshot(), []);
+  assert.deepEqual(other.dailyLog.store.getSnapshot(), []);
+  await other.dailyLog.upsert({ date, oneLine: "별도 기록" });
+  const second = await reload(user);
+  assert.deepEqual(second.pinnedInfo.store.getSnapshot(), [pin]);
+  assert.deepEqual(second.dailyLog.store.getSnapshot(), [entry]);
+  await second.dailyLog.upsert({ ...entry, oneLine: "수정" });
+  assert.equal(tables.daily_logs.length, 2);
+  const third = await reload(user);
+  assert.equal(third.dailyLog.store.getSnapshot()[0].oneLine, "수정");
+  await third.dailyLog.remove(date);
+  await third.pinnedInfo.remove(pin.id);
+  const last = await reload(user);
+  assert.deepEqual(last.pinnedInfo.store.getSnapshot(), []);
+  assert.deepEqual(last.dailyLog.store.getSnapshot(), []);
+  assert.equal(tables.daily_logs[0].one_line, "별도 기록");
+});
+
+test("다른 탭이 같은 분류를 먼저 만들면 기존 분류의 색상과 순서를 유지하고 거래를 저장한다", async () => {
+  const { tables, signIn, reload } = createPersistenceFixture();
+  const userId = randomUUID();
+  const source = await signIn(userId);
+  const category = {
+    id: randomUUID(), user_id: userId, name: "문화", kind: "expense", position: 8, color: "#456789",
+  };
+  tables.categories.push({ ...category });
+  const saved = await source.transactions.upsert({
+    type: "out", amount: -5000, label: "전시", cat: category.name, date: "2026-12-15",
+  });
+  assert.deepEqual(tables.categories, [category]);
+  assert.equal(tables.transactions[0].category_id, category.id);
+  assert.deepEqual((await reload(userId)).transactions.store.getSnapshot(), [saved]);
+});
+
+test("저장보다 늦게 도착한 이전 거래 목록이 새 거래를 지우지 않는다", async () => {
+  let wait = false;
+  let resume!: () => void;
+  let started!: () => void;
+  const paused = new Promise<void>((resolve) => { resume = resolve; });
+  const reading = new Promise<void>((resolve) => { started = resolve; });
+  const { signIn } = createPersistenceFixture(1000, async (table) => {
+    if (wait && table === "transactions") {
+      started();
+      await paused;
+    }
+  });
+  const { transactions } = await signIn(randomUUID());
+  wait = true;
+  const previous = transactions.init();
+  await reading;
+  const saved = await transactions.upsert({
+    label: "추가 기록", type: "out", amount: -800, date: "2026-12-15",
+  });
+  resume();
+  await previous;
+  assert.deepEqual(transactions.store.getSnapshot(), [saved]);
+  assert.equal(transactions.store.getStatus(), "success");
+});
+
+test("거래 2,500건을 읽은 뒤 생성·수정·삭제는 목록 재조회 없이 응답만 반영한다", async () => {
+  const { tables, requests, signIn } = createPersistenceFixture();
+  const userId = randomUUID();
+  tables.transactions = Array.from({ length: 2500 }, (_, i) => ({
+    id: randomUUID(), user_id: userId, description: `거래 ${i}`,
+    occurred_at: createdAt, kind: "expense", amount: 100,
+  }));
+  const { transactions } = await signIn(userId);
+  assert.equal(requests.filter((r) => r === "GET transactions").length, 3);
+  assert.equal(requests.filter((r) => r === "GET categories").length, 1);
+  requests.length = 0;
+  const actions = repositoryActions(transactions, () => true, true);
+  const added = await actions.upsert({ type: "out", amount: -50, label: "새 거래", date: "2026-12-02" });
+  assert.equal(transactions.store.getSnapshot()[0], added);
+  const changed = await actions.upsert({ ...added, date: "2026-11-28", amount: -60 });
+  assert.equal(transactions.store.getSnapshot().at(-1), changed);
+  await actions.remove(added.id);
+  assert.equal(transactions.store.getSnapshot().length, 2500);
+  assert.deepEqual(requests, ["POST transactions", "POST transactions", "DELETE transactions"]);
+});
+
+test("분류 조회가 끝나기 전에 거래와 메모를 병렬로 요청한다", async () => {
+  const started = new Set<string>();
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => { release = resolve; });
+  const { signIn } = createPersistenceFixture(1000, async (table) => {
+    started.add(table);
+    if (table === "categories") await hold;
+  });
+  const ready = signIn(randomUUID());
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  const concurrent = ["categories", "transactions", "notes"].every((table) => started.has(table));
+  release();
+  await ready;
+  assert.ok(concurrent);
+});
+
+test("이전 구독 스키마에서는 결제일을 잃지 않는 행만 저장한다", async () => {
+  const { signIn, tables } = createPersistenceFixture(1000, undefined, true);
+  const { subscriptions } = await signIn(randomUUID());
+  const sub = { name: "연 구독", price: 9000, cycle: "년", status: "active" } as const;
+  const saved = await subscriptions.upsert({ ...sub, next: "03.25", day: 25 });
+  assert.equal(saved.next, "03.25");
+  await assert.rejects(subscriptions.upsert({ ...sub, next: "04.31", day: 31 }), { code: "PGRST204" });
+  assert.equal(tables.subscriptions.length, 1);
+});
