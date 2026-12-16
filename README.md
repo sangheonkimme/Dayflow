@@ -242,3 +242,11 @@ Vercel 프로젝트 환경 변수에 `NEXT_PUBLIC_SUPABASE_*` 와 결제 키를 
 - `docs/supabase-plan.md` / `docs/schema-alignment.md` — DB 스키마 · 도메인 매핑
 - `docs/supabase-e2e-checklist.md` — Supabase 연동 수동 점검표
 - `docs/monetization-plan.md` — 수익화 기획
+
+### Supabase 가용성 점검
+
+[Supabase health](.github/workflows/supabase-health.yml)는 매주 월·목 오전 11시 17분(한국 시간)에 공개 키로 `categories`에 HEAD 요청을 보낸다. 행 본문을 받거나 데이터를 변경하지 않는다. [무료 플랜의 7일간 활동 기준](https://supabase.com/docs/guides/deployment/going-into-prod)에 따른 일시정지 위험을 줄이려는 점검이며, 중단 방지나 자동 복구를 보장하지 않는다.
+
+1. GitHub 저장소의 Settings → Secrets and variables → Actions에 `NEXT_PUBLIC_SUPABASE_URL`(https://프로젝트참조.supabase.co)과 `NEXT_PUBLIC_SUPABASE_ANON_KEY`(anon 또는 publishable 키)를 등록한다. 관리자 키는 사용하지 않는다. Vercel 환경 변수는 자동 공유되지 않는다.
+2. 기본 브랜치에 반영한 뒤 Actions → Supabase health → Run workflow로 확인한다. 401·403이면 키와 기존 읽기 권한을 확인한다. 점검을 위해 RLS나 테이블 권한을 완화하지 않는다.
+3. [GitHub 예약 실행](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)은 지연될 수 있다. 공개 저장소는 60일간 활동이 없으면 예약이 비활성화될 수 있다.

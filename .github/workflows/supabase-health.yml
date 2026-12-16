@@ -1,0 +1,36 @@
+name: Supabase health
+on:
+  schedule:
+    - cron: "17 2 * * 1,4"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check read access without fetching rows
+        shell: bash
+        env:
+          PROJECT_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          PUBLIC_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          if [[ -z "$PROJECT_URL" || -z "$PUBLIC_KEY" ]]; then
+            echo "::error::Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in Actions secrets."
+            exit 1
+          fi
+          if [[ ! "$PROJECT_URL" =~ ^https://[a-z0-9-]+\.supabase\.co/?$ || "$PUBLIC_KEY" == sb_secret_* ]]; then
+            echo "::error::Use the hosted Supabase project URL and an anon or publishable key."
+            exit 1
+          fi
+          status=$(curl --silent --show-error --head --output /dev/null \
+            --connect-timeout 5 --max-time 15 --retry 2 --retry-delay 3 \
+            --header "apikey: $PUBLIC_KEY" --write-out '%{http_code}' \
+            "${PROJECT_URL%/}/rest/v1/categories?select=id&limit=1")
+          if [[ "$status" != 200 && "$status" != 206 ]]; then
+            echo "::error::Supabase read check failed (HTTP $status)."
+            exit 1
+          fi
+          echo "Supabase read check passed (HTTP $status)."
