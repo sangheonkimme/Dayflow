@@ -35,3 +35,14 @@ test("큰 금액은 입력한 값을 유지하고 마지막 구독이 이동한 
   await expect(filters.getByRole("button", { name: "전체", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(list.getByRole("button", { name: /교보문고 sam.*건강/ })).toBeVisible();
 });
+
+test("모바일 연간 결제일은 2월 29일까지 선택할 수 있다", async ({ page }) => {
+  await page.goto("/dashboard/subs");
+  await page.getByRole("main").getByRole("button", { name: "구독 추가", exact: true }).tap();
+  const dialog = page.getByRole("dialog", { name: "새 구독", exact: true });
+  await dialog.getByRole("button", { name: "매년", exact: true }).tap();
+  await dialog.getByRole("radio", { name: "2월", exact: true }).tap();
+  await dialog.getByRole("radio", { name: "29일", exact: true }).tap();
+  await expect(dialog.getByRole("radio", { name: "30일", exact: true })).toHaveCount(0);
+  await expect(dialog.getByText("평년에는 2월 28일, 윤년에는 2월 29일로 계산해요.")).toBeVisible();
+});

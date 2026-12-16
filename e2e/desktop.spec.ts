@@ -154,3 +154,20 @@ test("PC 구독 금액이 12자리를 넘으면 원래 입력을 유지한 채 �
   await expect(amount).toHaveValue("12,000");
   await expect(amount).not.toHaveAttribute("aria-invalid", "true");
 });
+
+test("연간 결제 월을 바꾸면 유효한 일만 표시하고 월간으로 돌아오면 31일을 복원한다", async ({ page }) => {
+  await page.goto("/dashboard/subs");
+  await page.getByRole("button", { name: "구독 추가", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "구독", exact: true });
+  const day = dialog.getByRole("combobox", { name: "결제일", exact: true });
+  await day.selectOption("31");
+  await dialog.getByRole("button", { name: "매년", exact: true }).click();
+  const month = dialog.getByRole("combobox", { name: "결제 월" });
+  await month.selectOption("2");
+  await expect(day.locator("option")).toHaveCount(29);
+  await expect(day).toHaveValue("29");
+  await month.selectOption("4");
+  await expect(day).toHaveValue("30");
+  await dialog.getByRole("button", { name: "매월", exact: true }).click();
+  await expect(day).toHaveValue("31");
+});
