@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Icon } from "@/components/Icon";
 import { Button } from "@/components/ui";
+import type { useSheetAction } from "./useSheetAction";
 import styles from "./forms.module.css";
 
 interface SheetFormActionsProps {
   formId: string;
-  busy: boolean;
+  action: Pick<ReturnType<typeof useSheetAction>, "busy" | "confirmingDelete" | "setDeleteConfirmation">;
   submitLabel: string;
   deleteAction?: {
     message: string;
@@ -18,21 +19,42 @@ interface SheetFormActionsProps {
 
 export function SheetFormActions({
   formId,
-  busy,
+  action,
   submitLabel,
   deleteAction,
 }: SheetFormActionsProps) {
-  const [confirming, setConfirming] = useState(false);
+  const { busy, confirmingDelete, setDeleteConfirmation } = action;
   const deleteLabel = deleteAction?.label ?? "삭제";
+  const confirmationId = useId();
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+  useEffect(() => {
+    if (confirmingDelete) cancelButton.current?.focus();
+    else if (wasConfirming.current) deleteButton.current?.focus();
+    wasConfirming.current = confirmingDelete;
+  }, [confirmingDelete]);
 
-  if (confirming && deleteAction) {
+  if (confirmingDelete && deleteAction) {
     return (
       <>
-        <p className={styles.confirm}>{deleteAction.message}</p>
-        <Button size="lg" onClick={() => setConfirming(false)} disabled={busy}>
+        <p id={confirmationId} className={styles.confirm}>{deleteAction.message}</p>
+        <Button
+          ref={cancelButton}
+          size="lg"
+          aria-describedby={confirmationId}
+          onClick={() => setDeleteConfirmation(false)}
+          disabled={busy}
+        >
           아니요
         </Button>
-        <Button variant="danger" size="lg" onClick={deleteAction.onConfirm} disabled={busy}>
+        <Button
+          variant="danger"
+          size="lg"
+          aria-describedby={confirmationId}
+          onClick={deleteAction.onConfirm}
+          disabled={busy}
+        >
           {deleteLabel}
         </Button>
       </>
@@ -42,7 +64,7 @@ export function SheetFormActions({
   return (
     <>
       {deleteAction && (
-        <Button variant="danger" size="lg" disabled={busy} onClick={() => setConfirming(true)}>
+        <Button ref={deleteButton} variant="danger" size="lg" disabled={busy} onClick={() => setDeleteConfirmation(true)}>
           <Icon name="trash" size={16} />
           {deleteLabel}
         </Button>

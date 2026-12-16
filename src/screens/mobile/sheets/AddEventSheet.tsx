@@ -7,6 +7,7 @@ import { isValidYmd, toLocalYmd } from "@/lib/date";
 import { CAT_COLOR, eventTimeError, eventFormTimes, fmtDate, fmtTime, parseEvent } from "@/lib/event-parse";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
 import { SheetFormActions } from "@/screens/mobile/sheets/SheetFormActions";
+import { moveEventEnd } from "@/screens/mobile/sheets/eventTime";
 import { DELETE_FAILED, SAVE_FAILED, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
 import type { CalendarEvent, EventRepeat } from "@/types";
 import f from "./forms.module.css";
@@ -40,7 +41,8 @@ export function AddEventSheet({
   open, onClose, editing, initialDate, onSavedDate,
 }: AddEventSheetProps) {
   const { upsert, remove } = useEvents();
-  const { busy, error, run, close } = useSheetAction(onClose);
+  const action = useSheetAction(onClose);
+  const { error, run, runDelete, close } = action;
   const formId = useId();
   const isEdit = editing != null;
 
@@ -116,7 +118,7 @@ export function AddEventSheet({
 
   const del = () => {
     if (!editing) return;
-    void run(
+    void runDelete(
       () => remove(editing.id),
       "일정을 삭제했어요",
       DELETE_FAILED,
@@ -132,7 +134,7 @@ export function AddEventSheet({
       footer={
         <SheetFormActions
           formId={formId}
-          busy={busy}
+          action={action}
           submitLabel={isEdit ? "저장" : "일정 추가"}
           deleteAction={isEdit ? { message: "이 일정을 삭제할까요?", onConfirm: del } : undefined}
         />
@@ -215,7 +217,9 @@ export function AddEventSheet({
                 type="time"
                 value={start}
                 onChange={(e) => {
-                  setStart(e.target.value);
+                  const nextStart = e.target.value;
+                  setEnd(moveEventEnd(start, end, nextStart));
+                  setStart(nextStart);
                   setTimeError(null);
                 }}
               />

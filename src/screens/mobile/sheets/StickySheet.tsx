@@ -22,7 +22,8 @@ export interface StickySheetProps {
 
 export function StickySheet({ open, onClose, editing }: StickySheetProps) {
   const { upsert, remove } = useStickyNotes();
-  const { busy, error, run, close } = useSheetAction(onClose);
+  const action = useSheetAction(onClose);
+  const { error, run, runDelete, close } = action;
   const formId = useId();
   const isEdit = editing != null;
 
@@ -56,7 +57,7 @@ export function StickySheet({ open, onClose, editing }: StickySheetProps) {
 
   const del = () => {
     if (!editing) return;
-    void run(
+    void runDelete(
       () => remove(editing.id),
       "스티커를 뗐어요",
       "떼지 못했어요. 잠시 후 다시 시도해 주세요.",
@@ -72,7 +73,7 @@ export function StickySheet({ open, onClose, editing }: StickySheetProps) {
       footer={
         <SheetFormActions
           formId={formId}
-          busy={busy}
+          action={action}
           submitLabel={isEdit ? "저장" : "붙이기"}
           deleteAction={
             isEdit ? { message: "이 스티커를 뗄까요?", label: "떼기", onConfirm: del } : undefined

@@ -19,7 +19,8 @@ export interface TxnDetailSheetProps {
 
 export function TxnDetailSheet({ open, txn, onClose }: TxnDetailSheetProps) {
   const { upsert, remove } = useTransactions();
-  const { busy, error, run, close } = useSheetAction(onClose);
+  const action = useSheetAction(onClose);
+  const { error, run, runDelete, close } = action;
   const formId = useId();
 
   const save = (draft: TxnDraft) =>
@@ -30,7 +31,7 @@ export function TxnDetailSheet({ open, txn, onClose }: TxnDetailSheetProps) {
     );
 
   const del = () =>
-    run(
+    runDelete(
       () => remove(txn.id),
       "거래를 삭제했어요",
       DELETE_FAILED,
@@ -46,7 +47,7 @@ export function TxnDetailSheet({ open, txn, onClose }: TxnDetailSheetProps) {
       footer={
         <SheetFormActions
           formId={formId}
-          busy={busy}
+          action={action}
           submitLabel="저장"
           deleteAction={{ message: "이 거래를 삭제할까요?", onConfirm: () => void del() }}
         />

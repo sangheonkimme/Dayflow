@@ -3,9 +3,9 @@ import { useId, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Chip, Field, Segmented } from "@/components/ui";
 import {
   SUB_CATEGORY_OPTIONS,
-  billingMonth,
   useSubscriptions,
 } from "@/data/subscriptions";
+import { billingRule } from "@/lib/subscription-billing";
 import { txnAmountError } from "@/lib/txn-parse";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
 import { SheetFormActions } from "@/screens/mobile/sheets/SheetFormActions";
@@ -51,18 +51,18 @@ export interface AddSubSheetProps {
 
 export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
   const { upsert, remove } = useSubscriptions();
-  const { busy, error, run, close } = useSheetAction(onClose);
+  const action = useSheetAction(onClose);
+  const { error, run, runDelete, close } = action;
   const formId = useId();
   const isEdit = editing != null;
   const today = new Date();
+  const billing = editing && billingRule(editing);
 
   const [name, setName] = useState(editing?.name ?? "");
   const [price, setPrice] = useState(editing ? String(editing.price) : "");
   const [cycle, setCycle] = useState<SubCycle>(editing?.cycle ?? "월");
-  const [day, setDay] = useState(editing?.day ?? today.getDate());
-  const [month, setMonth] = useState(
-    (editing && billingMonth(editing)) ?? today.getMonth() + 1,
-  );
+  const [day, setDay] = useState(billing?.day ?? today.getDate());
+  const [month, setMonth] = useState(billing?.month ?? today.getMonth() + 1);
   const [cat, setCat] = useState(editing?.cat ?? SUB_CATEGORY_OPTIONS[0].id);
   const [status, setStatus] = useState<SubStatus>(editing?.status ?? "active");
 
@@ -106,7 +106,7 @@ export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
 
   const del = () => {
     if (!editing) return;
-    void run(
+    void runDelete(
       () => remove(editing.id),
       "구독을 삭제했어요",
       DELETE_FAILED,
@@ -123,7 +123,7 @@ export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
       footer={
         <SheetFormActions
           formId={formId}
-          busy={busy}
+          action={action}
           submitLabel={isEdit ? "저장" : "구독 추가"}
           deleteAction={isEdit ? { message: "목록에서 지울까요?", onConfirm: del } : undefined}
         />
