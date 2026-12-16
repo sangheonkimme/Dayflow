@@ -2,6 +2,7 @@
 // Pinned info — types + seeds + hook
 // ============================================================
 
+import type { RecordId } from "@/types";
 import { getDataSource } from "@/data/source";
 import {
   useRepositoryQuery,
@@ -12,7 +13,7 @@ import {
 // Types (matches supabase-plan: pinned_info)
 // ─────────────────────────────────────────────
 export interface PinnedInfo {
-  id: number | string;
+  id: RecordId;
   label: string;
   value: string;
   /** wifi / account / password / etc */
@@ -35,7 +36,5 @@ export const PINNED_INFO_SEEDS: PinnedInfo[] = [
 // Hook
 // ─────────────────────────────────────────────
 export function usePinnedInfo(): RepositoryQueryView<PinnedInfo> {
-  return useRepositoryQuery(getDataSource().pinnedInfo, {
-    queryKey: ["pinnedInfo"],
-  });
+  return useRepositoryQuery(getDataSource().pinnedInfo);
 }

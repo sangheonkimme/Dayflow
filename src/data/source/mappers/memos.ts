@@ -10,7 +10,7 @@ type Insert = TablesInsert<"notes">;
 
 export function toDomain(row: Row): MemoDoc {
   return {
-    id: row.id as unknown as number,
+    id: row.id,
     title: row.title ?? "",
     body: row.body ?? "",
     folder: row.folder ?? "all",

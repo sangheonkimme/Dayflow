@@ -13,14 +13,17 @@ import {
 } from "@/components/ui";
 import {
   FOLDERS,
+  createMemoDraft,
   useMemos,
   useMemoFacets,
   memoExcerpt,
   memoUpdatedLabel,
   memoPlainText,
 } from "@/data/memos";
+import { getDataSource } from "@/data/source";
 import type { MemoDoc } from "@/types";
-import { MemoEditor, MEMO_REAL_FOLDERS, memoFolderLabel } from "./MemoEditor";
+import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
+import { MemoEditor, memoFolderLabel } from "./MemoEditor";
 import styles from "./MemoPage.module.css";
 
 // ============================================================
@@ -41,26 +44,53 @@ const SORT_OPTIONS: ReadonlyArray<{ value: SortKey; label: string }> = [
 // 휴지통 폴더는 삭제가 바로 지워지는 지금 구조에서 늘 비어 있어 목록에 두지 않는다.
 const VISIBLE_FOLDERS = FOLDERS.filter((f) => f.id !== "trash");
 
-/** "?id=123" → 123. 메모 편집기의 "이 메모 링크 복사"로 만든 주소를 연다 */
-function memoIdFromParam(raw: string | null): number | null {
-  if (!raw) return null;
-  const id = Number(raw);
-  return Number.isFinite(id) ? id : null;
-}
-
 function MemoPage() {
   // 보드 보기가 생기면 setView 와 PageHeader actions 의 세그먼트(보드 | 목록)를 연결한다.
   const [view] = useState<MemoViewMode>("list");
   const [folder, setFolder] = useState("all");
   const searchParams = useSearchParams();
-  const [activeId, setActiveId] = useState<number | null>(() =>
-    memoIdFromParam(searchParams.get("id")),
-  );
+  const linkedId = searchParams.get("id");
+  const [activeId, setActiveId] = useState(linkedId);
+  const selectMemo = (id: string | null) => {
+    setActiveId(id);
+    const url = new URL(window.location.href);
+    if (id === null) url.searchParams.delete("id");
+    else url.searchParams.set("id", id);
+    window.history.replaceState(null, "", url);
+  };
+  const flushEditor = useRef<(() => Promise<boolean>) | null>(null);
+  useEffect(() => {
+    if (linkedId === activeId || linkedId !== new URL(window.location.href).searchParams.get("id")) return;
+    let current = true;
+    async function selectLink() {
+      if (await (flushEditor.current?.() ?? true) && current) setActiveId(linkedId);
+    }
+    void selectLink();
+    return () => { current = false; };
+  }, [linkedId, activeId]);
   const { all: memos, upsert, remove } = useMemos();
   const facets = useMemoFacets();
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortKey>("updated");
   const [quickOpen, setQuickOpen] = useState(false);
+  const actionPending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const run = async (work: () => Promise<unknown>, failure: string) => {
+    if (actionPending.current) return;
+    actionPending.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      if (await (flushEditor.current?.() ?? true)) await work();
+    } catch {
+      setError(failure);
+    } finally {
+      actionPending.current = false;
+      setBusy(false);
+    }
+  };
 
   // Cmd/Ctrl+K — 메모 빠른 검색 토글.
   // dashboard/layout 도 같은 단축키로 전역 SearchOverlay 를 띄우기 때문에
@@ -78,8 +108,12 @@ function MemoPage() {
       window.removeEventListener("keydown", onKey, { capture: true });
   }, []);
 
-  const openMemoFromQuick = (id: number) => {
-    setActiveId(id);
+  const openMemoFromQuick = async (id: MemoDoc["id"]) => {
+    if (!(await (flushEditor.current?.() ?? true))) {
+      setQuickOpen(false);
+      return;
+    }
+    selectMemo(String(id));
     setFolder("all"); // 다른 폴더에 있던 메모도 목록에 보이도록
     setSearch("");
     setQuickOpen(false);
@@ -112,47 +146,35 @@ function MemoPage() {
     });
   }, [memos, folder, search, sort]);
 
-  const active =
-    (activeId != null ? memos.find((m) => m.id === activeId) : undefined) ??
-    filtered[0];
+  const active = activeId == null
+    ? filtered[0]
+    : memos.find((m) => String(m.id) === activeId);
 
-  const toggleStar = (m: MemoDoc) => {
-    void upsert({ ...m, starred: !m.starred });
-  };
+  const toggleStar = (m: MemoDoc) => void run(
+    async () => {
+      const latest = getDataSource().memos.store.getSnapshot().find(({ id }) => id === m.id);
+      if (latest) await upsert({ ...latest, starred: !latest.starred });
+    },
+    SAVE_FAILED,
+  );
 
-  const removeMemo = async (m: MemoDoc) => {
+  const removeMemo = (m: MemoDoc) => {
     if (!window.confirm(`"${m.title}" 메모를 삭제할까요?`)) return;
-    await remove(m.id);
-    onDeleted(m.id);
+    void run(async () => {
+      await remove(m.id);
+      onDeleted(m.id);
+    }, DELETE_FAILED);
   };
 
-  const newMemo = async () => {
-    // id 는 저장소가 정한다(Supabase 는 uuid). 직접 만든 숫자 id 로 열면
-    // 저장된 메모와 id 가 달라 방금 만든 메모가 열리지 않는다.
-    const draft: Omit<MemoDoc, "id"> = {
-      title: "제목 없는 메모",
-      folder: MEMO_REAL_FOLDERS.some((f) => f.id === folder)
-        ? folder
-        : "personal",
-      tags: [],
-      starred: false,
-      pinned: false,
-      updated: "방금",
-      word: 0,
-      excerpt: "",
-      body: "# 제목 없는 메모\n\n",
-    };
-    setSearch(""); // 새 메모가 목록에 바로 보이도록
-    try {
-      const saved = await upsert(draft);
-      setActiveId(saved.id);
-    } catch {
-      window.alert("메모를 만들지 못했어요. 잠시 후 다시 시도해 주세요.");
-    }
-  };
+  const newMemo = () => void run(async () => {
+    const saved = await upsert(createMemoDraft(folder));
+    setSearch("");
+    if (folder === "starred") setFolder("all");
+    selectMemo(String(saved.id));
+  }, SAVE_FAILED);
 
-  function onDeleted(id: number) {
-    setActiveId((prev) => (prev === id ? null : prev));
+  function onDeleted(id: MemoDoc["id"]) {
+    if (activeId === String(id)) selectMemo(null);
   }
 
   const sub = `메모 ${memos.length}개 · 마지막 편집 ${
@@ -179,12 +201,13 @@ function MemoPage() {
               <Icon name="search" size={16} />
               빠른 검색
             </Button>
-            <Button variant="primary" size="sm" onClick={newMemo}>
+            <Button variant="primary" size="sm" onClick={newMemo} disabled={busy}>
               <Icon name="plus" size={16} />새 메모
             </Button>
           </>
         }
       />
+      {error && <p role="alert">{error}</p>}
 
       {view === "list" && (
         <div className={styles.layout}>
@@ -198,7 +221,11 @@ function MemoPage() {
                     type="button"
                     className={`${styles.folderItem}${folder === f.id ? ` ${styles.on}` : ""}`}
                     aria-pressed={folder === f.id}
-                    onClick={() => setFolder(f.id)}
+                    onClick={async () => {
+                      if (!(await (flushEditor.current?.() ?? true))) return;
+                      setFolder(f.id);
+                      selectMemo(null);
+                    }}
                   >
                     <span
                       className={styles.folderIco}
@@ -282,7 +309,9 @@ function MemoPage() {
                         type="button"
                         className={styles.memoMain}
                         aria-current={on ? "true" : undefined}
-                        onClick={() => setActiveId(m.id)}
+                        onClick={async () => {
+                          if (await (flushEditor.current?.() ?? true)) selectMemo(String(m.id));
+                        }}
                       >
                         <span className={styles.memoTitle}>
                           {m.pinned && (
@@ -314,6 +343,7 @@ function MemoPage() {
                         aria-label={`${m.title} 즐겨찾기`}
                         title={m.starred ? "즐겨찾기 해제" : "즐겨찾기"}
                         onClick={() => toggleStar(m)}
+                        disabled={busy}
                       >
                         <Icon name={m.starred ? "starFilled" : "star"} size={16} />
                       </button>
@@ -322,7 +352,8 @@ function MemoPage() {
                         className={styles.memoTrash}
                         aria-label={`${m.title} 메모 삭제`}
                         title="삭제"
-                        onClick={() => void removeMemo(m)}
+                        onClick={() => removeMemo(m)}
+                        disabled={busy}
                       >
                         <Icon name="trash" size={16} />
                       </button>
@@ -336,14 +367,14 @@ function MemoPage() {
           {/* 3열 — 에디터 */}
           <section className={styles.editorCol} aria-label="메모 편집">
             {active ? (
-              <MemoEditor memo={active} onDeleted={onDeleted} />
+              <MemoEditor memo={active} onDeleted={onDeleted} flushBeforeLeave={flushEditor} />
             ) : (
               <EmptyState
                 className={styles.editorEmpty}
-                title="메모를 골라 주세요"
+                title={activeId == null ? "메모를 골라 주세요" : "메모를 찾을 수 없어요"}
                 description="왼쪽 목록에서 메모를 고르거나 새로 만들어요."
                 action={
-                  <Button variant="primary" size="sm" onClick={newMemo}>
+                  <Button variant="primary" size="sm" onClick={newMemo} disabled={busy}>
                     <Icon name="plus" size={16} />새 메모
                   </Button>
                 }
@@ -371,7 +402,7 @@ function MemoPage() {
 interface MemoQuickSearchProps {
   memos: readonly MemoDoc[];
   onClose: () => void;
-  onPick: (id: number) => void;
+  onPick: (id: MemoDoc["id"]) => void;
 }
 
 function MemoQuickSearch({ memos, onClose, onPick }: MemoQuickSearchProps) {

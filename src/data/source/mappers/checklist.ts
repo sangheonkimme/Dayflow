@@ -22,7 +22,7 @@ function formatKoreanTime(due_at: string | null): string | undefined {
 
 export function toDomain(row: Row): ChecklistTask {
   return {
-    id: row.id as unknown as number,
+    id: row.id,
     text: row.content,
     done: row.done,
     time: formatKoreanTime(row.due_at),

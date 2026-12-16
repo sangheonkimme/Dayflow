@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { toDomain, toRow } from "@/data/source/mappers/transactions";
+import { parseQuickTxn, quickToDraft, txnAmountError } from "@/lib/txn-parse";
+
+// node:test는 테스트 파일마다 별도 프로세스를 사용한다.
+process.env.TZ = "Asia/Seoul";
+const now = new Date(2026, 0, 1, 8, 30);
+
+test("월초 거래를 UTC로 보낸 뒤 KST 날짜와 시각을 복원한다", () => {
+  for (const time of [undefined, "00:00", "08:30", "12:30", "23:59"]) {
+    const row = toRow(
+      { date: "2026-12-01", time, type: "out", amount: -4800 },
+      { userId: "user" },
+    );
+    assert.ok(row.occurred_at);
+    if (time === "08:30") assert.equal(row.occurred_at, "2026-11-30T23:30:00.000Z");
+    const txn = toDomain({
+      ...row,
+      id: "txn",
+      created_at: row.occurred_at,
+      occurred_at: row.occurred_at.replace("Z", "+00:00"),
+      category_id: null,
+      account_id: null,
+      description: null,
+      memo: null,
+    });
+    assert.deepEqual([txn.date, txn.time, txn.amount], ["2026-12-01", time ?? "00:00", -4800]);
+  }
+});
+
+test("상호에 포함된 숫자와 실제 금액을 구분한다", () => {
+  for (const amount of [25, 4800]) {
+    const parsed = parseQuickTxn(`GS25 ${amount}`, "out", now);
+    assert.equal(parsed.label, "GS25");
+    assert.equal(parsed.amount, amount);
+    assert.equal(parsed.cat, "식비");
+  }
+  assert.equal(parseQuickTxn("GS25", "out", now).amount, 0);
+});
+
+test("빠른 입력은 단위와 쉼표를 해석하고 거래 유형에 따라 부호를 붙인다", () => {
+  for (const input of ["3만5천", "3.5w", "35k", "35,000원"]) {
+    const parsed = parseQuickTxn(`점심 ${input}`, "out", now);
+    assert.deepEqual(quickToDraft(parsed, "out", now), {
+      label: "점심", date: "2026-01-01", time: "08:30", cat: "식비", amount: -35000, type: "out",
+    });
+  }
+  const salary = parseQuickTxn("월급 3,200,000", "in", now);
+  assert.equal(quickToDraft(salary, "in", now).amount, 3200000);
+  assert.equal(parseQuickTxn("점심", "out", now).amount, 0);
+});
+
+test("어제 거래에 오늘 시각을 붙이지 않고 연말 날짜를 사용한다", () => {
+  const parsed = parseQuickTxn("어제 커피 4500", "out", now);
+  assert.deepEqual(quickToDraft(parsed, "out", now), {
+    label: "커피", date: "2025-12-31", cat: "식비", amount: -4500, type: "out",
+  });
+});
+
+test("금액만 적은 기록은 상세 입력에서 분류를 다시 고를 수 있다", () => {
+  const quick = parseQuickTxn("12000", "out", now);
+  assert.equal(quick.fallbackLabel, true);
+  assert.equal(quickToDraft(quick, "out", now).label, "기타");
+  assert.equal(parseQuickTxn("커피 12000", "out", now).fallbackLabel, false);
+});
+
+test("저장 가능한 금액 범위를 넘으면 자리수를 잘라 저장하지 않는다", () => {
+  assert.equal(txnAmountError(999_999_999_999), "");
+  assert.ok(txnAmountError(1_000_000_000_000));
+  assert.ok(txnAmountError(0));
+});

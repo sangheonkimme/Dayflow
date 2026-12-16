@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/Icon";
 import { Card, EmptyState, Field, IconButton } from "@/components/ui";
 import { useChecklist } from "@/data/checklist";
+import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
 import type { ChecklistTask } from "@/types";
 import styles from "./Checklist.module.css";
 
@@ -20,6 +21,24 @@ export interface ChecklistProps {
 export function Checklist({ className }: ChecklistProps) {
   const { data: tasks, upsert, remove } = useChecklist();
   const [input, setInput] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const writing = useRef(false);
+
+  const run = async (work: () => Promise<unknown>, failure: string) => {
+    if (writing.current) return;
+    writing.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      await work();
+    } catch {
+      setError(failure);
+    } finally {
+      writing.current = false;
+      setSaving(false);
+    }
+  };
 
   // 미완료 → 완료 순서로 분리.
   // 미완료: 입력 순서 유지. 완료: completedAt 오름차순(먼저 완료한 게 위, 최근 완료가 하단).
@@ -34,19 +53,21 @@ export function Checklist({ className }: ChecklistProps) {
 
   const toggle = (t: ChecklistTask) => {
     const nextDone = !t.done;
-    upsert({
+    void run(() => upsert({
       ...t,
       done: nextDone,
       completedAt: nextDone ? new Date().toISOString() : undefined,
-    });
+    }), SAVE_FAILED);
   };
 
   const add = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const text = input.trim();
     if (!text) return;
-    upsert({ text, done: false, time: "지금" });
-    setInput("");
+    void run(async () => {
+      await upsert({ text, done: false, time: "지금" });
+      setInput((current) => current.trim() === text ? "" : current);
+    }, SAVE_FAILED);
   };
 
   const renderTask = (t: ChecklistTask) => (
@@ -56,6 +77,7 @@ export function Checklist({ className }: ChecklistProps) {
           type="checkbox"
           className={styles.check}
           checked={t.done}
+          disabled={saving}
           onChange={() => toggle(t)}
         />
         <span className={styles.taskLabel}>{t.text}</span>
@@ -66,7 +88,8 @@ export function Checklist({ className }: ChecklistProps) {
         variant="ghost"
         className={styles.taskDel}
         aria-label={`"${t.text}" 삭제`}
-        onClick={() => remove(t.id)}
+        disabled={saving}
+        onClick={() => void run(() => remove(t.id), DELETE_FAILED)}
       >
         <Icon name="trash" size={16} />
       </IconButton>
@@ -98,11 +121,12 @@ export function Checklist({ className }: ChecklistProps) {
         <IconButton
           type="submit"
           aria-label="할 일 추가"
-          disabled={!input.trim()}
+          disabled={saving || !input.trim()}
         >
           <Icon name="plus" size={18} />
         </IconButton>
       </form>
+      {error && <p className={styles.error} role="alert">{error}</p>}
 
       {tasks.length === 0 ? (
         <EmptyState

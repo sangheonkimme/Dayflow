@@ -14,7 +14,7 @@ const nfc = (s: string | null | undefined) =>
 
 export function toDomain(row: Row): StickyNote {
   return {
-    id: row.id as unknown as number,
+    id: row.id,
     color: row.color as StickyColor,
     title: nfc(row.title),
     emoji: row.emoji ?? undefined,

@@ -1,20 +1,21 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
-import Link from "@tiptap/extension-link";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import { Markdown } from "tiptap-markdown";
 import CharacterCount from "@tiptap/extension-character-count";
 import Placeholder from "@tiptap/extension-placeholder";
 import { Icon } from "@/components/Icon";
-import { IconButton } from "@/components/ui";
-import { FOLDERS, useMemos, memoUpdatedLabel } from "@/data/memos";
+import { Button, IconButton } from "@/components/ui";
+import { FOLDERS, MEMO_REAL_FOLDERS, useMemos, memoUpdatedLabel } from "@/data/memos";
+import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
 import { useDraftField } from "@/lib/useDraftField";
 import type { MemoDoc } from "@/types";
+import { createSaveQueue, type SaveStatus } from "@/lib/saveQueue";
 import styles from "./MemoEditor.module.css";
 
 // ============================================================
@@ -27,11 +28,6 @@ import styles from "./MemoEditor.module.css";
 // - 높이·테두리는 부모가 정한다. 루트는 부모 높이를 채우는 세로 flex 다.
 // ============================================================
 
-/** 메모가 실제로 속할 수 있는 폴더(전체·즐겨찾기·휴지통 같은 가상 폴더 제외) */
-export const MEMO_REAL_FOLDERS = FOLDERS.filter(
-  (f) => f.id !== "all" && f.id !== "starred" && f.id !== "trash",
-);
-
 export function memoFolderLabel(id: string): string {
   return FOLDERS.find((f) => f.id === id)?.label ?? id;
 }
@@ -42,9 +38,10 @@ export interface MemoEditorProps {
   /** 주면 머리 오른쪽 끝에 닫기 버튼이 생긴다(보드 패널, 모바일 화면). */
   onClose?: () => void;
   /** 삭제 확인 후 remove 가 끝나면 호출된다. 부모는 여기서 선택을 비우거나 화면을 닫는다. */
-  onDeleted?: (id: number) => void;
+  onDeleted?: (id: MemoDoc["id"]) => void;
   /** 저장(upsert)이 끝날 때마다 저장된 메모로 호출된다. */
   onSaved?: (memo: MemoDoc) => void;
+  flushBeforeLeave?: RefObject<(() => Promise<boolean>) | null>;
   className?: string;
 }
 
@@ -57,6 +54,7 @@ function MemoEditorInner({
   onClose,
   onDeleted,
   onSaved,
+  flushBeforeLeave,
   className,
 }: MemoEditorProps) {
   const { all, upsert, remove } = useMemos();
@@ -66,21 +64,36 @@ function MemoEditorInner({
   const latestRef = useRef<MemoDoc>(active);
   const onSavedRef = useRef(onSaved);
   const deletedRef = useRef(false);
+  const deleting = useRef(false);
+  const mounted = useRef(true);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const [bodyPending, setBodyPending] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [deletePending, setDeletePending] = useState(false);
   useEffect(() => {
     latestRef.current = active;
-    onSavedRef.current = onSaved;
-  });
-
-  const save = (patch: Partial<MemoDoc>) => {
-    if (deletedRef.current) return;
-    const next = { ...latestRef.current, ...patch };
-    latestRef.current = next;
-    void upsert(next).then((saved) => onSavedRef.current?.(saved));
-  };
-  const saveRef = useRef(save);
+  }, [active]);
   useEffect(() => {
-    saveRef.current = save;
-  });
+    onSavedRef.current = onSaved;
+  }, [onSaved]);
+
+  const upsertRef = useRef(upsert);
+  useEffect(() => {
+    upsertRef.current = upsert;
+  }, [upsert]);
+  const [writeQueue] = useState(() => createSaveQueue<Partial<MemoDoc>>(
+    async (patch) => {
+      const saved = await upsertRef.current({ ...latestRef.current, ...patch });
+      latestRef.current = saved;
+      if (mounted.current) onSavedRef.current?.(saved);
+    },
+    (status) => {
+      if (mounted.current) setSaveStatus(status);
+    },
+  ));
+  const save = (patch: Partial<MemoDoc>) => {
+    if (!deletedRef.current && !deleting.current) void writeQueue.save(patch);
+  };
 
   const titleField = useDraftField<string>({
     value: active.title,
@@ -95,11 +108,12 @@ function MemoEditorInner({
     const next = tagDraft.trim().replace(/^#+/, "");
     setTagDraft("");
     setTagInputOpen(false);
-    if (!next || active.tags.includes(next)) return;
-    save({ tags: [...active.tags, next] });
+    const tags = latestRef.current.tags;
+    if (!next || tags.includes(next)) return;
+    save({ tags: [...tags, next] });
   };
   const removeTag = (t: string) => {
-    save({ tags: active.tags.filter((x) => x !== t) });
+    save({ tags: latestRef.current.tags.filter((x) => x !== t) });
   };
   const openTagInput = () => {
     setTagInputOpen(true);
@@ -112,24 +126,26 @@ function MemoEditorInner({
   // markdown 은 빈 문단을 표현하지 못해 자동저장 왕복에서 빈 줄이 사라졌었다.
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingBodyRef = useRef<string | null>(null);
-  const flushBody = () => {
+  const flushBody = useCallback(() => {
     if (flushTimerRef.current) {
       clearTimeout(flushTimerRef.current);
       flushTimerRef.current = null;
     }
+    if (deletedRef.current) return Promise.resolve(false);
     if (pendingBodyRef.current !== null) {
       const body = pendingBodyRef.current;
       pendingBodyRef.current = null;
-      saveRef.current({ body });
+      if (mounted.current) setBodyPending(false);
+      return writeQueue.save({ body });
     }
-  };
+    return writeQueue.flush();
+  }, [writeQueue]);
 
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit,
+      StarterKit.configure({ link: { openOnClick: false } }),
       Image,
-      Link.configure({ openOnClick: false }),
       TaskList,
       TaskItem.configure({ nested: true }),
       // html:true → 예전에 markdown 으로 저장된 본문도 그대로 읽고, 첫 저장 때 HTML 로 바뀐다.
@@ -155,6 +171,7 @@ function MemoEditorInner({
     },
     onUpdate: ({ editor: ed }) => {
       pendingBodyRef.current = ed.getHTML();
+      setBodyPending(true);
       if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
       flushTimerRef.current = setTimeout(flushBody, 800);
     },
@@ -162,9 +179,19 @@ function MemoEditorInner({
 
   // 언마운트(메모 전환 포함) 때 남은 본문을 저장한다.
   useEffect(() => {
-    return () => flushBody();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      void flushBody();
+    };
+  }, [flushBody]);
+  useEffect(() => {
+    if (!flushBeforeLeave) return;
+    flushBeforeLeave.current = flushBody;
+    return () => {
+      flushBeforeLeave.current = null;
+    };
+  }, [flushBeforeLeave, flushBody]);
 
   // 툴바 눌림 상태를 위해 선택·트랜잭션마다 다시 그린다.
   const [, setTick] = useState(0);
@@ -269,11 +296,12 @@ function MemoEditorInner({
   const [copied, setCopied] = useState(false);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copyShareLink = async () => {
-    const url = `${window.location.origin}/dashboard/memo?id=${active.id}`;
+    const url = new URL("/dashboard/memo", window.location.origin);
+    url.searchParams.set("id", String(active.id));
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(url.href);
     } catch {
-      window.prompt("아래 링크를 복사해 주세요", url);
+      window.prompt("아래 링크를 복사해 주세요", url.href);
       return;
     }
     setCopied(true);
@@ -288,11 +316,21 @@ function MemoEditorInner({
   );
 
   const deleteMemo = async () => {
-    if (!window.confirm(`"${active.title}" 메모를 삭제할까요?`)) return;
-    flushBody();
-    deletedRef.current = true;
-    await remove(active.id);
-    onDeleted?.(active.id);
+    if (deleting.current || !window.confirm(`"${active.title}" 메모를 삭제할까요?`)) return;
+    deleting.current = true;
+    setDeleteError("");
+    setDeletePending(true);
+    try {
+      await flushBody();
+      await remove(active.id);
+      deletedRef.current = true;
+      onDeleted?.(active.id);
+    } catch {
+      setDeleteError(DELETE_FAILED);
+    } finally {
+      deleting.current = false;
+      setDeletePending(false);
+    }
   };
 
   // ── 정보 팝오버 ──
@@ -391,6 +429,7 @@ function MemoEditorInner({
             aria-label="메모 삭제"
             title="삭제"
             onClick={deleteMemo}
+            disabled={deletePending}
           >
             <Icon name="trash" size={16} />
           </IconButton>
@@ -400,9 +439,9 @@ function MemoEditorInner({
               variant="ghost"
               aria-label="메모 닫기"
               title="닫기"
-              onClick={() => {
-                flushBody();
-                onClose();
+              disabled={deletePending}
+              onClick={async () => {
+                if (await flushBody()) onClose();
               }}
             >
               <Icon name="close" size={16} />
@@ -461,11 +500,20 @@ function MemoEditorInner({
             </button>
           ),
         )}
-        <span className={styles.saveStatus}>
-          <Icon name="check" size={14} />
-          자동 저장돼요
+        <span className={styles.saveStatus} role="status">
+          {saveStatus === "error" ? "저장 실패" : bodyPending || saveStatus === "saving"
+            ? "저장 중…" : saveStatus === "saved" ? "저장했어요" : "자동 저장"}
         </span>
       </div>
+      {saveStatus === "error" && (
+        <div className={styles.saveError}>
+          <span role="alert">{SAVE_FAILED}</span>
+          <Button size="sm" variant="secondary" onClick={() => void flushBody()}>
+            다시 저장
+          </Button>
+        </div>
+      )}
+      {deleteError && <p className={styles.saveError} role="alert">{deleteError}</p>}
 
       <div className={styles.paper}>
         <input

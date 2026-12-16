@@ -2,6 +2,7 @@
 // transactions mapper — Txn ↔ public.transactions
 // ============================================================
 
+import { toLocalHm, toLocalYmd } from "@/lib/date";
 import type { Txn, TxnType } from "@/types";
 import type { TablesInsert, Tables } from "@/data/source/db.types";
 
@@ -16,9 +17,10 @@ export interface TxnJoinedRow extends Row {
 
 /** DB row → 도메인. amount는 항상 양수로 저장되며, kind에서 type을 derive. */
 export function toDomain(row: TxnJoinedRow): Txn {
-  const date = row.occurred_at.slice(0, 10);
-  const time =
-    row.occurred_at.length >= 16 ? row.occurred_at.slice(11, 16) : undefined;
+  // occurred_at은 timestamptz다. 저장할 때 사용한 로컬 날짜·시각으로 복원한다.
+  const occurred = new Date(row.occurred_at);
+  const date = toLocalYmd(occurred);
+  const time = toLocalHm(occurred);
   const type: TxnType = row.kind === "income" ? "in" : "out";
   return {
     id: row.id,
@@ -45,7 +47,7 @@ export interface TxnToRowContext {
 }
 
 export function toRow(input: Partial<Txn>, ctx: TxnToRowContext): Insert {
-  const date = input.date ?? new Date().toISOString().slice(0, 10);
+  const date = input.date ?? toLocalYmd(new Date());
   const time = input.time ?? "00:00";
   const occurred_at = new Date(`${date}T${time}:00`).toISOString();
   const kind = input.type === "in" ? "income" : "expense";
@@ -53,12 +55,14 @@ export function toRow(input: Partial<Txn>, ctx: TxnToRowContext): Insert {
   return {
     id: typeof input.id === "string" ? input.id : undefined,
     user_id: ctx.userId,
-    account_id: ctx.accountId ?? null,
+    // 계좌를 수정하지 않는 거래 폼은 기존 계좌 연결을 유지한다.
+    account_id: ctx.accountId,
     category_id: ctx.categoryId ?? null,
     kind,
     amount,
     description: input.label ?? null,
-    memo: input.note ?? input.memo ?? null,
+    // 상세 패널에서 memo만 수정할 수 있어 이전 note보다 우선한다.
+    memo: input.memo ?? input.note ?? null,
     occurred_at,
   };
 }

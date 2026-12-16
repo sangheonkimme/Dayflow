@@ -219,9 +219,7 @@ export interface SubscriptionsView extends RepositoryQueryView<Subscription> {
 }
 
 export function useSubscriptions(status?: SubStatus): SubscriptionsView {
-  const view = useRepositoryQuery(getDataSource().subscriptions, {
-    queryKey: ["subscriptions"],
-  });
+  const view = useRepositoryQuery(getDataSource().subscriptions);
   const { data: all } = view;
   const data = useMemo(() => {
     if (!status) return all;

@@ -220,6 +220,26 @@ export const FOLDERS: MemoFolder[] = [
   { id: "trash", label: "휴지통", icon: "trash" },
 ];
 
+/** 메모가 실제로 속할 수 있는 폴더(전체·즐겨찾기·휴지통 같은 가상 폴더 제외) */
+export const MEMO_REAL_FOLDERS = FOLDERS.filter(
+  (f) => f.id !== "all" && f.id !== "starred" && f.id !== "trash",
+);
+
+/** 저장소가 id를 발급하며 가상 폴더에서 생성한 문서는 개인 폴더에 둔다. */
+export function createMemoDraft(folder = "personal"): Omit<MemoDoc, "id"> {
+  return {
+    title: "제목 없는 메모",
+    folder: MEMO_REAL_FOLDERS.some((f) => f.id === folder) ? folder : "personal",
+    tags: [],
+    starred: false,
+    pinned: false,
+    updated: "방금",
+    word: 0,
+    excerpt: "",
+    body: "# 제목 없는 메모\n\n",
+  };
+}
+
 // ─────────────────────────────────────────────
 // Derived display selectors
 // ─────────────────────────────────────────────
@@ -291,9 +311,7 @@ export interface MemosView extends RepositoryQueryView<MemoDoc> {
 }
 
 export function useMemos(folder?: string): MemosView {
-  const view = useRepositoryQuery(getDataSource().memos, {
-    queryKey: ["memos"],
-  });
+  const view = useRepositoryQuery(getDataSource().memos);
   const { data: all } = view;
   const data = useMemo(() => {
     if (!folder || folder === "all") return all;
@@ -306,7 +324,7 @@ export function useMemos(folder?: string): MemosView {
 
 // ─────────────────────────────────────────────
 // Facets — 사이드바 카운트/태그 클라이언트 derive
-// useMemos() 와 같은 query key 캐시를 공유하므로 추가 fetch 없음.
+// useMemos() 와 같은 저장소를 공유하므로 추가 fetch 없음.
 // 전체 메모를 한 번 순회 (O(N)) — 보통 N<수백이라 무시할 수준.
 // 데이터셋이 1k+ 로 커지면 Supabase 집계(group by folder, distinct tags) 로 분리 고려.
 // ─────────────────────────────────────────────

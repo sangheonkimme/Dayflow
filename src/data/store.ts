@@ -9,10 +9,12 @@
 // Supabase 도입 시: Repository 어댑터가 초기 fetch 결과를 setAll로 채우고,
 // realtime 이벤트를 upsert / remove로 흘리기만 하면 hook 레이어는 변경 불필요.
 
+import type { RecordId } from "@/types";
+
 export type Status = "idle" | "loading" | "success" | "error";
 
 export interface Identifiable {
-  id: string | number;
+  id: RecordId;
 }
 
 export interface Store<T extends Identifiable> {
@@ -32,6 +34,8 @@ export interface Store<T extends Identifiable> {
 
 export function createStore<T extends Identifiable>(
   initial: T[] = [],
+  // 초기 조회의 정렬을 유지하면서 변경된 행만 이동한다.
+  order?: "prepend" | ((a: T, b: T) => number),
 ): Store<T> {
   let items: readonly T[] = Object.freeze([...initial]);
   let status: Status = initial.length > 0 ? "success" : "idle";
@@ -64,13 +68,28 @@ export function createStore<T extends Identifiable>(
     upsert: (item) => {
       const idx = items.findIndex((x) => x.id === item.id);
       const next = [...items];
-      if (idx >= 0) next[idx] = item;
+      if (typeof order === "function" && (idx < 0 || order(items[idx], item) !== 0)) {
+        if (idx >= 0) next.splice(idx, 1);
+        let lo = 0;
+        let hi = next.length;
+        while (lo < hi) {
+          const mid = Math.floor((lo + hi) / 2);
+          if (order(next[mid], item) <= 0) lo = mid + 1;
+          else hi = mid;
+        }
+        next.splice(lo, 0, item);
+      } else if (idx >= 0) next[idx] = item;
+      else if (order === "prepend") next.unshift(item);
       else next.push(item);
       items = Object.freeze(next);
       emit();
     },
     remove: (id) => {
-      items = Object.freeze(items.filter((x) => x.id !== id));
+      const index = items.findIndex((item) => item.id === id);
+      if (index < 0) return;
+      const next = [...items];
+      next.splice(index, 1);
+      items = Object.freeze(next);
       emit();
     },
     reset: () => {

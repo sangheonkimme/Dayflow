@@ -86,9 +86,7 @@ export interface DailyLogView {
 }
 
 export function useDailyLog(date?: string): DailyLogView {
-  const view = useRepositoryQuery(getDataSource().dailyLog, {
-    queryKey: ["dailyLog"],
-  });
+  const view = useRepositoryQuery(getDataSource().dailyLog);
   const id = date ?? todayId();
   const entry = useMemo(
     () => view.data.find((e) => e.id === id) ?? null,

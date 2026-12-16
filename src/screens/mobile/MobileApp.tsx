@@ -1,5 +1,6 @@
 "use client";
-import { Suspense, lazy, useCallback, useState, type ReactNode } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import styles from "@/screens/mobile/mobile.module.css";
 import { useAuth } from "@/data/auth";
@@ -21,6 +22,15 @@ import { MobileLedger } from "@/screens/mobile/tabs/Ledger";
 import { MobileCalendar } from "@/screens/mobile/tabs/Calendar";
 import { MobileMemo } from "@/screens/mobile/tabs/Memo";
 import { MobileMenu } from "@/screens/mobile/tabs/Menu";
+import {
+  mobileBackHref,
+  mobileLocation,
+  mobileMemoHref,
+  mobileMemoListHref,
+  mobileRouteHref,
+  type MobileRoute,
+  type MobileTab,
+} from "@/screens/mobile/navigation";
 
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
 import { ToastHost } from "@/screens/mobile/shared/Toast";
@@ -55,15 +65,6 @@ import { ChangePasswordSheet } from "@/screens/mobile/sheets/ChangePasswordSheet
 // Dayflow Mobile 셸 — 탭: 홈 / 거래 / ＋ / 캘린더 / 메모 (명세 §5.6)
 // 메뉴(구독·알림·프로필·테마·도구)는 상단 오른쪽 프로필 버튼으로 연다.
 // ============================================================
-
-type MobileTab = "home" | "ledger" | "calendar" | "memo";
-/** 프로필 버튼으로 들어가는 스택 화면. "menu" 가 스택의 뿌리. */
-type StackRoute = "menu" | "subs" | "profile" | "theme" | "salary" | "loan";
-type MobileRoute = MobileTab | StackRoute;
-
-const TABS: readonly MobileTab[] = ["home", "ledger", "calendar", "memo"];
-const isTab = (r: string): r is MobileTab =>
-  (TABS as readonly string[]).includes(r);
 
 /**
  * 시트는 열릴 때만 마운트한다(닫힌 시트로 Tab 포커스가 새던 문제 A3).
@@ -130,14 +131,17 @@ const todayLabel = () =>
   });
 
 const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const { tab, stackTop, memoId } = mobileLocation(pathname, searchParams, initialTab);
+  const pendingHref = useRef<string | null>(null);
   const { user } = useAuth();
   const userName = user?.displayName || user?.email?.split("@")[0] || "";
   const avatarChar = (userName[0] ?? "나").toUpperCase();
   const { all: txnsAll } = useTransactions();
   const budget = useMonthBudget(txnsAll);
 
-  const [tab, setTab] = useState<MobileTab>(initialTab);
-  const [stack, setStack] = useState<StackRoute[]>([]);
   // 캘린더 탭에서 고른 날 — ＋ 버튼의 "일정 추가" 날짜로도 쓴다.
   const [calDate, setCalDate] = useState(() => toLocalYmd(new Date()));
 
@@ -154,25 +158,51 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
-  // 메모 편집 화면. MemoDoc = 기존 메모 열기, "new" = 새 메모, null = 닫힘.
-  const [memoTarget, setMemoTarget] = useState<MemoDoc | "new" | null>(null);
+  // 기존 메모는 복사한 링크와 브라우저 뒤로가기에서도 같은 화면을 연다.
+  const [newMemoOpen, setNewMemoOpen] = useState(false);
+  const memoDetailsOpen = !!memoId || (tab === "memo" && !stackTop && newMemoOpen);
 
-  const stackTop = stack[stack.length - 1];
+  useEffect(() => {
+    if (tab !== "memo" || stackTop || memoId) setNewMemoOpen(false);
+  }, [tab, stackTop, memoId]);
 
-  const goTab = (t: MobileTab) => {
-    setTab(t);
-    setStack([]);
+  // 앱에서 진입한 화면은 이전 방문으로 돌아간다. 주소를 직접 연 경우엔 상위 화면으로 이동한다.
+  useLayoutEffect(() => {
+    if (pendingHref.current !== window.location.pathname + window.location.search) return;
+    pendingHref.current = null;
+    window.history.replaceState({ ...window.history.state, dayflowMobileVisit: true }, "");
+  }, [pathname, searchParams]);
+
+  const pushMobileHref = (href: string) => {
+    if (href === window.location.pathname + window.location.search) return;
+    pendingHref.current = href;
+    router.push(href, { scroll: false });
   };
-  const pushStack = (route: StackRoute) => setStack((s) => [...s, route]);
-  const popStack = () => setStack((s) => s.slice(0, -1));
 
-  // 탭 경로는 탭으로, 그 밖(subs/notif/…)은 메뉴 스택 위에 쌓는다.
   const navigate = (route: MobileRoute) => {
-    if (isTab(route)) {
-      goTab(route);
+    if (route === (stackTop ?? tab)) return;
+    pushMobileHref(mobileRouteHref(route, tab));
+  };
+
+  const popStack = () => {
+    if (!stackTop) return;
+    if (window.history.state?.dayflowMobileVisit) {
+      router.back();
       return;
     }
-    setStack(route === "menu" ? ["menu"] : ["menu", route]);
+    router.replace(mobileBackHref(tab, stackTop), { scroll: false });
+  };
+
+  const openMemo = (memo: MemoDoc) => pushMobileHref(mobileMemoHref(memo.id));
+  const closeMemo = () => {
+    if (!memoId) {
+      setNewMemoOpen(false);
+    } else if (window.history.state?.dayflowMobileVisit) {
+      router.back();
+    } else {
+      const { search, hash } = window.location;
+      router.replace(mobileMemoListHref(search, hash), { scroll: false });
+    }
   };
 
   const openEvent = (editing?: CalendarEvent, date?: string) =>
@@ -201,13 +231,13 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
         openSubSheet(pick.sub);
         break;
       case "memo":
-        setMemoTarget(pick.memo);
+        openMemo(pick.memo);
         break;
       case "sticky":
         openStickySheet(pick.note);
         break;
       case "todo":
-        goTab("home");
+        navigate("home");
         break;
       case "route":
         navigate(pick.route);
@@ -253,7 +283,7 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
         <SubHeader title="내 메뉴" onBack={popStack} />
         <MobileMenu
           onNavigate={navigate}
-          onProfile={() => pushStack("profile")}
+          onProfile={() => navigate("profile")}
         />
       </>
     );
@@ -284,8 +314,8 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
   } else {
     page = (
       <MobileMemo
-        onOpenMemo={(memo) => setMemoTarget(memo)}
-        onNewMemo={() => setMemoTarget("new")}
+        onOpenMemo={openMemo}
+        onNewMemo={() => setNewMemoOpen(true)}
         onOpenSticky={openStickySheet}
       />
     );
@@ -303,7 +333,7 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
   return (
     <div className={styles.dfm}>
       {!stackTop && (
-        <header className={styles.dfmTop}>
+        <header className={styles.dfmTop} inert={memoDetailsOpen}>
           <div className={styles.dfmTitleBlock}>
             <p className={styles.dfmDate}>{todayLabel()}</p>
             <h1 className={styles.dfmTitle}>{title}</h1>
@@ -327,17 +357,18 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
       <main
         key={viewKey}
         className={`${styles.dfmBody} ${stackTop ? styles.dfmBodyStack : ""}`}
+        inert={memoDetailsOpen}
       >
         {page}
       </main>
 
-      <nav className={styles.dfmTabbar} aria-label="탭">
+      <nav className={styles.dfmTabbar} aria-label="탭" inert={memoDetailsOpen}>
         {TAB_ITEMS.slice(0, 2).map((t) => (
           <TabButton
             key={t.key}
             item={t}
             active={!stackTop && tab === t.key}
-            onSelect={goTab}
+            onSelect={navigate}
           />
         ))}
         <div className={styles.dfmFabCell}>
@@ -355,7 +386,7 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
             key={t.key}
             item={t}
             active={!stackTop && tab === t.key}
-            onSelect={goTab}
+            onSelect={navigate}
           />
         ))}
       </nav>
@@ -390,6 +421,7 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
             editing={eventSheet.value.editing}
             initialDate={eventSheet.value.date}
             onClose={closeEventSheet}
+            onSavedDate={setCalDate}
           />
         )}
       </SheetSlot>
@@ -438,11 +470,11 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
         )}
       </SheetSlot>
 
-      {memoTarget && (
+      {memoDetailsOpen && (
         <MemoDetailScreen
-          key={memoTarget === "new" ? "new" : memoTarget.id}
-          target={memoTarget}
-          onClose={() => setMemoTarget(null)}
+          key={memoId ? `memo-${memoId}` : "new"}
+          memoId={memoId}
+          onClose={closeMemo}
         />
       )}
 

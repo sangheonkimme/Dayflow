@@ -1,10 +1,5 @@
 "use client";
-// Dashboard 는 인증 사용자별 상태가 다양해 정적 prerender 불가 — 클라 전용.
-// (force-dynamic 은 client component 에서 export 불가라, 대신 useSyncExternalStore
-// SSR 에러를 무시하도록 children 에 export const dynamic 두는 게 정석. 단 모든
-// dashboard 페이지에 일일이 추가하기 번거로워서 페이지별로 처리.)
-// Phase 3 에서 RSC + HydrationBoundary 도입 시 일부 페이지는 서버 렌더 가능.
-
+// 인증 확인과 데이터 소스 초기화가 끝난 뒤 대시보드 화면을 마운트한다.
 // 대시보드 공통 chrome 스타일.
 // SearchOverlay 는 src/components/SearchOverlay 로 분리됨 (Phase 1).
 // mobile-app.css 는 Phase 4b stage-7 에서 mobile.module.css 로 완전 이전됨 (git rm).
@@ -19,16 +14,10 @@ import {
   PageSkeleton,
   Sidebar,
 } from "@/components/Shell";
-import {
-  TweaksPanel,
-  TweakSection,
-  TweakToggle,
-  TweakRadio,
-} from "@/components/TweaksPanel";
 import { DemoBanner } from "@/components/DemoBanner";
 import { UpgradeReturnWatcher } from "@/components/UpgradeReturnWatcher";
-import { TxnModal } from "@/screens/ledger/TxnModal";
-import { EventModal } from "@/screens/calendar/EventModal";
+import { Button, EmptyState } from "@/components/ui";
+import styles from "./layout.module.css";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { usePreferences, usePreferencesSync } from "@/data/preferences";
 import { useAuth } from "@/data/auth";
@@ -37,13 +26,27 @@ import { useEvents } from "@/data/events";
 import { useDataModeStore } from "@/store/dataMode";
 import { useModalStore } from "@/store/modal";
 import { useSearchStore } from "@/store/search";
-import { configureDataSource, getReadyPromise } from "@/data/source";
+import {
+  configureDataSource,
+  getCurrentMode,
+  isDataSourceReady,
+  resetDataSource,
+  retryDataSource,
+} from "@/data/source";
 import { queryClient } from "@/lib/query-client";
+import { authLoginUrl } from "@/lib/auth/flow";
 import { navKeyToHref, pathToNavKey } from "@/lib/nav";
-import type { AccentColor } from "@/types";
+import type { AccentColor, ModalState } from "@/types";
 
 import type { SearchEntry } from "@/components/SearchOverlay/SearchOverlay";
 
+const DashboardTweaks = lazy(() => import("./DashboardTweaks"));
+const TxnModal = lazy(() =>
+  import("@/screens/ledger/TxnModal").then((m) => ({ default: m.TxnModal })),
+);
+const EventModal = lazy(() =>
+  import("@/screens/calendar/EventModal").then((m) => ({ default: m.EventModal })),
+);
 const SearchOverlay = lazy(() =>
   import("@/components/SearchOverlay/SearchOverlay").then((m) => ({
     default: m.SearchOverlay,
@@ -67,23 +70,27 @@ export default function AppLayout({
   const [tweaks, setTweak] = usePreferences();
   const auth = useAuth();
   const mode = useDataModeStore((s) => s.mode);
-  const userId = auth.user?.id ?? null;
+  const userId = auth.status === "authed" ? (auth.user?.id ?? null) : null;
   const sourceKey = `${mode}:${userId ?? "guest"}`;
 
-  // 환경설정 Supabase 동기화 (로그인 사용자 한정, 비로그인은 no-op).
+  // 데모에서는 게스트 설정을 사용해 로그인 계정의 환경설정에 쓰지 않는다.
   usePreferencesSync(mode === "live" ? userId : null);
-  const [readyKey, setReadyKey] = useState<string | null>(null);
+  const [sourceState, setSourceState] = useState<{
+    key: string;
+    status: "loading" | "ready" | "error";
+  } | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
-  const modal = useModalStore((s) => s.modal);
   const closeModal = useModalStore((s) => s.close);
-  const { upsert: upsertTxn, remove: removeTxn } = useTransactions();
-  const { upsert: upsertEvent, remove: removeEvent } = useEvents();
   const searchOpen = useSearchStore((s) => s.open);
   const setSearchOpen = useSearchStore((s) => s.setOpen);
   const closeSearch = useCallback(() => setSearchOpen(false), [setSearchOpen]);
   const navigateFromSearch = useCallback(
     (entry: SearchEntry) => {
-      router.push(navKeyToHref(entry.id));
+      if (entry.type === "txn") return useModalStore.getState().openTxn(entry.txn);
+      if (entry.type === "event") return useModalStore.getState().openEvent(entry.event);
+      const path = navKeyToHref(entry.id);
+      router.push(entry.type === "memo" ? `${path}?id=${encodeURIComponent(entry.memoId)}` : path);
     },
     [router],
   );
@@ -99,21 +106,51 @@ export default function AppLayout({
   const showDevTweaks =
     process.env.NODE_ENV !== "production" ||
     process.env.NEXT_PUBLIC_SHOW_TWEAKS === "1";
+  const devPanel = showDevTweaks && (
+    <Suspense fallback={null}>
+      <DashboardTweaks tweaks={tweaks} setTweak={setTweak} />
+    </Suspense>
+  );
+
+  useEffect(() => () => {
+    if (getCurrentMode() === "live") {
+      resetDataSource();
+      queryClient.clear();
+    }
+    closeModal();
+    setSearchOpen(false);
+    document.body.classList.remove("dark");
+    document.documentElement.style.removeProperty("--yellow");
+  }, [closeModal, setSearchOpen]);
 
   // 데이터 소스 mode + userId 갱신.
   useEffect(() => {
     if (auth.status === "unknown") return;
     const changed = configureDataSource({ mode, userId });
-    if (changed) queryClient.clear();
+    if (changed) {
+      queryClient.clear();
+      closeModal();
+      setSearchOpen(false);
+    }
+    if (auth.status === "guest" && mode === "live") {
+      setSourceState(null);
+      return;
+    }
+
     let cancelled = false;
-    setReadyKey(null);
-    getReadyPromise().finally(() => {
-      if (!cancelled) setReadyKey(sourceKey);
-    });
+    setSourceState({ key: sourceKey, status: "loading" });
+    retryDataSource().then(
+      () => {
+        if (!cancelled) setSourceState({ key: sourceKey, status: "ready" });
+      },
+      () => {
+        if (!cancelled) setSourceState({ key: sourceKey, status: "error" });
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [mode, userId, auth.status, sourceKey]);
+  }, [mode, userId, auth.status, sourceKey, retryCount, closeModal, setSearchOpen]);
 
   // 다크 모드 + 액센트 컬러
   useEffect(() => {
@@ -138,7 +175,9 @@ export default function AppLayout({
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setSearchOpen(true);
+        if (e.isComposing || e.repeat) return;
+        if (useSearchStore.getState().open) return setSearchOpen(false);
+        if (!document.querySelector('[role="dialog"][aria-modal="true"]')) setSearchOpen(true);
       }
     };
     window.addEventListener("keydown", handler);
@@ -147,13 +186,52 @@ export default function AppLayout({
 
   // 인증 게이트: 비로그인 + live 모드면 /login. mock 모드는 데모로 통과.
   useEffect(() => {
-    if (auth.status === "guest" && mode === "live") router.replace("/login");
+    if (auth.status !== "guest" || mode !== "live") return;
+    const { origin, pathname, search, hash } = window.location;
+    const loginUrl = authLoginUrl(origin, pathname + search + hash);
+    router.replace(loginUrl.pathname + loginUrl.search);
   }, [auth.status, mode, router]);
 
   // 초기 세션 복원 / 데이터 소스 init 중 splash (로고 + 뼈대)
-  if (auth.status === "unknown" || readyKey !== sourceKey) {
+  if (
+    auth.status === "unknown" ||
+    (auth.status === "guest" && mode === "live") ||
+    sourceState?.key !== sourceKey ||
+    sourceState.status === "loading"
+  ) {
     return <LoadingScreen />;
   }
+
+  if (sourceState.status === "error") {
+    return (
+      <main
+        style={{
+          minHeight: "100dvh",
+          display: "grid",
+          placeContent: "center",
+        }}
+      >
+        <EmptyState
+          role="alert"
+          title="데이터를 불러오지 못했어요"
+          description="연결을 확인하고 다시 시도해 주세요."
+          action={
+            <Button
+              variant="primary"
+              onClick={() => {
+                setSourceState({ key: sourceKey, status: "loading" });
+                setRetryCount((count) => count + 1);
+              }}
+            >
+              다시 시도
+            </Button>
+          }
+        />
+      </main>
+    );
+  }
+
+  if (!isDataSourceReady({ mode, userId })) return <LoadingScreen />;
 
   // 모바일 — MobileApp 단일 진입. 라우트 분기는 내부 탭으로.
   // 동적 뷰포트 높이(100dvh) flex 컬럼: DemoBanner(있으면) 가 자기 높이를
@@ -173,7 +251,7 @@ export default function AppLayout({
           <DemoBanner />
           <MobileApp initialTab="home" />
         </div>
-        {showDevTweaks && <Tweaks tweaks={tweaks} setTweak={setTweak} />}
+        {devPanel}
       </Suspense>
     );
   }
@@ -187,23 +265,7 @@ export default function AppLayout({
         </main>
       </AppFrame>
 
-      {modal?.type === "txn" && (
-        <TxnModal
-          onClose={closeModal}
-          editing={modal.editing}
-          initialQuickText={modal.quickText}
-          onDelete={async (t) => { if (t.id != null) await removeTxn(t.id); }}
-          onSave={(t: any) => upsertTxn(t)}
-        />
-      )}
-      {modal?.type === "event" && (
-        <EventModal
-          onClose={closeModal}
-          editing={modal.editing}
-          onDelete={async (e) => { if (e.id != null) await removeEvent(e.id); }}
-          onSave={(e: any) => upsertEvent(e)}
-        />
-      )}
+      <DashboardDialogs />
 
       {searchOpen && (
         <Suspense fallback={null}>
@@ -215,95 +277,64 @@ export default function AppLayout({
         </Suspense>
       )}
 
-      {showDevTweaks && <Tweaks tweaks={tweaks} setTweak={setTweak} />}
+      {devPanel}
     </>
   );
 }
 
-function Tweaks({
-  tweaks,
-  setTweak,
-}: {
-  tweaks: any;
-  setTweak: (k: string, v: any) => void;
-}) {
-  const auth = useAuth();
-  const mode = useDataModeStore((s) => s.mode);
-  const setDataMode = useDataModeStore((s) => s.setMode);
+function DashboardDialogs() {
+  const modal = useModalStore((s) => s.modal);
+  const closeModal = useModalStore((s) => s.close);
+  if (!modal) return null;
   return (
-    <TweaksPanel title="Tweaks">
-      <TweakSection title="모양">
-        <TweakToggle
-          label="다크 모드"
-          value={tweaks.dark}
-          onChange={(v: boolean) => setTweak("dark", v)}
-        />
-        <TweakRadio
-          label="포인트 컬러"
-          value={tweaks.accent}
-          options={[
-            { value: "yellow", label: "노랑" },
-            { value: "coral", label: "코랄" },
-            { value: "mint", label: "민트" },
-            { value: "lilac", label: "라일락" },
-          ]}
-          onChange={(v: string) => setTweak("accent", v as AccentColor)}
-        />
-      </TweakSection>
-      <TweakSection title="레이아웃">
-        <TweakToggle
-          label="달력 표시"
-          value={tweaks.showCalendar}
-          onChange={(v: boolean) => setTweak("showCalendar", v)}
-        />
-        <TweakToggle
-          label="모바일 강제 (프리뷰)"
-          value={tweaks.forceMobile}
-          onChange={(v: boolean) => setTweak("forceMobile", v)}
-        />
-      </TweakSection>
-      <TweakSection title="데이터 모드">
-        <TweakRadio
-          label="소스"
-          value={mode}
-          options={[
-            { value: "mock", label: "데모(시드)" },
-            { value: "live", label: "실데이터" },
-          ]}
-          onChange={(v: string) => setDataMode(v as "live" | "mock")}
-        />
-        <div
-          style={{ fontSize: 11, color: "var(--ink-mute)", padding: "4px 0" }}
-        >
-          {mode === "mock"
-            ? "in-memory 시드 — 새로고침 시 리셋"
-            : "Supabase 연결 — 로그인 필요"}
-        </div>
-      </TweakSection>
-      <TweakSection title="인증">
-        <div
-          style={{ fontSize: 12, color: "var(--ink-mute)", padding: "4px 0" }}
-        >
-          {auth.user ? auth.user.email : "비로그인"}
-        </div>
-        {auth.user && (
-          <button
-            type="button"
-            className="tweak-btn"
-            onClick={() => auth.signOut()}
-            style={{
-              background: "transparent",
-              border: "1px solid var(--line)",
-              borderRadius: 8,
-              padding: "6px 10px",
-              fontSize: 12,
-              cursor: "pointer",
-            }}
-          >
-            로그아웃
-          </button>
-        )}
-      </TweakSection>
-    </TweaksPanel>
+    <Suspense fallback={<DialogLoading onClose={closeModal} />}>
+      {modal.type === "txn"
+        ? <TransactionDialog modal={modal} onClose={closeModal} />
+        : <EventDialog modal={modal} onClose={closeModal} />}
+    </Suspense>
+  );
+}
+
+// 입력창이 열리기 전에는 실행 버튼에 포커스를 남겨 둔다.
+function DialogLoading({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.isComposing && !event.defaultPrevented) onClose();
+    };
+    document.addEventListener("keydown", cancel);
+    return () => document.removeEventListener("keydown", cancel);
+  }, [onClose]);
+  return <div role="status" className={styles.loading}>입력창을 불러오고 있어요.</div>;
+}
+
+type DialogProps<Kind extends "txn" | "event"> = {
+  modal: Extract<ModalState, { type: Kind }>;
+  onClose: () => void;
+};
+
+function TransactionDialog({ modal, onClose }: DialogProps<"txn">) {
+  const { upsert, remove } = useTransactions();
+  const id = modal.editing?.id;
+  return (
+    <TxnModal
+      onClose={onClose}
+      editing={modal.editing}
+      initialQuickText={modal.quickText}
+      onDelete={id == null ? undefined : () => remove(id)}
+      onSave={upsert}
+    />
+  );
+}
+
+function EventDialog({ modal, onClose }: DialogProps<"event">) {
+  const { upsert, remove } = useEvents();
+  const id = modal.editing?.id;
+  return (
+    <EventModal
+      onClose={onClose}
+      editing={modal.editing}
+      onDelete={id == null ? undefined : () => remove(id)}
+      onSave={upsert}
+    />
   );
 }
