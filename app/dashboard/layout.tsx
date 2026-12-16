@@ -1,10 +1,5 @@
 "use client";
 // 인증 확인과 데이터 소스 초기화가 끝난 뒤 대시보드 화면을 마운트한다.
-// 대시보드 공통 chrome 스타일.
-// SearchOverlay 는 src/components/SearchOverlay 로 분리됨 (Phase 1).
-// mobile-app.css 는 Phase 4b stage-7 에서 mobile.module.css 로 완전 이전됨 (git rm).
-// mobile.css 는 데스크탑 chrome 의 모바일 미디어쿼리 — 글로벌 잔존.
-import "@/styles/mobile.css";
 
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
@@ -260,7 +255,7 @@ export default function AppLayout({
     <>
       <UpgradeReturnWatcher />
       <AppFrame sidebar={<Sidebar active={active} />} top={<DemoBanner />}>
-        <main className="main" data-screen-label={active ?? undefined}>
+        <main className={styles.main} data-screen-label={active ?? undefined}>
           <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
         </main>
       </AppFrame>

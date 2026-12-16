@@ -125,7 +125,7 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 
 - 토큰은 `src/styles/styles.css` 에 정의: `--paper/--surface/--sunken/--line/--line-strong/--ink/--ink-2/--ink-3/--on-ink/--highlight/--on-highlight/--income/--alert`, 글자 `--text-hero…--text-xs`, 모서리 `--radius-sm/md/lg/pill`, 간격 `--space-1…7`. 옛 이름(`--bg`, `--card`, `--ink-mute`, `--red` …)은 별칭으로 남아 있다.
 - 글꼴: Pretendard(`next/font/local`, `--font-sans`). Gaegu(`--hand`)는 로고에만(스티커 메모도 본문 글꼴). 숫자는 `tabular-nums`. 실제 고정폭은 `--code`.
-- 글로벌 CSS 는 `styles.css`(토큰·셸·모달 바탕), `pages.css`(공유 page chrome), `mobile.css`, `landing.css`(`.landing-root` 스코프 — 일부 클래스는 아직 전역) 뿐이다.
+- 공용 디자인 토큰은 `styles.css`에서 관리한다. 셸과 캘린더는 CSS 모듈을 쓰고, 랜딩 전용 `landing.css`는 랜딩 화면에서만 불러온다.
 - **새 글로벌 클래스 금지.** 컴포넌트 옆 `*.module.css` 를 쓴다. 새 CSS 에 hex 를 직접 쓰지 않고 토큰을 쓴다.
 - 화면 머리는 `PageHeader`, 버튼·칩·세그먼트·입력은 `src/components/ui` 를 쓴다. 아이콘은 `Icon`. UI 에 이모지를 아이콘처럼 쓰지 않는다.
 

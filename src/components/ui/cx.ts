@@ -1,4 +1,4 @@
-// className 병합 — 거짓 값은 건너뛴다. ui/ 내부 전용 (배럴에서 내보내지 않음).
+// className 병합 — 거짓 값은 건너뛴다. CSS 모듈에서 조건부 클래스에 사용한다.
 export function cx(
   ...parts: Array<string | false | null | undefined>
 ): string {

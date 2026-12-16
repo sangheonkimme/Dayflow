@@ -362,29 +362,12 @@ Import everything from one path: `import { Button, IconButton, Segmented, Chip, 
   compact?: boolean   (smaller padding for small cards)
   className?: string; + div props (no children)
 
-### 8.3 공용 chrome (pages.css · Modal · DemoBanner · SearchOverlay)
+### 8.3 공용 화면 요소
 
-Global class behaviour that screen owners will see (names unchanged):
-- Page head:
-  - .page-head: flex-wrap, centred vertically, gap 16, margin-bottom 20.
-  - .crumb: 13px, --ink-3, normal case.
-  - .page-title: --text-xl/700.
-  - .page-title .hand-sub: plain sans 14px --ink-3. Delete it from markup.
-  - .page-sub: 13px --ink-3.
-- .filter-tabs / .filter-tab(.on): look like the shared Segmented sm (--sunken track, selected cell --surface + --shadow-sm).
-- Money colours:
-  - .txn-amount.in and .bar.in use --income.
-  - .txn-amount.out and .bar.out use --ink, no longer red. Markup must add the − sign itself.
-  - .stat-card .delta.up is --income, .down is --ink-2.
-- Calendar:
-  - .big-event: the inline background shows only as a 3px left stripe. The rest gets a --surface overlay and --ink text, so do not set color:white.
-  - .today-pill: looks like Badge highlight.
-  - .cal-nav: 36px tall.
-- Hover edit buttons (.txn-edit-btn, .upc-edit-btn, .cal-event-edit-btn) and .upc rows are defined only in pages.css. The buttons are at least 36px, absolutely positioned, and appear on row hover or :focus-visible.
-- Modal close button: `.modal-head > .icon-btn` and `.modal-head > .modal-close` become a 44px borderless close button. min-width/min-height override the inline width/height 32 in the markup.
-- Danger buttons:
-  - .timer-btn.danger-btn and .timer-btn.ghost-danger look like Button danger.
-  - .timer-btn.danger is filled --alert with --on-ink text.
+- 페이지 제목은 `PageHeader`, 필터는 `Segmented`, 금액은 `Amount`를 쓴다.
+- 캘린더의 월간 그리드는 `CalendarPage.module.css`에 둔다. 오늘은 강조색, 선택일은 테두리로 구분한다. 좁은 칸에서는 시작 시각을 감추고 선택한 날짜의 목록에 정확한 시간을 표시한다.
+- 홈과 캘린더는 `CalendarEventRow`를 공유한다. 일정 수정 버튼은 마우스를 올리지 않아도 보이고, 일정 제목과 장소가 길면 줄바꿈한다.
+- 모달 닫기는 `ModalCloseButton`, 삭제는 `Button`의 danger 변형을 사용한다.
 - Selected chips: .cat-tile.on, .time-chip.on and .duration-row button.on use --highlight + --on-highlight with an --ink border (no more ink background with yellow text).
 - .seg.big no longer fixes the track height. Its buttons are 38px, so the track is 44px.
 - Search: SearchEntry ids are now home/txns/subs/calendar/memo/salary/loan/crop/pdf/settings. Transaction results use id "txns" (was "ledger"); the SearchEntry type itself is unchanged.

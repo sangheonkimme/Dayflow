@@ -427,30 +427,6 @@
   font-weight: var(--weight-semibold);
 }
 
-/* 목록 행의 수정 버튼(.txn-edit-btn / .upc-edit-btn / .cal-event-edit-btn)과
-   .upc 행 모양은 src/styles/pages.css 로 모았다 (이 파일은 모달을 쓰는
-   화면에서만 로드돼 로드 순서에 따라 결과가 달라졌다). */
-
-@media (max-width: 1100px) {
-  /* 사이드바 축소 규칙(.sidebar/.nav-item/.brand-name 등)은 Shell 이 CSS Module 로
-     옮겨 더 이상 맞는 요소가 없어 지웠다. 특히 .brand-name 은 랜딩이 같은 이름을
-     써서 새어 들어갈 수 있었다. .app 열 너비는 기존 동작 그대로 둔다. */
-  .app {
-    grid-template-columns: 72px 1fr;
-  }
-  .col-9,
-  .col-8,
-  .col-7,
-  .col-6 {
-    grid-column: span 12;
-  }
-  .col-5,
-  .col-4,
-  .col-3 {
-    grid-column: span 6;
-  }
-}
-
 /* ============================================================
    Modal mobile overrides (Phase 4b: moved from mobile.css)
    .modal / .modal-* / .field-row / .numpad / .cat-grid / .time-chips
