@@ -23,3 +23,11 @@ test("비로그인 모바일 방문자는 메모 링크를 보존한 채 로그�
   await expect(page.locator('input[type="email"]')).toBeEditable();
   await expect(page.locator('input[type="password"]')).toBeEditable();
 });
+
+test("루트로 돌아온 Google 인증 요청은 랜딩 HTML을 받기 전에 콜백으로 이동한다", async ({ request }) => {
+  const response = await request.get("/?code=test-google-code", { maxRedirects: 0 });
+  expect(response.status()).toBe(307);
+  const callback = new URL(response.headers().location, response.url());
+  expect(callback.pathname).toBe("/auth/callback");
+  expect(callback.searchParams.get("code")).toBe("test-google-code");
+});

@@ -27,6 +27,8 @@ export function safeNextPath(
   if (raw.startsWith("//") || raw.startsWith("/\\")) return fallback;
   // URL 파서가 제거하는 문자가 슬래시나 역슬래시를 가리지 못하게 한다.
   if (raw.includes("\t") || raw.includes("\n") || raw.includes("\r")) return fallback;
+  // 로그인 후 랜딩은 다시 대시보드로 이동하므로 처음부터 건너뛴다.
+  if (new URL(raw, "https://dayflow.invalid").pathname === "/") return fallback;
   return raw;
 }
 
