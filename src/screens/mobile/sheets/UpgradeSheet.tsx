@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/data/auth";
 import { PLAN_ACCESS_MESSAGE } from "@/data/plan/types";
@@ -29,6 +29,7 @@ export interface UpgradeSheetProps {
 
 export function UpgradeSheet({ open, onClose }: UpgradeSheetProps) {
   const [plan, setPlan] = useState<CheckoutBilling>("year");
+  const planName = useId();
   const auth = useAuth();
   const { access, retry, busy, notice, checkout } = usePlanCheckout(auth);
   const trial = TRIAL_DAYS > 0;
@@ -73,22 +74,26 @@ export function UpgradeSheet({ open, onClose }: UpgradeSheetProps) {
     >
       <div className={styles.plans} role="radiogroup" aria-label="결제 주기">
         {PLANS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            role="radio"
-            aria-checked={plan === p.id}
-            className={styles.plan}
-            disabled={busy}
-            onClick={() => setPlan(p.id)}
-          >
-            <span className={styles.planHead}>
-              {BILLING_LABEL[p.id]}
-              {p.best && <span className={styles.best}>추천</span>}
-            </span>
-            <span className={styles.planPrice}>{priceLabel(p.id)}</span>
-            <span className={styles.planSub}>{p.sub}</span>
-          </button>
+          <div key={p.id} className={styles.planOption}>
+            <input
+              id={`${planName}-${p.id}`}
+              className={styles.planRadio}
+              type="radio"
+              name={planName}
+              value={p.id}
+              checked={plan === p.id}
+              disabled={busy}
+              onChange={() => setPlan(p.id)}
+            />
+            <label htmlFor={`${planName}-${p.id}`} className={styles.plan}>
+              <span className={styles.planHead}>
+                {BILLING_LABEL[p.id]}
+                {p.best && <span className={styles.best}>추천</span>}
+              </span>
+              <span className={styles.planPrice}>{priceLabel(p.id)}</span>
+              <span className={styles.planSub}>{p.sub}</span>
+            </label>
+          </div>
         ))}
       </div>
 

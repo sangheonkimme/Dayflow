@@ -3,11 +3,23 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
 }
+.planOption {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.planRadio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
 .plan {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
+  min-width: 0;
   min-height: 96px;
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--line-strong);
@@ -18,16 +30,20 @@
   text-align: left;
   cursor: pointer;
 }
-.plan[aria-checked="true"] {
+.planRadio:checked + .plan {
   border: 2px solid var(--ink);
   background: var(--sunken);
 }
-.plan:focus-visible {
+.planRadio:focus-visible + .plan {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
+.planRadio:disabled + .plan {
+  cursor: default;
+}
 .planHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   font-size: var(--text-sm);
@@ -42,8 +58,10 @@
   font-weight: var(--weight-semibold);
 }
 .planPrice {
+  max-width: 100%;
   font-size: var(--text-lg);
   font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
 }
 .planSub {
   font-size: var(--text-xs);
