@@ -3,13 +3,13 @@ import { Icon } from "@/components/Icon";
 import { Amount, Button, Chip, EmptyState, IconButton } from "@/components/ui";
 import {
   SUB_CATEGORY_OPTIONS,
+  daysUntilBilling,
   formatBillingRule,
   monthlyTotal,
   subscriptionColor,
   subscriptionInitial,
   useSubscriptions,
 } from "@/data/subscriptions";
-import { daysUntilBilling } from "@/screens/mobile/shared/subBilling";
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
 import type { Subscription } from "@/types";
 import styles from "./Subscriptions.module.css";

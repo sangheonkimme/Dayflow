@@ -5,9 +5,9 @@ import Link from "next/link";
 import { Amount, Badge, Button, Card, EmptyState } from "@/components/ui";
 import { useEvents } from "@/data/events";
 import { expandEvents } from "@/lib/event-occurrences";
-import { useSubscriptions } from "@/data/subscriptions";
+import { nextBillingDate, useSubscriptions } from "@/data/subscriptions";
 import type { CalendarEvent, EventDraft, Subscription } from "@/types";
-import { dateInMonth, daysBetween, startOfDay, toYmd } from "./BudgetHero";
+import { daysBetween, startOfDay, toYmd } from "./BudgetHero";
 import styles from "./Upcoming.module.css";
 
 // docs/redesign-2026-12.md §5.2 — 다가오는 일.
@@ -21,27 +21,6 @@ type UpcomingItem =
   | { kind: "event"; key: string; date: Date; event: CalendarEvent }
   | { kind: "sub"; key: string; date: Date; sub: Subscription }
   | { kind: "payday"; key: string; date: Date; amount: number };
-
-/** 오늘 이후(오늘 포함) 첫 결제일. 알 수 없으면 null */
-export function nextBillingDate(sub: Subscription, today: Date): Date | null {
-  if (sub.status !== "active") return null;
-  let day = sub.day;
-  let month: number | undefined;
-  if (sub.next) {
-    const [mm, dd] = sub.next.split(".").map(Number);
-    if (mm >= 1 && mm <= 12) month = mm - 1;
-    if (day == null && dd >= 1 && dd <= 31) day = dd;
-  }
-  if (!day) return null;
-  const y = today.getFullYear();
-  if (sub.cycle === "년") {
-    if (month == null) return null;
-    const d = dateInMonth(y, month, day);
-    return d < today ? dateInMonth(y + 1, month, day) : d;
-  }
-  const d = dateInMonth(y, today.getMonth(), day);
-  return d < today ? dateInMonth(y, today.getMonth() + 1, day) : d;
-}
 
 function parseYmd(s: string): Date {
   const [y, m, d] = s.split("-").map(Number);
@@ -92,6 +71,7 @@ export function Upcoming({
     let beforePay = 0;
     const payday = paydayKey ? parseYmd(paydayKey) : null;
     for (const s of subs) {
+      if (s.status !== "active") continue;
       const d = nextBillingDate(s, start);
       if (!d) continue;
       if (d < end) items.push({ kind: "sub", key: `s-${s.id}`, date: d, sub: s });

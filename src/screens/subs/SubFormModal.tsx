@@ -60,6 +60,11 @@ export function SubFormModal({ sub, onClose }: SubFormModalProps) {
   const nameError = submitted && !name.trim() ? "서비스 이름을 적어 주세요." : "";
   const priceError = submitted && priceNum <= 0 ? "금액을 적어 주세요." : "";
   const yearly = cycle === "월" ? priceNum * 12 : priceNum;
+  const billingHint = day <= 28
+    ? undefined
+    : cycle === "월"
+      ? `${day}일이 없는 달은 건너뛰어요.`
+      : "선택한 날짜가 없는 해에는 해당 월 말일에 결제돼요.";
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -183,12 +188,7 @@ export function SubFormModal({ sub, onClose }: SubFormModalProps) {
               </select>
             </Field>
           )}
-          <Field
-            label="결제일"
-            hint={
-              day > 28 ? "그 날이 없는 달은 말일에 결제되는 경우가 많아요." : undefined
-            }
-          >
+          <Field label="결제일" hint={billingHint}>
             <select value={day} onChange={(e) => setDay(Number(e.target.value))}>
               {DAYS.map((d) => (
                 <option key={d} value={d}>

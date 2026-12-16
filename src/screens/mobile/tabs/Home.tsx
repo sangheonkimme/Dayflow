@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTransactions, recent as selectRecent } from "@/data/transactions";
 import { useEvents } from "@/data/events";
 import { expandEvents } from "@/lib/event-occurrences";
 import { DailyLogCard, PinnedInfoCard } from "@/screens/home/StickyNotes";
-import { useSubscriptions } from "@/data/subscriptions";
+import { nextBillingDate, useSubscriptions } from "@/data/subscriptions";
 import { useChecklist } from "@/data/checklist";
 import { useStickyNotes } from "@/data/sticky-notes";
 import { Icon } from "@/components/Icon";
@@ -19,7 +19,6 @@ import {
 import { SwipeRow } from "@/screens/mobile/shared/SwipeRow";
 import { showSaveError, showToast } from "@/screens/mobile/shared/Toast";
 import { paydayBadge, type MonthBudget } from "@/screens/mobile/shared/budget";
-import { nextBillingDate } from "@/screens/mobile/shared/subBilling";
 import type {
   CalendarEvent,
   ChecklistTask,
@@ -144,6 +143,8 @@ export const MobileHome = ({
   // ── 오늘 할 일 (PC 홈 Checklist 와 같은 저장 모양) ──
   const { data: todos, upsert: upsertTodo, remove: removeTodo } = useChecklist();
   const [newTodo, setNewTodo] = useState("");
+  const [addingTodo, setAddingTodo] = useState(false);
+  const todoPending = useRef(false);
   const { pending, completed } = useMemo(
     () => ({
       pending: todos.filter((t) => !t.done),
@@ -155,14 +156,20 @@ export const MobileHome = ({
     [todos],
   );
   const isFull = todos.length >= MAX_TASKS;
-  const addTodo = () => {
+  const addTodo = async () => {
     const text = newTodo.trim();
-    if (!text || isFull) return;
-    setNewTodo("");
-    upsertTodo({ text, done: false }).catch(() => {
-      setNewTodo(text);
+    if (!text || isFull || todoPending.current) return;
+    todoPending.current = true;
+    setAddingTodo(true);
+    try {
+      await upsertTodo({ text, done: false });
+      setNewTodo((current) => current === newTodo ? "" : current);
+    } catch {
       showSaveError();
-    });
+    } finally {
+      todoPending.current = false;
+      setAddingTodo(false);
+    }
   };
   const toggleTodo = (t: ChecklistTask) => {
     const done = !t.done;
@@ -416,7 +423,7 @@ export const MobileHome = ({
               className={styles.todoAdd}
               onSubmit={(e) => {
                 e.preventDefault();
-                addTodo();
+                void addTodo();
               }}
             >
               <label htmlFor="m-todo-new" className={styles.srOnly}>
@@ -430,7 +437,12 @@ export const MobileHome = ({
                 placeholder="할 일 추가하기"
                 enterKeyHint="done"
               />
-              <IconButton aria-label="할 일 추가" type="submit" variant="ghost">
+              <IconButton
+                aria-label="할 일 추가"
+                type="submit"
+                variant="ghost"
+                disabled={addingTodo || !newTodo.trim()}
+              >
                 <Icon name="plus" />
               </IconButton>
             </form>

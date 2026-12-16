@@ -2,6 +2,8 @@
 // subscriptions mapper — Subscription ↔ public.subscriptions
 // ============================================================
 
+import { nextBillingDate, billingRule } from "@/lib/subscription-billing";
+import { toLocalYmd } from "@/lib/date";
 import type { Subscription, SubCycle, SubStatus } from "@/types";
 import type { TablesInsert, Tables } from "@/data/source/db.types";
 
@@ -69,10 +71,6 @@ export function toRow(
 // next_billing_at 계산
 // ─────────────────────────────────────────────
 const pad2 = (n: number) => String(n).padStart(2, "0");
-const daysIn = (year: number, month: number) =>
-  new Date(year, month, 0).getDate(); // month: 1~12
-const ymd = (y: number, m: number, d: number) => `${y}-${pad2(m)}-${pad2(d)}`;
-
 function parseYmd(value: string | null): { month: number; day: number } | null {
   if (!value) return null;
   const month = Number(value.slice(5, 7));
@@ -92,30 +90,11 @@ export function toNextBillingAt(
   input: Pick<Partial<Subscription>, "cycle" | "day" | "next">,
   today: Date = new Date(),
 ): string {
-  const ty = today.getFullYear();
-  const tm = today.getMonth() + 1;
-  const td = today.getDate();
-  const day = Math.min(31, Math.max(1, Math.trunc(input.day ?? td)));
-
-  if (input.cycle === "년") {
-    const mm = Number(input.next?.split(".")[0]);
-    const month = mm >= 1 && mm <= 12 ? mm : tm;
-    const passed = month < tm || (month === tm && day < td);
-    const year = passed ? ty + 1 : ty;
-    return ymd(year, month, Math.min(day, daysIn(year, month)));
-  }
-
-  let year = ty;
-  let month = tm;
-  for (let i = 0; i < 12; i++) {
-    const fits = day <= daysIn(year, month);
-    const upcoming = i > 0 || day >= td;
-    if (fits && upcoming) break;
-    month += 1;
-    if (month > 12) {
-      month = 1;
-      year += 1;
-    }
-  }
-  return ymd(year, month, day);
+  const cycle = input.cycle ?? "월";
+  const rule = billingRule({ ...input, cycle });
+  const day = Math.min(31, Math.max(1, Math.trunc(rule.day ?? input.day ?? today.getDate())));
+  const month = rule.month ?? today.getMonth() + 1;
+  const next = nextBillingDate({ cycle, day, next: String(month) }, today);
+  if (!next) throw new Error("결제일을 확인해 주세요.");
+  return toLocalYmd(next);
 }

@@ -1,13 +1,13 @@
 "use client";
 import { useId, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Icon } from "@/components/Icon";
-import { Button, Chip, Field, Segmented } from "@/components/ui";
+import { Chip, Field, Segmented } from "@/components/ui";
 import {
   SUB_CATEGORY_OPTIONS,
   billingMonth,
   useSubscriptions,
 } from "@/data/subscriptions";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
+import { SheetFormActions } from "@/screens/mobile/sheets/SheetFormActions";
 import { DELETE_FAILED, SAVE_FAILED, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
 import type { SubCycle, SubStatus, Subscription } from "@/types";
 import f from "./forms.module.css";
@@ -49,7 +49,7 @@ export interface AddSubSheetProps {
 
 export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
   const { upsert, remove } = useSubscriptions();
-  const { busy, error, run } = useSheetAction(onClose);
+  const { busy, error, run, close } = useSheetAction(onClose);
   const formId = useId();
   const isEdit = editing != null;
   const today = new Date();
@@ -66,7 +66,6 @@ export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
 
   const [nameError, setNameError] = useState("");
   const [priceError, setPriceError] = useState("");
-  const [confirmDel, setConfirmDel] = useState(false);
 
   // 목록에 없는 예전 분류도 잃지 않게 앞에 붙인다.
   const cats = SUB_CATEGORY_OPTIONS.some((c) => c.id === cat)
@@ -111,45 +110,21 @@ export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
     );
   };
 
-  const footer = confirmDel ? (
-    <>
-      <p className={f.confirm}>목록에서 지울까요?</p>
-      <Button size="lg" onClick={() => setConfirmDel(false)} disabled={busy}>
-        아니요
-      </Button>
-      <Button variant="danger" size="lg" onClick={del} disabled={busy}>
-        삭제
-      </Button>
-    </>
-  ) : (
-    <>
-      {isEdit && (
-        <Button variant="danger" size="lg" onClick={() => setConfirmDel(true)}>
-          <Icon name="trash" size={16} />
-          삭제
-        </Button>
-      )}
-      <Button
-        type="submit"
-        form={formId}
-        variant="primary"
-        size="lg"
-        className={f.grow}
-        disabled={busy}
-      >
-        {busy ? "저장 중…" : isEdit ? "저장" : "구독 추가"}
-      </Button>
-    </>
-  );
-
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={close}
       title={isEdit ? "구독 수정" : "새 구독"}
       description={isEdit ? undefined : "정기적으로 빠져나가는 결제를 적어 둬요"}
       error={error}
-      footer={footer}
+      footer={
+        <SheetFormActions
+          formId={formId}
+          busy={busy}
+          submitLabel={isEdit ? "저장" : "구독 추가"}
+          deleteAction={isEdit ? { message: "목록에서 지울까요?", onConfirm: del } : undefined}
+        />
+      }
     >
       <form id={formId} className={f.form} onSubmit={submit} noValidate>
         {!isEdit && (

@@ -193,39 +193,7 @@ export function subscriptionInitial(
   return (sub.name?.[0] ?? "?").toUpperCase();
 }
 
-export function formatNextBilling(
-  sub: Pick<Subscription, "next" | "day">,
-  ref: Date = new Date(),
-): string {
-  if (sub.next) return sub.next;
-  if (typeof sub.day === "number") {
-    const month = ref.getMonth() + 1;
-    return `${String(month).padStart(2, "0")}.${String(sub.day).padStart(2, "0")}`;
-  }
-  return "—";
-}
-
-/** 연 결제의 결제 월(1~12). `next`("MM.DD")에서 읽는다. 모르면 undefined. */
-export function billingMonth(
-  sub: Pick<Subscription, "cycle" | "next">,
-): number | undefined {
-  if (sub.cycle !== "년" || !sub.next) return undefined;
-  const mm = Number(sub.next.split(".")[0]);
-  return mm >= 1 && mm <= 12 ? mm : undefined;
-}
-
-/** 결제 규칙 표기 — "매월 7일" / "매년 3월 15일". */
-export function formatBillingRule(
-  sub: Pick<Subscription, "cycle" | "day" | "next">,
-): string {
-  if (sub.cycle === "년") {
-    const month = billingMonth(sub);
-    if (month && sub.day) return `매년 ${month}월 ${sub.day}일`;
-    if (month) return `매년 ${month}월`;
-    return "매년";
-  }
-  return sub.day ? `매월 ${sub.day}일` : "매월";
-}
+export { billingMonth, daysUntilBilling, formatBillingRule, nextBillingDate } from "@/lib/subscription-billing";
 
 export function formatStarted(sub: Pick<Subscription, "started">): string {
   return sub.started ?? "—";
