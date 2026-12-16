@@ -4,7 +4,6 @@ import type { AuthText } from "@/screens/auth/authText";
 // 가입 후 '인증 메일 확인' 상태 (PC·모바일 공용).
 export const SignupSent = ({
   t,
-  dark,
   email,
   onResend,
   resending,
@@ -14,7 +13,6 @@ export const SignupSent = ({
   onLogin,
 }: {
   t: AuthText;
-  dark?: boolean;
   email: string;
   onResend: () => void;
   resending: boolean;
@@ -45,11 +43,9 @@ export const SignupSent = ({
           alignSelf: "flex-start",
           maxWidth: "100%",
           padding: "8px 14px",
-          background: dark ? "rgba(255,255,255,0.04)" : "#fff",
-          border: dark
-            ? "1px solid rgba(255,255,255,0.08)"
-            : "1px solid rgba(0,0,0,0.06)",
-          borderRadius: 99,
+          background: "var(--surface)",
+          border: "1px solid var(--line)",
+          borderRadius: "var(--radius-pill)",
           fontSize: 13,
           fontWeight: 600,
           overflowWrap: "anywhere",
@@ -66,7 +62,7 @@ export const SignupSent = ({
         </div>
       )}
       {notice && (
-        <div style={{ fontSize: 12, color: "#4a8d5a", lineHeight: 1.5 }}>
+        <div style={{ fontSize: 12, color: "var(--success)", lineHeight: 1.5 }}>
           {notice}
         </div>
       )}

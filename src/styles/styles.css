@@ -35,6 +35,8 @@
   --yellow-edge: #e8c84a;
   --on-highlight: #1d1b16; /* 형광·스티커 위 글자. 다크에서도 어두운 색 */
   --income: #2456c7; /* 수입·입금 (+ 기호와 함께) */
+  --success: #286640;
+  --warning: #875400;
   --alert: #b73b0c; /* 예산 초과, 삭제 */
 
   /* ---- 색: 스티커 메모 전용 (다크에서도 동일) ---- */
@@ -141,6 +143,8 @@ body.dark {
   --on-ink: #171614;
   --on-highlight: #1d1b16;
   --income: #7fa8f5;
+  --success: #8dd7a4;
+  --warning: #efc26b;
   --alert: #f0895a;
 
   --scrim: rgba(0, 0, 0, 0.6);

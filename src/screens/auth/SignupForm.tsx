@@ -11,7 +11,7 @@ import type { AuthScreenProps } from "@/screens/auth/authRoute";
 import { useGoogleSignIn, useSignupForm } from "@/screens/auth/useAuthForms";
 import styles from "./SignupForm.module.css";
 
-export function SignupForm({ lang = "ko", dark = false, onSwitch }: AuthScreenProps) {
+export function SignupForm({ lang = "ko", onSwitch }: Omit<AuthScreenProps, "dark">) {
   const t = AUTH_TEXT[lang];
   const form = useSignupForm();
   const google = useGoogleSignIn();
@@ -26,7 +26,6 @@ export function SignupForm({ lang = "ko", dark = false, onSwitch }: AuthScreenPr
     return (
       <SignupSent
         t={t}
-        dark={dark}
         email={form.sentTo}
         onResend={form.resend}
         resending={form.resending}
@@ -93,13 +92,12 @@ export function SignupForm({ lang = "ko", dark = false, onSwitch }: AuthScreenPr
               rightSlot={
                 <EyeIcon
                   on={showPwd}
-                  dark={dark}
                   onToggle={() => setShowPwd((s) => !s)}
                   label={showPwd ? t.hidePwd : t.showPwd}
                 />
               }
             />
-            <PasswordStrength pwd={form.pwd} dark={dark} t={t} />
+            <PasswordStrength pwd={form.pwd} t={t} />
           </div>
         </div>
 
@@ -108,7 +106,6 @@ export function SignupForm({ lang = "ko", dark = false, onSwitch }: AuthScreenPr
             checked={form.agree}
             onChange={form.setAgree}
             disabled={busy}
-            dark={dark}
             invalid={form.fieldErrors.agree}
             requiredLabel={t.required}
           >

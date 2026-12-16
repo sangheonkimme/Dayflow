@@ -56,7 +56,7 @@ export const PCSignup = ({
             </p>
           </div>
 
-          <SignupForm lang={lang} dark={dark} onSwitch={onSwitch} />
+          <SignupForm lang={lang} onSwitch={onSwitch} />
 
           <div style={{ textAlign: "center" }}>
             <span style={{ fontSize: 14, color: mute }}>

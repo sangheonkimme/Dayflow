@@ -146,7 +146,7 @@ function PcRequest({ lang = "ko", onSwitch }: ForgotScreenProps) {
 }
 
 // ─────────── 3·4단계: 새 비밀번호 ───────────
-function PcReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmail = null }: ForgotScreenProps) {
+function PcReset({ lang = "ko", onSwitch, onDone, recoveryEmail = null }: ForgotScreenProps) {
   const t = AUTH_TEXT[lang];
   const f = useNewPasswordForm(recoveryEmail);
   const [showPwd, setShowPwd] = useState(false);
@@ -210,13 +210,12 @@ function PcReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmail = 
                 rightSlot={
                   <EyeIcon
                     on={showPwd}
-                    dark={dark}
                     onToggle={() => setShowPwd((s) => !s)}
                     label={showPwd ? t.hidePwd : t.showPwd}
                   />
                 }
               />
-              <PasswordStrength pwd={f.pwd} dark={dark} t={t} />
+              <PasswordStrength pwd={f.pwd} t={t} />
             </div>
             <AuthField
               label={t.fpNewPwd2}
@@ -592,7 +591,7 @@ function ErrorText({ children }: { children: ReactNode }) {
 
 function NoticeText({ children }: { children: ReactNode }) {
   return (
-    <div role="status" style={{ fontSize: 12, color: "#4a8d5a", lineHeight: 1.5 }}>
+    <div role="status" style={{ fontSize: 12, color: "var(--success)", lineHeight: 1.5 }}>
       {children}
     </div>
   );

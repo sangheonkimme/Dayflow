@@ -42,7 +42,7 @@ export const SignupScreen = ({
         </p>
       </div>
 
-      <SignupForm lang={lang} dark={dark} onSwitch={onSwitch} />
+      <SignupForm lang={lang} onSwitch={onSwitch} />
 
       <div style={{ textAlign: "center", marginTop: "auto", paddingTop: 8 }}>
         <span style={{ fontSize: 13, color: mute }}>

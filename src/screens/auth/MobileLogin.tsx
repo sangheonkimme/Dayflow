@@ -93,7 +93,6 @@ export const LoginScreen = ({
           rightSlot={
             <EyeIcon
               on={showPwd}
-              dark={dark}
               onToggle={() => setShowPwd((s) => !s)}
               label={showPwd ? t.hidePwd : t.showPwd}
             />
@@ -162,7 +161,7 @@ export const LoginScreen = ({
             role="status"
             style={{
               fontSize: 12,
-              color: "#4a8d5a",
+              color: "var(--success)",
               textAlign: "center",
               marginBottom: 4,
               lineHeight: 1.5,

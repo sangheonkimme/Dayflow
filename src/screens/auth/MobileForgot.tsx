@@ -264,13 +264,12 @@ function MobileReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmai
                 rightSlot={
                   <EyeIcon
                     on={showPwd}
-                    dark={dark}
                     onToggle={() => setShowPwd((s) => !s)}
                     label={showPwd ? t.hidePwd : t.showPwd}
                   />
                 }
               />
-              <PasswordStrength pwd={f.pwd} dark={dark} t={t} />
+              <PasswordStrength pwd={f.pwd} t={t} />
             </div>
             <AuthField
               label={t.fpNewPwd2}
@@ -551,7 +550,7 @@ function NoticeText({ children }: { children: ReactNode }) {
   return (
     <div
       role="status"
-      style={{ fontSize: 12, color: "#4a8d5a", textAlign: "center", lineHeight: 1.5 }}
+      style={{ fontSize: 12, color: "var(--success)", textAlign: "center", lineHeight: 1.5 }}
     >
       {children}
     </div>

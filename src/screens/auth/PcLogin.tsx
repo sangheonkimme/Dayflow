@@ -154,7 +154,6 @@ export const PCLogin = ({
               rightSlot={
                 <EyeIcon
                   on={showPwd}
-                  dark={dark}
                   onToggle={() => setShowPwd((s) => !s)}
                   label={showPwd ? t.hidePwd : t.showPwd}
                 />
@@ -252,7 +251,7 @@ export const PCLogin = ({
               role="status"
               style={{
                 fontSize: 12,
-                color: "#4a8d5a",
+                color: "var(--success)",
                 textAlign: "center",
                 lineHeight: 1.5,
               }}

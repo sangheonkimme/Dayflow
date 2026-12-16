@@ -50,7 +50,10 @@
 | `--surface` | `#FFFDF8` | `#1F1E1B` | 카드, 입력 | `--card`, `--card-elev` |
 | `--sunken` | `#EFEBE1` | `#2A2824` | 트랙, 세그먼트 바탕, 칩 | `--bg-paper` |
 | `--line` | `#E4DFD2` | `#34312C` | 구분선, 카드 테두리 | `--line` |
-| `--line-strong` | `#CFC8B6` | `#4A463F` | 입력·버튼 테두리 | `--line-strong` |
+| `--line-strong` | `#CFC8B6` | `#4A463F` | 강조 구분선 | `--line-strong` |
+| `--control-line` | `#8A8272` | `#7B7468` | 입력·버튼 테두리 | — |
+| `--success` | `#286640` | `#8DD7A4` | 성공 안내 | — |
+| `--warning` | `#875400` | `#EFC26B` | 주의 안내 | — |
 | `--ink` | `#1D1B16` | `#F2EEE4` | 본문, 지출 금액, 주 버튼 바탕 | `--ink`, `--accent` |
 | `--ink-2` | `#55514A` | `#C9C3B6` | 보조 글 | `--ink-soft` |
 | `--ink-3` | `#6E695F` | `#A09A8D` | 캡션·라벨 (대비 4.5:1 이상) | `--ink-mute` |
@@ -58,7 +61,7 @@
 | `--highlight` | `var(--yellow)` | 동일 | 형광펜, 선택 칩, D-day 배지 | `--yellow` (포인트 컬러 설정이 런타임에 바꿈) |
 | `--on-highlight` | `#1D1B16` | `#1D1B16` | 형광·스티커 위 글자 (다크에서도 어두운 색) | — |
 | `--income` | `#2456C7` | `#7FA8F5` | 수입·입금 | — |
-| `--alert` | `#C2410C` | `#F0895A` | 예산 초과, 삭제 | `--red` |
+| `--alert` | `#B73B0C` | `#F0895A` | 예산 초과, 삭제 | `--red` |
 | `--pink` / `--blue` | `#FFC1CE` / `#B9DCEC` | 동일 | 스티커 메모 전용 | 기존 유지 |
 
 - 지출 금액은 `--ink` + `−` 기호, 수입은 `--income` + `+` 기호. 색만으로 구분하지 않는다.
@@ -199,7 +202,8 @@
 - `--surface` #FFFDF8 / #1F1E1B: 카드, 입력, 모달
 - `--sunken` #EFEBE1 / #2A2824: 트랙, 세그먼트 바탕, 칩, 배지 바탕
 - `--line` #E4DFD2 / #34312C: 구분선, 카드 테두리
-- `--line-strong` #CFC8B6 / #4A463F: 입력·버튼 테두리
+- `--line-strong` #CFC8B6 / #4A463F: 강조 구분선
+- 입력·버튼 테두리는 `--control-line`, 성공 안내는 `--success`, 주의 안내는 `--warning`을 씁니다.
 - `--ink` #1D1B16 / #F2EEE4: 본문, 지출 금액, 주 버튼 바탕
 - `--ink-2` #55514A / #C9C3B6: 보조 글
 - `--ink-3` #6E695F / #A09A8D: 캡션·라벨 (대비 4.5:1 이상)
@@ -207,7 +211,7 @@
 - `--highlight` = var(--yellow): 형광펜, 선택 칩, D-day 배지. 포인트 컬러 런타임 변경을 따라갑니다.
 - `--on-highlight` #1D1B16 (다크도 같음): 형광·스티커(yellow/pink/blue/highlight) 위 글자. 스티커 안에서 var(--ink) 를 쓰면 다크에서 밝아지니 반드시 이걸 쓰세요.
 - `--income` #2456C7 / #7FA8F5: 수입·입금 (+ 기호와 함께)
-- `--alert` #C2410C / #F0895A: 예산 초과, 삭제
+- `--alert` #B73B0C / #F0895A: 예산 초과, 삭제
 - `--yellow` #FFE27A: 실제 값. app/dashboard/layout.tsx 가 html 인라인으로 덮어씁니다.
 - `--yellow-edge`, `--pink`, `--pink-edge`, `--blue`, `--blue-edge`, `--tape`, `--tape-edge`: 스티커 전용. 다크에서도 같은 값입니다.
 - `--green`: 레거시. 신규 사용 금지입니다.
@@ -262,7 +266,7 @@
 - `.timer-btn`: 보조 버튼 모양. 36px, --line-strong 테두리, color --ink 명시.
 - `.timer-btn.primary`: 바탕 --ink, 글자 --on-ink. 예전의 노란 글자가 아닙니다.
 - `.icon-btn`: 36px 정사각.
-- `.field` 입력: 44px, --surface 바탕, --line-strong 테두리.
+- `.field` 입력: 44px, --surface 바탕, --control-line 테두리.
 - `.seg`: --sunken 트랙 위에 선택 칸만 --surface + --shadow-sm.
 - `.cat-chip`: 36px 알약. 선택(`.on`)은 --highlight 바탕, --on-highlight 글자, --ink 테두리.
 - `.modal`: --radius-lg, --shadow-lift. 머리 구분선은 실선, 바닥 영역은 --surface.
@@ -289,7 +293,7 @@ Import everything from one path: `import { Button, IconButton, Segmented, Chip, 
   block?: boolean   (full width)
   children?: ReactNode; className?: string
   + button props (onClick, disabled, type="submit", aria-*, ref ...), or href: string + anchor props (target, rel ...; no disabled)
-  Looks: primary = --ink fill with --on-ink text. secondary = --surface with 1px --line-strong border and --ink text. ghost = no border, --ink-2 text, --sunken on hover. danger = secondary look with --alert text. md is --radius-md; sm is --radius-sm. Icon-plus-text works directly (gap 8px).
+  Looks: primary = --ink fill with --on-ink text. secondary = --surface with 1px --control-line border and --ink text. ghost = no border, --ink-2 text, --sunken on hover. danger = secondary look with --alert text. md is --radius-md; sm is --radius-sm. Icon-plus-text works directly (gap 8px).
 
 2) IconButton — square
   "aria-label": string   (required, enforced by the type)
