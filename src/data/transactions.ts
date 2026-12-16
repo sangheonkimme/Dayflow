@@ -4,7 +4,7 @@
 
 import { useMemo } from "react";
 import type { Txn, TxnType } from "@/types";
-import { MONTHS } from "@/lib/date";
+import { MONTHS, toLocalYm } from "@/lib/date";
 import { TRANSACTION_CATEGORIES } from "@/lib/categories";
 import { getDataSource } from "@/data/source";
 import {
@@ -301,7 +301,7 @@ export function monthlyTotals(txns: readonly Txn[]): MonthlyTotals {
   const buckets: { in: number; out: number; key: string; label: string }[] = [];
   for (let i = 10; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const key = toLocalYm(d);
     buckets.push({
       in: 0,
       out: 0,
@@ -330,9 +330,8 @@ export interface MonthSummary {
   key: string;
 }
 
-export function currentMonthSummary(txns: readonly Txn[]): MonthSummary {
-  const now = new Date();
-  const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+export function currentMonthSummary(txns: readonly Txn[], now = new Date()): MonthSummary {
+  const key = toLocalYm(now);
   let income = 0;
   let expense = 0;
   for (const t of txns) {
@@ -352,11 +351,11 @@ export interface CategoryShare {
 export function categoryShare(
   txns: readonly Txn[],
   kind: "income" | "expense" = "expense",
+  now = new Date(),
 ): CategoryShare[] {
   const wantType = kind === "income" ? "in" : "out";
-  const now = new Date();
-  const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const byCat: Record<string, number> = {};
+  const key = toLocalYm(now);
+  const byCat: Record<string, number> = Object.create(null);
   let total = 0;
   for (const t of txns) {
     if (t.type !== wantType) continue;

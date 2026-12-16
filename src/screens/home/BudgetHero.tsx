@@ -85,7 +85,7 @@ export function computeHomeBudget(
 ): HomeBudget {
   const today = startOfDay(now);
   const todayKey = toYmd(today);
-  const summary = currentMonthSummary(txns);
+  const summary = currentMonthSummary(txns, today);
 
   let budget = 0;
   let hasTxns = false;
@@ -161,7 +161,7 @@ export function computeHomeBudget(
     elapsedPct,
     perDay,
     lastPayAmount: lastPay?.amount ?? 0,
-    categories: categoryShare(txns, "expense").slice(0, TOP_CATEGORIES),
+    categories: categoryShare(txns, "expense", today).slice(0, TOP_CATEGORIES),
     fixedCost: monthlyFixedCost(subs),
     tone,
   };
