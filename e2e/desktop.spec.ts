@@ -42,7 +42,7 @@ test("거래를 저장한 뒤 전역 검색으로 같은 거래를 열어 수정
   await expect(transaction).toBeHidden();
 
   const updatedSearch = await openGlobalSearch(page, initialLabel);
-  await expect(updatedSearch.getByText("검색 결과가 없어요", { exact: true })).toBeVisible();
+  await expect(updatedSearch.getByRole("status")).toHaveText("검색 결과가 없어요");
   await updatedSearch.getByRole("textbox", { name: "검색어 입력" }).fill(editedLabel);
   await updatedSearch.getByRole("button", { name: new RegExp(editedLabel) }).click();
   await expect(transaction.getByLabel("내용", { exact: true })).toHaveValue(editedLabel);
