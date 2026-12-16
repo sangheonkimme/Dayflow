@@ -181,14 +181,14 @@ textarea.setInput {
   color: var(--ink-3);
 }
 
-/* 이름 입력 + 저장 버튼 한 줄, 그 아래 결과 문구 */
+/* 프로필 이름과 저장 버튼을 나란히 배치한다. */
 .inlineForm {
   display: flex;
   gap: var(--space-2);
-  align-items: center;
+  align-items: flex-start;
 }
-.inlineForm .setInput {
-  flex: 1;
+.profileNameField {
+  width: 200px;
 }
 .status {
   margin-top: var(--space-1);

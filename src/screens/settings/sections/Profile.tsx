@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import styles from "@/screens/settings/SettingsPage.module.css";
 import { SettingRow } from "@/screens/settings/SettingRow";
 import { useAuth } from "@/data/auth";
 import { useUserPlan } from "@/data/plan/useUserPlan";
+import { Button, Field } from "@/components/ui";
 
 export const ProfileSection = () => {
   const { user, updateDisplayName } = useAuth();
@@ -10,28 +11,32 @@ export const ProfileSection = () => {
   const fallback = user?.email?.split("@")[0] ?? "방문자";
   const current = user?.displayName ?? fallback;
 
-  const [draft, setDraft] = useState(current);
+  const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const pending = useRef(false);
 
-  // user 가 늦게 로드되면 draft 도 맞춰준다 (단 사용자가 편집 중이면 덮어쓰지 않음)
-  useEffect(() => {
-    setDraft((d) => (d === "" || d === fallback ? current : d));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current]);
-
-  const dirty = draft.trim() !== current && draft.trim().length > 0;
+  const value = draft ?? current;
+  const dirty = value.trim() !== current && value.trim().length > 0;
 
   const onSave = async () => {
-    if (!dirty || saving) return;
+    if (!user || !dirty || pending.current) return;
+    pending.current = true;
     setSaving(true);
     setMsg(null);
-    const r = await updateDisplayName(draft.trim());
-    setSaving(false);
-    setMsg({
-      ok: r.ok,
-      text: r.ok ? "저장됐어요." : (r.message ?? "저장에 실패했어요."),
-    });
+    try {
+      const r = await updateDisplayName(value.trim());
+      if (r.ok) setDraft(null);
+      setMsg({
+        ok: r.ok,
+        text: r.ok ? "저장됐어요." : (r.message ?? "저장에 실패했어요."),
+      });
+    } catch {
+      setMsg({ ok: false, text: "이름을 저장하지 못했어요. 잠시 후 다시 시도해 주세요." });
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
   };
 
   const avatarChar = (current[0] ?? "D").toUpperCase();
@@ -42,7 +47,7 @@ export const ProfileSection = () => {
       ? "플랜 확인 중"
       : plan.isPro
         ? "Pro 플랜"
-        : "무료 플랜";
+        : plan.isError ? "플랜 확인 실패" : "무료 플랜";
 
   return (
     <div className={styles.group}>
@@ -64,33 +69,35 @@ export const ProfileSection = () => {
       </div>
       <SettingRow label="이름" sub="대시보드 인사말과 사이드바에 표시돼요">
         <div className={styles.inlineForm}>
-          <input
-            className={styles.setInput}
-            aria-label="이름"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.nativeEvent.isComposing) void onSave();
-            }}
-            placeholder={fallback}
-          />
-          <button
-            type="button"
-            className="timer-btn primary"
+          <Field
+            label="이름"
+            hideLabel
+            className={styles.profileNameField}
+            error={msg?.ok === false ? <span role="alert">{msg.text}</span> : undefined}
+          >
+            <input
+              value={value}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setMsg(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) void onSave();
+              }}
+              placeholder={fallback}
+              disabled={!user || saving}
+            />
+          </Field>
+          <Button
+            variant="primary"
             onClick={() => void onSave()}
-            disabled={!dirty || saving}
+            disabled={!user || !dirty || saving}
           >
             {saving ? "저장 중…" : "저장"}
-          </button>
+          </Button>
         </div>
-        {msg && (
-          <div
-            role="status"
-            aria-live="polite"
-            className={msg.ok ? styles.status : `${styles.status} ${styles.error}`}
-          >
-            {msg.text}
-          </div>
+        {msg?.ok && (
+          <div role="status" className={styles.status}>{msg.text}</div>
         )}
       </SettingRow>
       <SettingRow label="이메일" sub="로그인에 쓰는 주소라 여기서는 바꿀 수 없어요">

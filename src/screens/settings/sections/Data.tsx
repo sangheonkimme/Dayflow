@@ -11,7 +11,7 @@ import {
   buildTransactionsCsv,
   exportFilename,
   triggerDownload,
-} from "@/screens/settings/exportData";
+} from "@/lib/exportData";
 import { useAuth } from "@/data/auth";
 import { useTransactions } from "@/data/transactions";
 import { useEvents } from "@/data/events";
@@ -20,11 +20,13 @@ import { useStickyNotes } from "@/data/sticky-notes";
 import { useChecklist } from "@/data/checklist";
 import { useSubscriptions } from "@/data/subscriptions";
 import { usePinnedInfo } from "@/data/pinned-info";
+import { Button } from "@/components/ui";
 
 export const DataSection = () => {
   const router = useRouter();
   const { status } = useAuth();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [exportError, setExportError] = useState(false);
   const authed = status === "authed";
   const txns = useTransactions();
   const events = useEvents();
@@ -34,19 +36,26 @@ export const DataSection = () => {
   const subscriptions = useSubscriptions();
   const pinnedInfo = usePinnedInfo();
 
-  // 거래 내역 → CSV 다운로드
-  const exportLedgerCsv = () => {
-    const csv = buildTransactionsCsv(txns.all);
-    triggerDownload(exportFilename("dayflow-ledger", "csv"), csv, "text/csv");
+  const exportFile = (run: () => void) => {
+    setExportError(false);
+    try {
+      run();
+    } catch {
+      setExportError(true);
+    }
   };
 
-  // 하나라도 불러오는 중이면 빈 배열이 내보내질 수 있어 버튼을 잠근다
-  const anyLoading = [txns, events, memos, stickyNotes, checklist, subscriptions, pinnedInfo].some(
-    (q) => q.isLoading,
-  );
+  const exportLedgerCsv = () => exportFile(() => {
+    const csv = buildTransactionsCsv(txns.all);
+    triggerDownload(exportFilename("dayflow-ledger", "csv"), csv, "text/csv");
+  });
+
+  const queries = [txns, events, memos, stickyNotes, checklist, subscriptions, pinnedInfo];
+  const exportReady = queries.every((q) => !q.isLoading && q.status === "success");
+  const loadFailed = queries.some((q) => q.status === "error");
 
   // 전체 도메인 데이터 → JSON 다운로드
-  const exportAllJson = () => {
+  const exportAllJson = () => exportFile(() => {
     const json = buildFullExportJson({
       transactions: txns.all,
       events: events.data,
@@ -61,7 +70,7 @@ export const DataSection = () => {
       json,
       "application/json",
     );
-  };
+  });
 
   return (
     <>
@@ -71,25 +80,25 @@ export const DataSection = () => {
           <ToggleSwitch label="자동 백업" on={false} />
         </SettingRow>
         <SettingRow label="거래 내역 내보내기" sub="CSV 형식 · 전체 기간">
-          <button
-            type="button"
-            className="timer-btn"
+          <Button
             onClick={exportLedgerCsv}
-            disabled={txns.isLoading}
+            disabled={txns.isLoading || txns.status !== "success"}
           >
             다운로드
-          </button>
+          </Button>
         </SettingRow>
-        <SettingRow label="전체 데이터 내보내기" sub="JSON 형식 · 거래·일정·메모 등 모두">
-          <button
-            type="button"
-            className="timer-btn"
-            onClick={exportAllJson}
-            disabled={anyLoading}
-          >
+        <SettingRow label="주요 기록 내보내기" sub="JSON 형식 · 거래, 일정, 메모, 스티커, 할 일, 구독, 고정 정보">
+          <Button onClick={exportAllJson} disabled={!exportReady}>
             다운로드
-          </button>
+          </Button>
         </SettingRow>
+        {(loadFailed || exportError) && (
+          <p className={`${styles.status} ${styles.error}`} role="alert">
+            {loadFailed
+              ? "일부 기록을 불러오지 못했어요. 페이지를 새로고침하고 다시 시도해 주세요."
+              : "다운로드를 시작하지 못했어요. 잠시 후 다시 시도해 주세요."}
+          </p>
+        )}
       </div>
       <div className={`${styles.group} ${styles.danger}`}>
         <h3>위험 구역</h3>

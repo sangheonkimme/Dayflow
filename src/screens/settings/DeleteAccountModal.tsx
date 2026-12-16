@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Modal } from "@/components/Modal";
+import { Button } from "@/components/ui";
 import styles from "@/screens/settings/SettingsPage.module.css";
 import { useAuth } from "@/data/auth";
 import { formatProviderLabel, useAuthMethods } from "@/lib/auth/hasPassword";
@@ -29,6 +30,7 @@ export const DeleteAccountModal = ({
   const [confirmText, setConfirmText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const pending = useRef(false);
 
   const oauthOnly = !loading && !hasPassword;
   const providerLabel = providers.map(formatProviderLabel).join(" · ");
@@ -40,29 +42,35 @@ export const DeleteAccountModal = ({
     (oauthOnly || password.length > 0);
 
   const submit = async () => {
+    if (!canSubmit || pending.current) return;
+    pending.current = true;
     setError(null);
     setBusy(true);
-    // 1) 비번 유저만 재인증. OAuth 전용은 비번이 없어 스킵.
-    if (!oauthOnly) {
-      const reauth = await reauthenticate(password);
-      if (!reauth.ok) {
-        setBusy(false);
-        setError(reauth.message ?? "재인증에 실패했어요.");
+    try {
+      if (!oauthOnly) {
+        const reauth = await reauthenticate(password);
+        if (!reauth.ok) {
+          setError(reauth.message ?? "재인증에 실패했어요.");
+          return;
+        }
+      }
+      const result = await deleteAccount();
+      if (!result.ok) {
+        setError(result.message ?? "탈퇴에 실패했어요.");
         return;
       }
+      onDeleted();
+    } catch {
+      setError("계정을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      pending.current = false;
+      setBusy(false);
     }
-    // 2) 계정 삭제 (Edge Function)
-    const res = await deleteAccount();
-    setBusy(false);
-    if (!res.ok) {
-      setError(res.message ?? "탈퇴에 실패했어요.");
-      return;
-    }
-    onDeleted();
   };
+  const close = () => { if (!pending.current) onClose(); };
 
   return (
-    <Modal label="계정 삭제" open onClose={busy ? undefined : onClose}>
+    <Modal label="계정 삭제" open onClose={close}>
       <div className="modal-head">
         <div>
           <h3 id="del-account-title">정말 계정을 삭제할까요?</h3>
@@ -116,22 +124,16 @@ export const DeleteAccountModal = ({
         )}
       </div>
       <div className="modal-foot">
-        <button
-          type="button"
-          className="timer-btn"
-          onClick={onClose}
-          disabled={busy}
-        >
+        <Button onClick={close} disabled={busy}>
           취소
-        </button>
-        <button
-          type="button"
-          className="timer-btn danger"
-          onClick={submit}
+        </Button>
+        <Button
+          variant="danger"
+          onClick={() => void submit()}
           disabled={!canSubmit}
         >
           {busy ? "삭제 중…" : loading ? "확인 중…" : "영구 삭제"}
-        </button>
+        </Button>
       </div>
     </Modal>
   );
