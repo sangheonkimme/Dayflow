@@ -57,7 +57,9 @@ export async function resolveCategoryId(
   cache: CategoryCache,
   name: string | undefined,
   kind: CategoryKind,
+  assertActive: () => void,
 ): Promise<string | null> {
+  assertActive();
   if (!name) return null;
   const hit = cache.byKey.get(key(kind, name));
   if (hit) return hit.id;
@@ -66,11 +68,13 @@ export async function resolveCategoryId(
     .insert({ user_id: userId, name, kind, position: cache.byKey.size })
     .select()
     .single();
+  assertActive();
   // 다른 탭에서 먼저 만든 분류의 색상과 순서를 덮어쓰지 않는다.
   const { data, error } = inserted.error?.code === "23505"
     ? await client.from("categories").select("*")
         .eq("user_id", userId).eq("kind", kind).eq("name", name).single()
     : inserted;
+  assertActive();
   if (error) throw error;
   cache.byId.set(data.id, data);
   cache.byKey.set(key(kind, name), data);

@@ -177,6 +177,7 @@ export async function createSupabaseSource(
         await getCategories(),
         input.cat,
         kind,
+        assertActive,
       );
       assertActive();
       const row = TxnMap.toRow(input, { userId, categoryId });
@@ -224,6 +225,7 @@ export async function createSupabaseSource(
         await getCategories(),
         input.cat,
         "subscription",
+        assertActive,
       );
       assertActive();
       const row = SubMap.toRow(input, { userId, categoryId });

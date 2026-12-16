@@ -86,6 +86,42 @@ test("logging out clears live snapshots and ignores old requests when a new acco
   assert.notEqual(controller.getDataSource().memos, newNotes);
 });
 
+test("a sign-out invalidates pending mutations even when the same account signs back in before rendering", async () => {
+  const requests: string[] = [];
+  const client = createClient<Database>("https://dayflow-test.invalid", "test-key", {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: {
+      fetch: async (input, options) => {
+        const request = new Request(input, options);
+        if (request.method !== "GET") requests.push(new URL(request.url).pathname);
+        return Response.json([]);
+      },
+    },
+  });
+  const controller = createDataSourceController((userId, assertActive) =>
+    createSupabaseSource(client, userId, assertActive),
+  );
+  const session = { mode: "live", userId: "user-a" } as const;
+  controller.configureDataSource(session);
+  await controller.getReadyPromise();
+  const oldTransactions = controller.getDataSource().transactions;
+  assert.equal(controller.invalidateLiveSession(session.userId), false);
+  assert.equal(controller.isCurrentRepository(oldTransactions), true);
+
+  const oldWrite = assert.rejects(oldTransactions.upsert({ cat: "New category" }), /superseded/);
+  assert.equal(controller.invalidateLiveSession(null), true);
+  assert.equal(controller.isDataSourceReady(session), false);
+  assert.equal(controller.isCurrentRepository(oldTransactions), false);
+  assert.equal(controller.invalidateLiveSession(session.userId), false);
+  await oldWrite;
+  assert.deepEqual(requests, []);
+
+  assert.equal(controller.configureDataSource(session), true);
+  await controller.getReadyPromise();
+  assert.notEqual(controller.getDataSource().transactions, oldTransactions);
+  assert.equal(controller.isDataSourceReady(session), true);
+});
+
 test("a write completing after sign-out does not replace newer preferences on re-login", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const storage = new Map<string, string>();

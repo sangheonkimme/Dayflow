@@ -24,6 +24,7 @@ import { useSearchStore } from "@/store/search";
 import {
   configureDataSource,
   getCurrentMode,
+  invalidateLiveSession,
   isDataSourceReady,
   resetDataSource,
   retryDataSource,
@@ -63,10 +64,15 @@ export default function AppLayout({
   const active = pathToNavKey(pathname);
 
   const [tweaks, setTweak] = usePreferences();
-  const auth = useAuth();
+  // 로그아웃과 같은 계정의 재로그인이 한 렌더로 합쳐져도 저장소를 다시 연다.
+  const [sessionRevision, setSessionRevision] = useState(0);
+  const onSessionUser = useCallback((id: string | null) => {
+    if (invalidateLiveSession(id)) setSessionRevision((revision) => revision + 1);
+  }, []);
+  const auth = useAuth(onSessionUser);
   const mode = useDataModeStore((s) => s.mode);
   const userId = auth.status === "authed" ? (auth.user?.id ?? null) : null;
-  const sourceKey = `${mode}:${userId ?? "guest"}`;
+  const sourceKey = `${mode}:${userId ?? "guest"}:${sessionRevision}`;
 
   // 데모에서는 게스트 설정을 사용해 로그인 계정의 환경설정에 쓰지 않는다.
   usePreferencesSync(mode === "live" ? userId : null);

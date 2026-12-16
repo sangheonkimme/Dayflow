@@ -18,6 +18,7 @@ interface SourceAttempt {
   source?: DataSource;
   ready?: Promise<void>;
   failed?: boolean;
+  invalidated?: boolean;
 }
 
 export function createDataSourceController(createLiveSource?: LiveSourceFactory) {
@@ -33,12 +34,29 @@ export function createDataSourceController(createLiveSource?: LiveSourceFactory)
   }
 
   function configureDataSource(next: ConfigureOptions): boolean {
-    if (next.mode === configuration.mode && next.userId === configuration.userId) {
+    if (
+      !attempt.invalidated &&
+      next.mode === configuration.mode &&
+      next.userId === configuration.userId
+    ) {
       return false;
     }
 
     configuration = { ...next };
     resetDataSource();
+    return true;
+  }
+
+  function invalidateLiveSession(userId: string | null): boolean {
+    if (
+      configuration.mode !== "live" ||
+      configuration.userId === userId ||
+      attempt.invalidated
+    ) {
+      return false;
+    }
+    // Stop requests immediately. Clear snapshots when the dashboard reconciles the session.
+    attempt.invalidated = true;
     return true;
   }
 
@@ -53,7 +71,7 @@ export function createDataSourceController(createLiveSource?: LiveSourceFactory)
     const current = attempt;
     const { mode, userId } = configuration;
     const assertActive = () => {
-      if (current !== attempt) {
+      if (current !== attempt || current.invalidated) {
         throw new Error("Data source was superseded");
       }
     };
@@ -88,12 +106,13 @@ export function createDataSourceController(createLiveSource?: LiveSourceFactory)
   }
 
   function isCurrentRepository(repository: object): boolean {
-    return Object.values(attempt.source ?? {}).includes(repository);
+    return !attempt.invalidated && Object.values(attempt.source ?? {}).includes(repository);
   }
 
   function isDataSourceReady({ mode, userId }: ConfigureOptions): boolean {
     return (
       attempt.source !== undefined &&
+      !attempt.invalidated &&
       configuration.mode === mode &&
       configuration.userId === userId
     );
@@ -101,6 +120,7 @@ export function createDataSourceController(createLiveSource?: LiveSourceFactory)
 
   return {
     configureDataSource,
+    invalidateLiveSession,
     resetDataSource,
     getDataSource,
     getReadyPromise,
@@ -113,6 +133,7 @@ export function createDataSourceController(createLiveSource?: LiveSourceFactory)
 
 export const {
   configureDataSource,
+  invalidateLiveSession,
   resetDataSource,
   getDataSource,
   getReadyPromise,

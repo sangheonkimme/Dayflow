@@ -88,7 +88,7 @@ function callbackUrl(next?: string): string | undefined {
     : undefined;
 }
 
-export function useAuth(): AuthView {
+export function useAuth(onSessionUser?: (userId: string | null) => void): AuthView {
   const mockUser = useSyncExternalStore<AuthUser | null | undefined>(
     mockAuth.subscribe,
     isSupabaseConfigured ? getServerMockUser : mockAuth.getSnapshot,
@@ -108,6 +108,7 @@ export function useAuth(): AuthView {
       if (event === "INITIAL_SESSION" && receivedEvent) return;
       receivedEvent = true;
       const current = session?.user;
+      onSessionUser?.(current?.email ? current.id : null);
       if (!current?.email) {
         setLiveUser(null);
         return;
@@ -126,7 +127,7 @@ export function useAuth(): AuthView {
     });
 
     return () => data.subscription.unsubscribe();
-  }, []);
+  }, [onSessionUser]);
 
   // ── signIn ──
   const signIn = useCallback(
@@ -290,13 +291,12 @@ export function useAuth(): AuthView {
       const dn = name.trim();
       if (!dn) return { ok: false, message: "이름을 입력해 주세요." };
       if (supabase) {
-        const { error } = await supabase.auth.updateUser({
+        const { data, error } = await supabase.auth.updateUser({
           data: { display_name: dn },
         });
         if (error) return fail(error);
         // onAuthStateChange(USER_UPDATED) 가 setUser 처리.
         // profiles 테이블은 클라가 직접 sync (트리거는 INSERT 전용).
-        const { data } = await supabase.auth.getUser();
         const uid = data.user?.id;
         if (uid) {
           await supabase
