@@ -1,14 +1,5 @@
 import "server-only";
-// 결제 webhook 강멱등(dedup). Toss·LemonSqueezy 두 라우트가 공유한다.
-//
-// 동작: 처리 직전에 webhook_events 에 (provider, event_id) 를 insert 해서 선점한다.
-//   - insert 성공        → 이 전달이 최초. 계속 처리.
-//   - unique violation   → 이미 처리한 이벤트. 스킵하고 200 ack.
-//   - 저장소 사용 불가   → 멱등 없이 진행(기존 latest-wins 동작). 이벤트 유실보다 낫다.
-//
-// "사용 불가" 에는 service-role 미설정과 **마이그레이션 0012 미적용**이 포함된다.
-// 코드가 마이그레이션보다 먼저 배포돼도 webhook 이 죽지 않도록 한 안전장치.
-
+// (provider, event_id) 선점에 실패하면 플랜 변경을 보류하고 재전송을 요청한다.
 import { createHash } from "node:crypto";
 import { getAdminClient } from "@/lib/supabase/admin";
 
@@ -24,7 +15,7 @@ export type ClaimStatus =
   | "claimed"
   /** 이미 처리한 이벤트. 스킵. */
   | "duplicate"
-  /** 멱등 저장소를 못 썼다. 멱등 보장 없이 진행. */
+  /** 멱등 저장소를 못 썼다. 재전송 요청. */
   | "unavailable";
 
 /**
@@ -32,10 +23,10 @@ export type ClaimStatus =
  * 동일 payload 재전송은 동일 해시가 되므로 재전송 dedup 목적에는 충분하다.
  */
 export function eventIdFrom(
-  explicitId: string | null | undefined,
+  explicitId: unknown,
   rawBody: string,
 ): string {
-  const id = explicitId?.trim();
+  const id = typeof explicitId === "string" ? explicitId.trim() : "";
   if (id) return id;
   return `sha256:${createHash("sha256").update(rawBody).digest("hex")}`;
 }
@@ -59,12 +50,12 @@ export async function claimWebhookEvent(params: {
   if (error.code === UNIQUE_VIOLATION) return "duplicate";
   if (error.code && MISSING_TABLE.has(error.code)) {
     console.warn(
-      `[webhook:${params.provider}] dedup 미적용 — webhook_events 테이블 없음(migration 0012). 멱등 없이 진행.`,
+      `[webhook:${params.provider}] dedup 미적용 — webhook_events 테이블 없음(migration 0012). 플랜 변경 보류.`,
     );
     return "unavailable";
   }
   console.warn(
-    `[webhook:${params.provider}] dedup claim 실패(${error.code ?? "unknown"}). 멱등 없이 진행.`,
+    `[webhook:${params.provider}] dedup claim 실패(${error.code ?? "unknown"}). 플랜 변경 보류.`,
   );
   return "unavailable";
 }

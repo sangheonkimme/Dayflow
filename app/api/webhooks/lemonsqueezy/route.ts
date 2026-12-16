@@ -1,17 +1,10 @@
-// LemonSqueezy webhook 씨앗. 실제 결제 처리는 다음 스프린트 — 서명 검증 +
-// 이벤트 파싱/분기 스켈레톤만. proxy matcher(/dashboard/*)에 안 걸리므로 인증 불필요.
-//
-// LemonSqueezy 서명: X-Signature 헤더 = HMAC-SHA256(rawBody, signing_secret) 의 hex.
-// 검증 테스트(curl 예시)는 README.md 참고.
+// Lemon Squeezy 구독 및 주문 이벤트를 검증하고 플랜을 동기화한다.
 import { NextResponse } from "next/server";
 import { verifyHmacSha256 } from "@/lib/webhooks/verify";
-import {
-  claimWebhookEvent,
-  eventIdFrom,
-  releaseWebhookEvent,
-} from "@/lib/webhooks/dedup";
+import { eventIdFrom } from "@/lib/webhooks/dedup";
+import { applyPlanEvent } from "@/lib/webhooks/apply-plan";
 import { parseEventTime } from "@/lib/webhooks/event-time";
-import { setUserPlan } from "@/lib/payments/plan-sync";
+import { lemonTestMode } from "@/lib/payments/lemonsqueezy";
 import type { PlanTier } from "@/data/plan/types";
 
 export const runtime = "nodejs";
@@ -26,7 +19,13 @@ interface LemonSqueezyWebhookEvent {
     webhook_id?: string;
   };
   data?: {
+    type?: string;
     attributes?: {
+      test_mode?: boolean;
+      ends_at?: string;
+      store_id?: number;
+      variant_id?: number;
+      first_order_item?: { variant_id?: number };
       status?: string;
       /**
        * 리소스(subscription/order)의 마지막 변경 시각. ISO 8601 UTC.
@@ -38,22 +37,39 @@ interface LemonSqueezyWebhookEvent {
   };
 }
 
-// 구독 상태 → 플랜. active/on_trial/past_due 는 접근 유지(pro), 그 외(cancelled/
-// expired/paused/unpaid)는 free 강등.
-const ACTIVE_STATUSES = new Set(["active", "on_trial", "past_due"]);
-
-/**
- * 이벤트 → 목표 플랜. null = 플랜 영향 없는 이벤트(무시).
- * 구독 이벤트는 이벤트명이 아니라 실제 status 로 판정(updated 가 다운그레이드일 수 있음).
- */
+// 결제 성공·실패 알림의 status는 청구서 상태다. 구독 상태로 해석하지 않는다.
 function planForEvent(event: LemonSqueezyWebhookEvent): PlanTier | null {
   const name = event.meta?.event_name;
-  if (name === "order_created") return "pro";
-  if (name?.startsWith("subscription_")) {
-    const status = event.data?.attributes?.status;
-    return status && ACTIVE_STATUSES.has(status) ? "pro" : "free";
+  const attrs = event.data?.attributes;
+  if (!attrs || typeof name !== "string") return null;
+  const isOrder = name === "order_created" && event.data?.type === "orders";
+  if (!isOrder && (!name.startsWith("subscription_") || event.data?.type !== "subscriptions")) {
+    return null;
   }
-  return null;
+
+  const variant = isOrder ? attrs.first_order_item?.variant_id : attrs.variant_id;
+  const variants = [process.env.LEMONSQUEEZY_VARIANT_ID, process.env.LEMONSQUEEZY_VARIANT_ID_YEARLY];
+  if (String(attrs.store_id) !== process.env.LEMONSQUEEZY_STORE_ID ||
+      !variant || !variants.includes(String(variant))) return null;
+  if (isOrder) return attrs.status === "paid" ? "pro" : null;
+
+  switch (attrs.status) {
+    case "active":
+    case "on_trial":
+    case "past_due":
+      return "pro";
+    case "cancelled": {
+      const end = parseEventTime(attrs.ends_at);
+      if (!end) return null;
+      return end.getTime() > Date.now() ? "pro" : "free";
+    }
+    case "expired":
+    case "paused":
+    case "unpaid":
+      return "free";
+    default:
+      return null;
+  }
 }
 
 export async function POST(req: Request) {
@@ -78,62 +94,28 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "invalid json" }, { status: 400 });
   }
 
-  const eventName = event.meta?.event_name ?? "unknown";
-  const targetPlan = planForEvent(event);
-
-  if (targetPlan) {
-    // 멱등 선점 — 재전송/중복 전달이면 여기서 끝낸다. no-op 이벤트는 어차피
-    // 상태를 안 바꾸므로 선점하지 않는다(저장소를 얇게 유지).
-    const eventId = eventIdFrom(event.meta?.webhook_id, rawBody);
-    const claim = await claimWebhookEvent({
-      provider: "lemonsqueezy",
-      eventId,
-      eventType: eventName,
-    });
-    if (claim === "duplicate") {
-      console.info(
-        `[webhook:lemonsqueezy] ${eventName} duplicate (event_id=${eventId}) — skipped`,
-      );
-      return NextResponse.json({ received: true, duplicate: true });
-    }
-
-    // 이벤트 발생 시각 — 순서 뒤바뀐 전달을 걸러내는 워터마크로 쓴다.
-    // 없으면 null → plan-sync 가 기존 latest-wins 로 진행.
-    const eventAt = parseEventTime(event.data?.attributes?.updated_at);
-
-    // 체크아웃 생성 시 custom_data.user_id 로 실어보낸 Supabase user id (문자열).
-    const userId = event.meta?.custom_data?.user_id;
-    const result = await setUserPlan(
-      typeof userId === "string" ? userId : null,
-      targetPlan,
-      eventAt,
-    );
-    if (result.ok) {
-      console.info(
-        `[webhook:lemonsqueezy] ${eventName} → plan set ${targetPlan} (event_at=${eventAt?.toISOString() ?? "none"})`,
-      );
-    } else if (result.reason === "stale") {
-      // 정상 동작 — 더 최근 이벤트가 이미 반영돼 있다. 재전송해도 결과는 같으므로 200 ack.
-      console.info(
-        `[webhook:lemonsqueezy] ${eventName} → plan ${targetPlan} stale (event_at=${eventAt?.toISOString() ?? "none"}) — 워터마크가 더 최신, 무시`,
-      );
-    } else {
-      // no_user/not_configured 는 재전송으로 못 고치므로 200 으로 ack 하되(폭주 방지)
-      // 원인을 로깅. db_error 만 재시도 유도(500).
-      console.warn(
-        `[webhook:lemonsqueezy] ${eventName} → plan ${targetPlan} skipped: ${result.reason}`,
-      );
-      if (result.reason === "db_error") {
-        // 재시도를 유도하는 실패 — 선점을 풀어야 재전송이 스킵되지 않는다.
-        if (claim === "claimed") {
-          await releaseWebhookEvent({ provider: "lemonsqueezy", eventId });
-        }
-        return NextResponse.json({ error: "db_error" }, { status: 500 });
-      }
-    }
-  } else {
-    console.info(`[webhook:lemonsqueezy] received ${eventName} (no-op)`);
+  if (!event || typeof event.meta?.event_name !== "string") {
+    return NextResponse.json({ error: "invalid event" }, { status: 400 });
   }
-
-  return NextResponse.json({ received: true });
+  if (!process.env.LEMONSQUEEZY_STORE_ID ||
+      !(process.env.LEMONSQUEEZY_VARIANT_ID || process.env.LEMONSQUEEZY_VARIANT_ID_YEARLY)) {
+    return NextResponse.json({ error: "not_configured" }, { status: 503 });
+  }
+  const tier = planForEvent(event);
+  if (!tier) return NextResponse.json({ received: true });
+  const mode = lemonTestMode();
+  if (mode === null) return NextResponse.json({ error: "not_configured" }, { status: 503 });
+  const attrs = event.data?.attributes;
+  if (typeof attrs?.test_mode !== "boolean") {
+    return NextResponse.json({ error: "missing_mode" }, { status: 400 });
+  }
+  if (attrs.test_mode !== mode) return NextResponse.json({ received: true, ignored: true });
+  return applyPlanEvent({
+    provider: "lemonsqueezy",
+    eventId: eventIdFrom(event.meta.webhook_id, rawBody),
+    eventType: event.meta.event_name,
+    updatedAt: attrs.updated_at,
+    userId: event.meta.custom_data?.user_id,
+    tier,
+  });
 }

@@ -4,13 +4,8 @@
 // 검증 테스트(curl 예시)는 README.md 참고.
 import { NextResponse } from "next/server";
 import { verifyHmacSha256 } from "@/lib/webhooks/verify";
-import {
-  claimWebhookEvent,
-  eventIdFrom,
-  releaseWebhookEvent,
-} from "@/lib/webhooks/dedup";
-import { parseEventTime } from "@/lib/webhooks/event-time";
-import { setUserPlan } from "@/lib/payments/plan-sync";
+import { eventIdFrom } from "@/lib/webhooks/dedup";
+import { applyPlanEvent } from "@/lib/webhooks/apply-plan";
 import type { PlanTier } from "@/data/plan/types";
 
 // node:crypto(timingSafeEqual) 사용 — Edge 런타임 미지원 가능성 차단.
@@ -70,58 +65,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "invalid json" }, { status: 400 });
   }
 
-  const eventType = event.eventType ?? "unknown";
-  const targetPlan = planForEvent(event.eventType);
-
-  if (targetPlan) {
-    // 멱등 선점 — 재전송/중복 전달이면 여기서 끝낸다. no-op 이벤트는 어차피
-    // 상태를 안 바꾸므로 선점하지 않는다(저장소를 얇게 유지).
-    const eventId = eventIdFrom(event.eventId, rawBody);
-    const claim = await claimWebhookEvent({
-      provider: "toss",
-      eventId,
-      eventType,
-    });
-    if (claim === "duplicate") {
-      console.info(
-        `[webhook:toss] ${eventType} duplicate (event_id=${eventId}) — skipped`,
-      );
-      return NextResponse.json({ received: true, duplicate: true });
-    }
-
-    // 이벤트 발생 시각 — 순서 뒤바뀐 전달을 걸러내는 워터마크로 쓴다.
-    const eventAt = parseEventTime(event.createdAt);
-
-    const userId = event.data?.metadata?.user_id;
-    const result = await setUserPlan(
-      typeof userId === "string" ? userId : null,
-      targetPlan,
-      eventAt,
-    );
-    if (result.ok) {
-      console.info(
-        `[webhook:toss] ${eventType} → plan set ${targetPlan} (event_at=${eventAt?.toISOString() ?? "none"})`,
-      );
-    } else if (result.reason === "stale") {
-      // 정상 동작 — 더 최근 이벤트가 이미 반영돼 있다. 재전송해도 결과는 같으므로 200 ack.
-      console.info(
-        `[webhook:toss] ${eventType} → plan ${targetPlan} stale (event_at=${eventAt?.toISOString() ?? "none"}) — 워터마크가 더 최신, 무시`,
-      );
-    } else {
-      console.warn(
-        `[webhook:toss] ${eventType} → plan ${targetPlan} skipped: ${result.reason}`,
-      );
-      if (result.reason === "db_error") {
-        // 재시도를 유도하는 실패 — 선점을 풀어야 재전송이 스킵되지 않는다.
-        if (claim === "claimed") {
-          await releaseWebhookEvent({ provider: "toss", eventId });
-        }
-        return NextResponse.json({ error: "db_error" }, { status: 500 });
-      }
-    }
-  } else {
-    console.info(`[webhook:toss] received ${eventType} (no-op)`);
+  if (!event || typeof event.eventType !== "string") {
+    return NextResponse.json({ error: "invalid event" }, { status: 400 });
   }
-
-  return NextResponse.json({ received: true });
+  const tier = planForEvent(event.eventType);
+  if (!tier) return NextResponse.json({ received: true });
+  return applyPlanEvent({
+    provider: "toss",
+    eventId: eventIdFrom(event.eventId, rawBody),
+    eventType: event.eventType,
+    updatedAt: event.createdAt,
+    userId: event.data?.metadata?.user_id,
+    tier,
+  });
 }
