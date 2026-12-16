@@ -185,7 +185,7 @@ function MemoPage() {
   const viewSwitch: ReactNode = null;
 
   return (
-    <div data-screen-label="05 메모">
+    <div className={styles.page} data-screen-label="05 메모">
       <PageHeader
         title="메모"
         sub={sub}

@@ -13,6 +13,10 @@
   border: 0;
 }
 
+.page {
+  container: memo-page / inline-size;
+}
+
 .layout {
   display: grid;
   grid-template-columns: 232px 320px minmax(0, 1fr);
@@ -104,7 +108,9 @@
   padding: 0 var(--space-1);
 }
 .tagPill {
-  height: 28px;
+  max-width: 100%;
+  min-height: 28px;
+  overflow-wrap: anywhere;
   margin: 0;
   padding: 0 var(--space-2);
   border: 1px solid var(--line);
@@ -186,6 +192,7 @@
   border-color: var(--ink);
 }
 .memoMain {
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -334,16 +341,32 @@
   }
 }
 
-@media (max-width: 1280px) {
+/* 사이드바와 본문 여백을 뺀 뒤에도 편집기에 440px 이상 남긴다. */
+@container memo-page (width < 1040px) {
   .layout {
     grid-template-columns: 200px 280px minmax(0, 1fr);
   }
 }
-@media (max-width: 1100px) {
+@container memo-page (width < 960px) {
   .layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: 260px minmax(0, 1fr);
   }
-  .folders,
+  .folders {
+    position: static;
+    grid-column: 1 / -1;
+  }
+  .folderList {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  }
+  .sideHGap {
+    margin-top: var(--space-2);
+  }
+}
+@container memo-page (width < 720px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .listCol {
     position: static;
     max-height: none;
