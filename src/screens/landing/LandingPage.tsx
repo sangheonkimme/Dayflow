@@ -415,17 +415,16 @@ function InteractiveDemo() {
           <div>
             <div className="demo-eyebrow">— 한 번 끄적여보세요</div>
             <h3>적는 건<br/>한 줄이면 충분해요.</h3>
-            <p>할 일·지출·메모를 적고, 체크하고, 지워 보세요. 앱에서 일정은 &lsquo;내일 3시 회의&rsquo;처럼 문장으로 적으면 날짜와 시간이 채워져요.</p>
+            <p>할 일을 적고 체크하거나, 메모를 고치고 지출 예시를 둘러보세요. 앱에서는 일정을 &lsquo;내일 3시 회의&rsquo;처럼 적으면 날짜와 시간이 채워져요.</p>
             <div className="demo-tabs">
-              <button className={"demo-tab" + (tab==='todo'?' on':'')} onClick={()=>setTab('todo')}>✓ 할 일</button>
-              <button className={"demo-tab" + (tab==='spend'?' on':'')} onClick={()=>setTab('spend')}>₩ 지출</button>
-              <button className={"demo-tab" + (tab==='memo'?' on':'')} onClick={()=>setTab('memo')}>✎ 메모</button>
+              <button type="button" aria-pressed={tab === 'todo'} className={"demo-tab" + (tab==='todo'?' on':'')} onClick={()=>setTab('todo')}>✓ 할 일</button>
+              <button type="button" aria-pressed={tab === 'spend'} className={"demo-tab" + (tab==='spend'?' on':'')} onClick={()=>setTab('spend')}>₩ 지출</button>
+              <button type="button" aria-pressed={tab === 'memo'} className={"demo-tab" + (tab==='memo'?' on':'')} onClick={()=>setTab('memo')}>✎ 메모</button>
             </div>
           </div>
           <div className="demo-tip">
             <span>💡 Tip —</span>
-            <kbd>Enter</kbd> 추가
-            <kbd>⌘K</kbd> 전체 검색
+            할 일을 적고 <kbd>Enter</kbd>로 추가
           </div>
         </div>
         <div className="demo-stage">
@@ -453,18 +452,18 @@ function TodoDemo() {
   return (
     <>
       <div className="qa-input-row">
-        <input className="qa-input" placeholder="떠오른 일을 적어보세요…" value={val} onChange={e=>setVal(e.target.value)} onKeyDown={e=>e.key==='Enter'&&add()}/>
-        <button className="qa-add" onClick={add}>추가</button>
+        <input className="qa-input" aria-label="할 일" placeholder="떠오른 일을 적어보세요…" value={val} onChange={e=>setVal(e.target.value)} onKeyDown={e=>e.key==='Enter'&&!e.nativeEvent.isComposing&&add()}/>
+        <button type="button" className="qa-add" onClick={add}>추가</button>
       </div>
       <ul className="qa-list">
         {items.map(it => (
           <li key={it.id} className={"qa-item" + (it.done?' done':'')}>
-            <button className="qa-check" onClick={()=>setItems(items.map(x=>x.id===it.id?{...x,done:!x.done}:x))}>
+            <button type="button" className="qa-check" aria-label={it.text} aria-pressed={it.done} onClick={()=>setItems(items.map(x=>x.id===it.id?{...x,done:!x.done}:x))}>
               {it.done && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7"/></svg>}
             </button>
             <span className="qa-text">{it.text}</span>
             <span className="qa-tag">#{it.tag}</span>
-            <button className="qa-del" onClick={()=>setItems(items.filter(x=>x.id!==it.id))}>×</button>
+            <button type="button" className="qa-del" aria-label={`${it.text} 삭제`} onClick={()=>setItems(items.filter(x=>x.id!==it.id))}>×</button>
           </li>
         ))}
       </ul>
@@ -473,17 +472,13 @@ function TodoDemo() {
 }
 
 function SpendDemo() {
-  const [bars, setBars] = useState([42, 65, 48, 72, 55, 80, 38]);
-  const [cats] = useState([
+  const bars = [42, 65, 48, 72, 55, 80, 38];
+  const cats = [
     { color:'var(--pink)', name:'식비', amt:'₩ 384,200' },
     { color:'var(--blue)', name:'교통', amt:'₩ 92,400' },
     { color:'var(--yellow)', name:'쇼핑', amt:'₩ 218,000' },
     { color:'var(--green)', name:'기타', amt:'₩ 64,500' },
-  ]);
-  useEffect(() => {
-    const t = setInterval(() => setBars(bars.map(()=> 30 + Math.floor(Math.random()*55))), 2400);
-    return () => clearInterval(t);
-  });
+  ];
   return (
     <>
       <div className="spend-stat">
@@ -521,7 +516,7 @@ function MemoDemo() {
   return (
     <>
       <div className="memo-demo-wrap">
-        <textarea value={text} onChange={e=>setText(e.target.value)} spellCheck={false}/>
+        <textarea aria-label="메모" value={text} onChange={e=>setText(e.target.value)} spellCheck={false}/>
       </div>
       <div className="memo-stat">
         <span><b>{text.length}</b>자</span>
@@ -637,8 +632,8 @@ function Phone() {
 // ---------- FAQ ----------
 function Faq() {
   const items = [
-    { q: '정말로 무료인가요?', a: '네. 지금은 가입만 하면 모든 기능을 무료로 쓸 수 있고, 카드 등록도 필요 없어요.' },
-    { q: '데이터는 어디에 저장되나요?', a: '클라우드 데이터베이스에 내 계정의 기록으로 저장되고, 다른 사용자는 볼 수 없어요. 설정의 데이터 메뉴에서 가계부는 CSV로, 전체 기록은 JSON으로 언제든 내려받을 수 있어요.' },
+    { q: '무료로 시작할 수 있나요?', a: '가계부, 일정, 메모, 구독 관리는 무료로 시작할 수 있어요. 가입할 때 카드 등록은 필요 없어요.' },
+    { q: '데이터는 어디에 저장되나요?', a: '클라우드 데이터베이스에 내 계정의 기록으로 저장되고, 다른 사용자는 볼 수 없어요. 설정의 데이터 메뉴에서 거래 내역은 CSV로, 일정과 메모 등 주요 기록은 JSON으로 내려받을 수 있어요.' },
     { q: '다른 앱(노션, 구글 캘린더)과 연동되나요?', a: '아직은 연동 기능이 없어요. 대신 기록은 CSV·JSON 파일로 내보낼 수 있어요.' },
     { q: '휴대폰에서도 쓸 수 있나요?', a: '네. 휴대폰 브라우저로 접속하면 모바일 화면으로 바뀌고, 홈 화면에 추가하면 앱처럼 열 수 있어요.' },
     { q: '탈퇴하면 기록은 어떻게 되나요?', a: '설정에서 회원 탈퇴를 하면 계정과 모든 기록이 바로 삭제되고 되돌릴 수 없어요. 필요한 기록은 탈퇴 전에 내보내기로 받아 두세요.' },
