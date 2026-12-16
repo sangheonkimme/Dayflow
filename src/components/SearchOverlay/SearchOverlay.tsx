@@ -9,7 +9,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { Icon } from "@/components/Icon";
-import { EmptyState, formatAmount } from "@/components/ui";
+import { matches, matchesEvent, matchesMemo, matchesTransaction, searchGroup } from "@/data/recordSearch";
+import { Button, EmptyState, formatAmount } from "@/components/ui";
 import { useTransactions } from "@/data/transactions";
 import { useEvents } from "@/data/events";
 import { useMemos, memoExcerpt } from "@/data/memos";
@@ -97,73 +98,49 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
   const { data: events } = useEvents();
   const { all: memosAll } = useMemos();
 
-  const txnEntries = useMemo<SearchEntry[]>(
-    () =>
-      txnsAll.map((t) => ({
-        type: "txn",
-        id: "txns",
-        label: t.label || t.note || t.cat || "(이름 없음)",
-        sub: formatTxnSub(t.amount, t.type, t.cat),
-        icon: t.icon || "cash",
-        txn: t,
-      })),
-    [txnsAll],
-  );
-
-  const eventEntries = useMemo<SearchEntry[]>(
-    () =>
-      events.map((e) => ({
-        type: "event",
-        id: "calendar",
-        label: e.title || "(제목 없음)",
-        sub: formatEventSub(e.date, e.startTime, e.allDay),
-        icon: "cal",
-        event: e,
-      })),
-    [events],
-  );
-
-  const memoEntries = useMemo<SearchEntry[]>(
-    () =>
-      memosAll.map((m) => ({
-        type: "memo",
-        id: "memo",
-        label: m.title || "(제목 없음)",
-        sub: memoExcerpt(m, 60),
-        icon: "note",
-        memoId: String(m.id),
-      })),
-    [memosAll],
-  );
-
-  const fullIndex = useMemo<SearchEntry[]>(
-    () => [...PAGE_INDEX, ...txnEntries, ...eventEntries, ...memoEntries],
-    [txnEntries, eventEntries, memoEntries],
-  );
-
+  const [limits, setLimits] = useState<Partial<Record<SearchEntryType, number>>>({});
   const ql = q.trim().toLowerCase();
-  const flatResults = useMemo<SearchEntry[]>(() => {
-    if (!ql) return PAGE_INDEX.slice(0, 6);
-    return fullIndex.filter((it) =>
-      (it.label + " " + it.sub).toLowerCase().includes(ql),
-    );
-  }, [ql, fullIndex]);
+  const matchesByType = useMemo(() => {
+    if (!ql) return null;
+    return {
+      page: PAGE_INDEX.filter((p) => matches(ql, p.label, p.sub, p.label + " " + p.sub)),
+      txn: txnsAll.filter((t) => matchesTransaction(ql, t) ||
+        (/[₩,+−]/.test(ql) && matches(ql, formatTxnSub(t.amount, t.type, t.cat)))),
+      event: events.filter((e) => matchesEvent(ql, e) || matches(ql, formatEventSub(e.date, e.startTime, e.allDay))),
+      memo: memosAll.filter((m) => matchesMemo(ql, m)),
+    };
+  }, [ql, txnsAll, events, memosAll]);
 
-  // 그룹핑 — flat index 매핑 함께 보존.
-  const groups = useMemo(() => {
-    const acc = new Map<SearchEntryType, { entry: SearchEntry; flatIndex: number }[]>();
-    flatResults.forEach((entry, flatIndex) => {
-      const arr = acc.get(entry.type);
-      if (arr) arr.push({ entry, flatIndex });
-      else acc.set(entry.type, [{ entry, flatIndex }]);
-    });
-    return acc;
-  }, [flatResults]);
-
-  // 검색어 바뀌면 cursor 리셋.
-  useEffect(() => {
-    setCursor(0);
-  }, [ql]);
+  const { groups, flatResults, total } = useMemo(() => {
+    const groups = new Map<SearchEntryType, { hits: SearchEntry[]; total: number; start: number }>();
+    const flatResults: SearchEntry[] = [];
+    let total = 0;
+    function add<T>(type: SearchEntryType, rows: readonly T[], format: (row: T) => SearchEntry) {
+      if (!rows.length) return;
+      const group = searchGroup(rows, limits[type] ?? 20, format);
+      groups.set(type, { ...group, start: flatResults.length });
+      flatResults.push(...group.hits);
+      total += group.total;
+    }
+    add("page", matchesByType?.page ?? PAGE_INDEX.slice(0, 6), (page) => page);
+    if (matchesByType) {
+      add("txn", matchesByType.txn, (txn) => ({
+        type: "txn", id: "txns", txn, icon: txn.icon || "cash",
+        label: txn.label || txn.note || txn.cat || "(이름 없음)",
+        sub: formatTxnSub(txn.amount, txn.type, txn.cat),
+      }));
+      add("event", matchesByType.event, (event) => ({
+        type: "event", id: "calendar", event, icon: "cal",
+        label: event.title || "(제목 없음)",
+        sub: formatEventSub(event.date, event.startTime, event.allDay),
+      }));
+      add("memo", matchesByType.memo, (memo) => ({
+        type: "memo", id: "memo", memoId: String(memo.id), icon: "note",
+        label: memo.title || "(제목 없음)", sub: memoExcerpt(memo, 60),
+      }));
+    }
+    return { groups, flatResults, total };
+  }, [limits, matchesByType]);
 
   // cursor 가 결과 범위 밖이면 클램프.
   useEffect(() => {
@@ -218,13 +195,16 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
           <input
             placeholder="페이지, 거래, 일정, 메모 검색..."
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => { setQ(e.target.value); setLimits({}); setCursor(0); }}
             onKeyDown={handleInputKeyDown}
             aria-label="검색어 입력"
           />
           <kbd>ESC</kbd>
         </div>
 
+        <span className={styles.announcement} role="status" aria-atomic="true">
+          {flatResults[cursor] ? `검색 결과 ${total}개, 표시한 ${flatResults.length}개 중 ${cursor + 1}번째, ${flatResults[cursor].label}` : "검색 결과가 없어요"}
+        </span>
         <div ref={results} className={styles.searchResults}>
           {flatResults.length === 0 && (
             <EmptyState
@@ -236,20 +216,20 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
 
           {GROUP_ORDER.map((g) => {
             const items = groups.get(g);
-            if (!items || items.length === 0) return null;
+            if (!items) return null;
             return (
               <div key={g} className={styles.searchGroup}>
                 <div className={styles.searchGroupLabel}>
-                  {ql ? GROUP_LABELS[g] : "바로가기"}
+                  {ql ? `${GROUP_LABELS[g]} · ${items.total}개` : "바로가기"}
                 </div>
-                {items.map(({ entry, flatIndex }) => (
+                {items.hits.map((entry, index) => (
                   <button
                     type="button"
-                    key={`${entry.type}-${entry.id}-${flatIndex}`}
+                    key={`${entry.type}-${entry.id}-${index}`}
                     className={styles.searchItem}
-                    data-active={flatIndex === cursor}
+                    data-active={items.start + index === cursor}
                     onClick={() => handlePick(entry)}
-                    onMouseEnter={() => setCursor(flatIndex)}
+                    onMouseEnter={() => setCursor(items.start + index)}
                   >
                     <div className={styles.searchItemIco}>
                       <Icon name={entry.icon} size={14} />
@@ -266,6 +246,15 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
                     </span>
                   </button>
                 ))}
+                {items.total > items.hits.length && (
+                  <Button size="sm" variant="ghost" onClick={() => {
+                    setLimits((prev) => ({ ...prev, [g]: items.hits.length + 20 }));
+                    setCursor(items.start + items.hits.length);
+                    panel.current?.querySelector("input")?.focus();
+                  }}>
+                    {GROUP_LABELS[g]} 더 보기
+                  </Button>
+                )}
               </div>
             );
           })}

@@ -122,6 +122,7 @@
   min-width: 0;
 }
 .searchItemBody b {
+  overflow-wrap: anywhere;
   display: block;
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
@@ -181,4 +182,12 @@
   .searchModal {
     max-height: 85vh;
   }
+}
+
+.announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
