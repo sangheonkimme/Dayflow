@@ -66,7 +66,7 @@ export function Segmented<T extends SegmentedValue>({
         const selected = option.value === value;
         return (
           <button
-            key={String(option.value)}
+            key={`${typeof option.value}:${option.value}`}
             type="button"
             aria-pressed={selected}
             disabled={disabled || option.disabled}

@@ -60,6 +60,12 @@
   box-shadow: var(--shadow-sm);
 }
 
+@media (forced-colors: active) {
+  .selected {
+    border: 1px solid Highlight;
+  }
+}
+
 /* ---- 크기 ---- */
 .lg .item {
   height: 44px;

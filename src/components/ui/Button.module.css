@@ -12,7 +12,9 @@
   font-family: inherit;
   font-weight: var(--weight-semibold);
   line-height: var(--leading-snug);
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
   user-select: none;
@@ -36,17 +38,17 @@
 
 /* ---- 크기 ---- */
 .lg {
-  height: 52px;
+  min-height: 52px;
   padding: 0 var(--space-5);
   font-size: var(--text-md);
 }
 .md {
-  height: 44px;
+  min-height: 44px;
   padding: 0 var(--space-4);
   font-size: var(--text-base);
 }
 .sm {
-  height: 36px;
+  min-height: 36px;
   padding: 0 var(--space-3);
   border-radius: var(--radius-sm);
   font-size: var(--text-sm);

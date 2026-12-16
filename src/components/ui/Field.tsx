@@ -104,6 +104,7 @@ export function Field({
         <p
           id={messageId}
           className={invalid ? styles.error : styles.hint}
+          role={invalid ? "alert" : undefined}
         >
           {message}
         </p>
