@@ -192,7 +192,7 @@ export default function AppLayout({
           onClose={closeModal}
           editing={modal.editing}
           initialQuickText={modal.quickText}
-          onDelete={(t: any) => t?.id != null && removeTxn(t.id)}
+          onDelete={async (t) => { if (t.id != null) await removeTxn(t.id); }}
           onSave={(t: any) => upsertTxn(t)}
         />
       )}
@@ -200,7 +200,7 @@ export default function AppLayout({
         <EventModal
           onClose={closeModal}
           editing={modal.editing}
-          onDelete={(e: any) => e?.id != null && removeEvent(e.id)}
+          onDelete={async (e) => { if (e.id != null) await removeEvent(e.id); }}
           onSave={(e: any) => upsertEvent(e)}
         />
       )}

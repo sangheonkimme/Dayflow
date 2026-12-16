@@ -1,12 +1,12 @@
 "use client";
 import { useId, useState, type FormEvent } from "react";
-import { Icon } from "@/components/Icon";
 import { Button, Chip, Field, Segmented } from "@/components/ui";
 import { useEvents } from "@/data/events";
 import { EVENT_CATEGORIES } from "@/lib/categories";
-import { toLocalYmd } from "@/lib/date";
-import { CAT_COLOR, fmtDate, fmtTime, parseEvent } from "@/lib/event-parse";
+import { isValidYmd, toLocalYmd } from "@/lib/date";
+import { CAT_COLOR, eventTimeError, eventFormTimes, fmtDate, fmtTime, parseEvent } from "@/lib/event-parse";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
+import { SheetFormActions } from "@/screens/mobile/sheets/SheetFormActions";
 import { DELETE_FAILED, SAVE_FAILED, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
 import type { CalendarEvent, EventRepeat } from "@/types";
 import f from "./forms.module.css";
@@ -26,8 +26,6 @@ const REPEAT_OPTIONS: ReadonlyArray<{ value: EventRepeat; label: string }> = [
   { value: "매월", label: "매월" },
 ];
 
-const pad2 = (n: number) => String(n).padStart(2, "0");
-
 export interface AddEventSheetProps {
   open: boolean;
   onClose: () => void;
@@ -35,11 +33,14 @@ export interface AddEventSheetProps {
   editing?: CalendarEvent;
   /** 새 일정의 날짜 (캘린더에서 고른 날). 없으면 오늘 */
   initialDate?: string;
+  onSavedDate?: (date: string) => void;
 }
 
-export function AddEventSheet({ open, onClose, editing, initialDate }: AddEventSheetProps) {
+export function AddEventSheet({
+  open, onClose, editing, initialDate, onSavedDate,
+}: AddEventSheetProps) {
   const { upsert, remove } = useEvents();
-  const { busy, error, run } = useSheetAction(onClose);
+  const { busy, error, run, close } = useSheetAction(onClose);
   const formId = useId();
   const isEdit = editing != null;
 
@@ -55,8 +56,8 @@ export function AddEventSheet({ open, onClose, editing, initialDate }: AddEventS
   const [memo, setMemo] = useState(editing?.memo ?? "");
 
   const [titleError, setTitleError] = useState("");
-  const [timeError, setTimeError] = useState("");
-  const [confirmDel, setConfirmDel] = useState(false);
+  const [dateError, setDateError] = useState("");
+  const [timeError, setTimeError] = useState<ReturnType<typeof eventTimeError>>(null);
 
   // 예전 분류로 저장된 일정도 분류를 잃지 않게 목록 앞에 붙인다.
   const cats = EVENT_CATEGORIES.includes(cat) ? EVENT_CATEGORIES : [cat, ...EVENT_CATEGORIES];
@@ -64,27 +65,30 @@ export function AddEventSheet({ open, onClose, editing, initialDate }: AddEventS
   // 빠른 입력 — PC EventModal 과 같은 자연어 파서로 아래 칸을 채운다.
   const parsed = quick.trim() ? parseEvent(quick) : null;
   const applyQuick = () => {
-    if (!parsed) return;
+    if (!parsed || parsed.error) return;
     setTitle(parsed.title);
     setDate(toLocalYmd(parsed.date));
     setAllDay(parsed.allDay);
-    if (!parsed.allDay) {
-      setStart(`${pad2(parsed.hour)}:${pad2(parsed.min)}`);
-      setEnd(`${pad2(Math.min(23, parsed.hour + 1))}:${pad2(parsed.min)}`);
-    }
+    const times = eventFormTimes(parsed);
+    setStart(times.startTime);
+    setEnd(times.endTime);
     setCat(parsed.cat);
     setRepeat(parsed.repeat);
     setQuick("");
     setTitleError("");
+    setDateError("");
+    setTimeError(null);
   };
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const t = title.trim();
-    const badTime = !allDay && !!start && !!end && end <= start;
+    const badDate = !isValidYmd(date);
+    const invalidTime = eventTimeError(allDay, start, end);
     setTitleError(t ? "" : "제목을 적어 주세요");
-    setTimeError(badTime ? "끝나는 시간이 시작보다 늦어야 해요" : "");
-    if (!t || badTime) return;
+    setDateError(badDate ? "날짜를 골라 주세요" : "");
+    setTimeError(invalidTime);
+    if (!t || badDate || invalidTime) return;
     // 분류를 바꾸지 않았으면 원래 색을 지킨다.
     const color =
       editing?.color && editing.cat === cat ? editing.color : CAT_COLOR[cat] ?? editing?.color;
@@ -106,6 +110,7 @@ export function AddEventSheet({ open, onClose, editing, initialDate }: AddEventS
         }),
       isEdit ? "일정을 저장했어요" : "일정을 추가했어요",
       SAVE_FAILED,
+      () => onSavedDate?.(date),
     );
   };
 
@@ -118,50 +123,26 @@ export function AddEventSheet({ open, onClose, editing, initialDate }: AddEventS
     );
   };
 
-  const footer = confirmDel ? (
-    <>
-      <p className={f.confirm}>이 일정을 삭제할까요?</p>
-      <Button size="lg" onClick={() => setConfirmDel(false)} disabled={busy}>
-        아니요
-      </Button>
-      <Button variant="danger" size="lg" onClick={del} disabled={busy}>
-        삭제
-      </Button>
-    </>
-  ) : (
-    <>
-      {isEdit && (
-        <Button variant="danger" size="lg" onClick={() => setConfirmDel(true)}>
-          <Icon name="trash" size={16} />
-          삭제
-        </Button>
-      )}
-      <Button
-        type="submit"
-        form={formId}
-        variant="primary"
-        size="lg"
-        className={f.grow}
-        disabled={busy}
-      >
-        {busy ? "저장 중…" : isEdit ? "저장" : "일정 추가"}
-      </Button>
-    </>
-  );
-
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={close}
       title={isEdit ? "일정 수정" : "새 일정"}
       error={error}
-      footer={footer}
+      footer={
+        <SheetFormActions
+          formId={formId}
+          busy={busy}
+          submitLabel={isEdit ? "저장" : "일정 추가"}
+          deleteAction={isEdit ? { message: "이 일정을 삭제할까요?", onConfirm: del } : undefined}
+        />
+      }
     >
       <form id={formId} className={f.form} onSubmit={submit} noValidate>
         {!isEdit && (
           <div className={f.group}>
             <div className={f.inline}>
-              <Field label="빠르게 적기">
+              <Field label="빠르게 적기" error={parsed?.error}>
                 <input
                   value={quick}
                   autoComplete="off"
@@ -177,16 +158,16 @@ export function AddEventSheet({ open, onClose, editing, initialDate }: AddEventS
                   }}
                 />
               </Field>
-              <Button size="md" onClick={applyQuick} disabled={!parsed}>
+              <Button size="md" onClick={applyQuick} disabled={!parsed || !!parsed.error}>
                 채우기
               </Button>
             </div>
             <p className={f.hint} aria-live="polite">
-              {parsed
+              {parsed && !parsed.error
                 ? `${parsed.title || "제목 없음"} · ${fmtDate(parsed.date)} · ${
                     parsed.allDay ? "종일" : fmtTime(parsed.hour, parsed.min)
                   } · ${parsed.cat}`
-                : "한 줄로 적으면 아래 칸을 채워 드려요"}
+                : !parsed && "한 줄로 적으면 아래 칸을 채워 드려요"}
             </p>
           </div>
         )}
@@ -203,8 +184,16 @@ export function AddEventSheet({ open, onClose, editing, initialDate }: AddEventS
           />
         </Field>
 
-        <Field label="날짜">
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <Field label="날짜" error={dateError}>
+          <input
+            type="date"
+            value={date}
+            required
+            onChange={(e) => {
+              setDate(e.target.value);
+              if (dateError) setDateError("");
+            }}
+          />
         </Field>
 
         <Segmented
@@ -212,17 +201,34 @@ export function AddEventSheet({ open, onClose, editing, initialDate }: AddEventS
           aria-label="시간"
           block
           value={allDay ? "allDay" : "time"}
-          onChange={(v) => setAllDay(v === "allDay")}
+          onChange={(v) => {
+            setAllDay(v === "allDay");
+            setTimeError(null);
+          }}
           options={TIME_OPTIONS}
         />
 
         {!allDay && (
           <div className={f.row2}>
-            <Field label="시작">
-              <input type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+            <Field label="시작" error={timeError?.field === "start" ? timeError.message : undefined}>
+              <input
+                type="time"
+                value={start}
+                onChange={(e) => {
+                  setStart(e.target.value);
+                  setTimeError(null);
+                }}
+              />
             </Field>
-            <Field label="끝" error={timeError}>
-              <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+            <Field label="끝" error={timeError?.field === "end" ? timeError.message : undefined}>
+              <input
+                type="time"
+                value={end}
+                onChange={(e) => {
+                  setEnd(e.target.value);
+                  setTimeError(null);
+                }}
+              />
             </Field>
           </div>
         )}

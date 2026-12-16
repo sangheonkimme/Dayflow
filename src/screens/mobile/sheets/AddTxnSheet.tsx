@@ -1,16 +1,18 @@
 "use client";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { TxnTypeSelector } from "@/components/TxnTypeSelector";
 import { Icon } from "@/components/Icon";
-import { Amount, Badge, Button, Chip, Field, Segmented } from "@/components/ui";
+import { Amount, Badge, Button, Chip, Field } from "@/components/ui";
 import { useTransactions } from "@/data/transactions";
 import {
   catsFor,
   frequentRecords,
   parseQuickTxn,
   quickToDraft,
+  txnAmountError,
   type FrequentRecord,
-} from "@/screens/mobile/shared/quickTxn";
-import { showToast } from "@/screens/mobile/shared/Toast";
+} from "@/lib/txn-parse";
+import { SAVE_FAILED, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
 import { TxnForm } from "@/screens/mobile/sheets/TxnForm";
 import type { TxnDraft, TxnType } from "@/types";
@@ -20,11 +22,6 @@ import styles from "./AddTxnSheet.module.css";
 // ＋ 버튼의 빠른 기록 시트 (명세 §5.6).
 // 유형 세그먼트 → 한 줄 입력 → 해석 결과(금액 + 분류·날짜) → 자주 쓰는 기록 → 자세히 입력 / 저장.
 // 저장은 useTransactions().upsert — PC TxnModal 과 같은 Txn 모양.
-
-const TYPE_OPTIONS = [
-  { value: "out", label: "지출" },
-  { value: "in", label: "수입" },
-] as const;
 
 const FOCUS_DELAY_MS = 280; // 시트 진입 트랜지션이 끝난 뒤 입력칸에 포커스
 
@@ -46,8 +43,10 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
   /** 자주 쓰는 기록을 골랐을 때 그 기록의 분류를 그대로 쓴다 */
   const [pickedCat, setPickedCat] = useState<string | undefined>();
   const [detailInitial, setDetailInitial] = useState<TxnDraft>({});
+  const detailedEdited = useRef(false);
   const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
+  const action = useSheetAction(onClose);
+  const saving = action.busy;
 
   useEffect(() => {
     if (!open || mode !== "quick") return undefined;
@@ -66,24 +65,19 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
   }, [trimmed, type, pickedCat]);
   const frequent = useMemo(() => frequentRecords(all, type), [all, type]);
 
-  const save = async (draft: TxnDraft) => {
-    if (saving) return;
-    setSaving(true);
+  const save = (draft: TxnDraft) => {
     setError("");
-    try {
-      await upsert(draft);
-      showToast(draft.type === "in" ? "수입을 기록했어요" : "지출을 기록했어요");
-      onClose();
-    } catch {
-      setError("저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.");
-      setSaving(false);
-    }
+    return action.run(
+      () => upsert(draft),
+      draft.type === "in" ? "수입을 기록했어요" : "지출을 기록했어요",
+      SAVE_FAILED,
+    );
   };
 
   const saveQuick = () => {
     if (!parsed) return;
-    if (parsed.amount <= 0) {
-      setError("금액을 찾지 못했어요. 숫자를 함께 적어 주세요 (예: 점심 9000)");
+    if (txnAmountError(parsed.amount)) {
+      setError(txnAmountError(parsed.amount));
       return;
     }
     void save(quickToDraft(parsed, type));
@@ -91,9 +85,27 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
 
   const openDetailed = () => {
     // 지금까지 해석한 값을 그대로 넘겨 이어서 고친다.
-    setDetailInitial(parsed ? quickToDraft(parsed, type) : { type });
+    setDetailInitial(parsed
+      ? { ...quickToDraft(parsed, type), label: parsed.fallbackLabel ? "" : parsed.label }
+      : { type });
     setError("");
     setMode("detailed");
+  };
+
+  const leaveDetailed = () => {
+    if (detailedEdited.current &&
+      !window.confirm("자세히 입력에서 변경한 내용을 지울까요?")) return;
+    detailedEdited.current = false;
+    action.clearError();
+    setError("");
+    setMode("quick");
+  };
+
+  const close = () => {
+    if (saving) return;
+    if ((detailedEdited.current || text.trim()) &&
+      !window.confirm("저장하지 않은 거래 기록을 지울까요?")) return;
+    action.close();
   };
 
   const pickFrequent = (r: FrequentRecord) => {
@@ -107,13 +119,13 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
     return (
       <Sheet
         open={open}
-        onClose={onClose}
+        onClose={close}
         title="자세히 입력"
         description="날짜·시간·메모까지 적을 수 있어요"
-        error={error}
+        error={error || action.error}
         footer={
           <>
-            <Button size="lg" onClick={() => setMode("quick")}>
+            <Button size="lg" disabled={saving} onClick={leaveDetailed}>
               <Icon name="chevronLeft" size={16} />
               빠른 기록
             </Button>
@@ -130,7 +142,12 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
           </>
         }
       >
-        <TxnForm id={formId} initial={detailInitial} onSubmit={(d) => void save(d)} />
+        <TxnForm
+          id={formId}
+          initial={detailInitial}
+          onSubmit={(d) => void save(d)}
+          onEdit={() => { detailedEdited.current = true; }}
+        />
       </Sheet>
     );
   }
@@ -138,13 +155,13 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={close}
       title="빠른 기록"
       description="한 줄로 적으면 금액과 분류를 알아서 채워요"
-      error={error}
+      error={error || action.error}
       footer={
         <>
-          <Button size="lg" onClick={openDetailed}>
+          <Button size="lg" disabled={saving} onClick={openDetailed}>
             자세히 입력
           </Button>
           <Button
@@ -166,9 +183,7 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
           saveQuick();
         }}
       >
-        <Segmented
-          aria-label="유형"
-          block
+        <TxnTypeSelector
           size="lg"
           value={type}
           onChange={(v) => {
@@ -176,7 +191,6 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
             setPickedCat(undefined);
             setError("");
           }}
-          options={TYPE_OPTIONS}
         />
 
         <Field label="한 줄 기록" hideLabel>

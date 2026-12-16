@@ -2,8 +2,7 @@ import { toLocalYmd } from "@/lib/date";
 import type { Txn, TxnDraft, TxnType } from "@/types";
 
 // ============================================================
-// 모바일 빠른 기록 — 한 줄 해석과 거래 폼 공용 값.
-// 분류 목록은 PC TxnModal 과 같다(같은 사용자가 두 화면에서 적어도 분류가 갈라지지 않게).
+// PC와 모바일 빠른 기록에서 같은 분류와 금액·날짜 해석 규칙을 사용한다.
 // ============================================================
 
 export const OUT_CATS = [
@@ -53,12 +52,21 @@ const DAY_WORDS: Array<{ test: RegExp; back: number; label: string }> = [
   { test: /오늘/, back: 0, label: "오늘" },
 ];
 
+/** DB numeric(14,2)에 저장할 수 있는 원 단위 금액. */
+export function txnAmountError(amount: number): string {
+  if (amount <= 0) return "금액을 적어 주세요.";
+  if (!Number.isSafeInteger(amount) || amount >= 1e12) return "금액은 12자리까지 입력할 수 있어요.";
+  return "";
+}
+
 export interface QuickParse {
   /** 양수 금액 (원). 못 찾으면 0 */
   amount: number;
   cat: string;
   /** 거래 이름 — 금액·날짜 낱말을 뺀 나머지. 비면 분류 이름 */
   label: string;
+  /** 내용이 비어서 분류 이름을 대신 표시하는지 여부 */
+  fallbackLabel: boolean;
   /** YYYY-MM-DD */
   date: string;
   /** "오늘" / "어제" / "그제" */
@@ -66,13 +74,13 @@ export interface QuickParse {
 }
 
 /**
- * 금액 표기: 8000 · 8,000 · 8천 · 4.5k · 3만 · 3만5천 · 12000원.
+ * 금액 표기: 8000 · 8,000 · 8천 · 4.5k · 3만 · 3w · 3만5천 · 12000원.
  * 숫자가 여럿이면("GS25 4800", "2호선 1400") 가장 큰 값을 금액으로 본다.
  * 영문 바로 뒤에 붙은 숫자(GS25)는 이름의 일부라 건너뛴다.
  */
-function parseAmount(text: string): { amount: number; token: string } {
-  const re = /(\d+(?:\.\d+)?)\s*(?:(만)\s*(?:(\d+)\s*천)?|(천|k))?\s*원?/gi;
-  let best = { amount: 0, token: "" };
+function parseAmount(text: string) {
+  const re = /(\d+(?:\.\d+)?)\s*(?:(만|w)\s*(?:(\d+)\s*천)?|(천|k))?\s*원?/gi;
+  let best = { amount: 0, rest: text };
   for (const m of text.matchAll(re)) {
     const at = m.index ?? 0;
     if (at > 0 && /[A-Za-z]/.test(text[at - 1])) continue;
@@ -83,7 +91,10 @@ function parseAmount(text: string): { amount: number; token: string } {
         ? base * 1000
         : base;
     const amount = Math.round(value);
-    if (amount > best.amount) best = { amount, token: m[0].trim() };
+    if (Number.isSafeInteger(amount) && amount > best.amount) {
+      // 같은 숫자가 상호에도 들어갈 수 있어 매치된 위치에서만 제거한다.
+      best = { amount, rest: text.slice(0, at) + " " + text.slice(at + m[0].length) };
+    }
   }
   return best;
 }
@@ -94,11 +105,8 @@ export function parseQuickTxn(
   type: TxnType,
   now: Date = new Date(),
 ): QuickParse {
-  let rest = input.replace(/(\d),(?=\d)/g, "$1");
-
-  const { amount, token } = parseAmount(rest);
-  if (token) rest = rest.replace(token, " ");
-
+  const parsed = parseAmount(input.replace(/(\d),(?=\d)/g, "$1"));
+  let rest = parsed.rest;
   const day = DAY_WORDS.find((d) => d.test.test(rest));
   if (day) rest = rest.replace(day.test, " ");
   const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (day?.back ?? 0));
@@ -116,11 +124,12 @@ export function parseQuickTxn(
   }
   const finalCat = cat ?? fallbackCat(type);
 
-  const label = rest.replace(/\s+/g, " ").trim() || finalCat;
+  const label = rest.replace(/\s+/g, " ").trim();
   return {
-    amount,
+    amount: parsed.amount,
     cat: finalCat,
-    label,
+    label: label || finalCat,
+    fallbackLabel: !label,
     date: toLocalYmd(date),
     dayLabel: day?.label ?? "오늘",
   };
