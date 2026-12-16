@@ -21,7 +21,8 @@
   --surface: #fffdf8; /* 카드, 입력, 모달 */
   --sunken: #efebe1; /* 트랙, 세그먼트 바탕, 칩 */
   --line: #e4dfd2; /* 구분선, 카드 테두리 */
-  --line-strong: #cfc8b6; /* 입력·버튼 테두리 */
+  --line-strong: #cfc8b6; /* 강조 구분선 */
+  --control-line: #8a8272; /* 입력·버튼 경계 */
   --ink: #1d1b16; /* 본문, 지출 금액, 주 버튼 바탕 */
   --ink-2: #55514a; /* 보조 글 */
   --ink-3: #6e695f; /* 캡션·라벨 (대비 4.5:1 이상) */
@@ -34,7 +35,7 @@
   --yellow-edge: #e8c84a;
   --on-highlight: #1d1b16; /* 형광·스티커 위 글자. 다크에서도 어두운 색 */
   --income: #2456c7; /* 수입·입금 (+ 기호와 함께) */
-  --alert: #c2410c; /* 예산 초과, 삭제 */
+  --alert: #b73b0c; /* 예산 초과, 삭제 */
 
   /* ---- 색: 스티커 메모 전용 (다크에서도 동일) ---- */
   --pink: #ffc1ce;
@@ -133,6 +134,7 @@ body.dark {
   --sunken: #2a2824;
   --line: #34312c;
   --line-strong: #4a463f;
+  --control-line: #7b7468;
   --ink: #f2eee4;
   --ink-2: #c9c3b6;
   --ink-3: #a09a8d;
@@ -262,7 +264,7 @@ body {
 .field textarea {
   height: 44px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--control-line);
   border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--ink);
@@ -278,6 +280,10 @@ body {
 .field select:focus,
 .field textarea:focus {
   border-color: var(--ink);
+}
+.field :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 .field textarea {
   padding: 10px var(--space-3);

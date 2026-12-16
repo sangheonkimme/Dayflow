@@ -47,7 +47,7 @@
 /* ---- 변형 ---- */
 .secondary {
   background: var(--surface);
-  border-color: var(--line-strong);
+  border-color: var(--control-line);
 }
 .secondary:hover:not(:disabled) {
   border-color: var(--ink);

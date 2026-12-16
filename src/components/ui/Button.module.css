@@ -71,7 +71,7 @@
 
 .secondary {
   background: var(--surface);
-  border-color: var(--line-strong);
+  border-color: var(--control-line);
   color: var(--ink);
 }
 .secondary:hover:not(:disabled) {
@@ -89,7 +89,7 @@
 
 .danger {
   background: var(--surface);
-  border-color: var(--line-strong);
+  border-color: var(--control-line);
   color: var(--alert);
 }
 .danger:hover:not(:disabled) {
