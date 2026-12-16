@@ -7,10 +7,10 @@ export const BrandPanel = ({ lang = "ko" }: { dark?: boolean; lang?: AuthLang })
     <div
       style={{
         flex: 1,
-        minHeight: "100vh",
+        minWidth: 0,
         background: "#1a1814",
         color: "#fff",
-        padding: "48px 56px",
+        padding: "clamp(24px, 4vw, 56px)",
         display: "flex",
         flexDirection: "column",
         position: "relative",

@@ -128,13 +128,15 @@ export function useLoginForm({ remember: withRemember = false } = {}) {
   const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
   const cooldown = useCooldown();
   const resendPending = useRef(false);
+  const submitPending = useRef(false);
   const [resending, setResending] = useState(false);
   const unconfirmed = unconfirmedEmail !== null && unconfirmedEmail === email.trim();
 
-  const canSubmit = isEmail(email) && pwd.length > 0 && !submitting;
+  const canSubmit = isEmail(email) && pwd.length > 0 && !submitting && !resending;
 
   const submit = async () => {
-    if (!canSubmit) return;
+    if (!canSubmit || submitPending.current || resendPending.current) return;
+    submitPending.current = true;
     setError(null);
     setNotice(null);
     setUnconfirmedEmail(null);
@@ -152,11 +154,12 @@ export function useLoginForm({ remember: withRemember = false } = {}) {
       console.error("[login] signIn threw", e);
       setError(FALLBACK_ERROR);
     }
+    submitPending.current = false;
     setSubmitting(false);
   };
 
   const resendConfirmation = async () => {
-    if (!unconfirmedEmail || !unconfirmed || resendPending.current || cooldown.remaining > 0) return;
+    if (!unconfirmedEmail || !unconfirmed || submitPending.current || resendPending.current || cooldown.remaining > 0) return;
     resendPending.current = true;
     setResending(true);
     setError(null);
@@ -213,6 +216,7 @@ export function useSignupForm() {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const cooldown = useCooldown();
   const resendPending = useRef(false);
+  const submitPending = useRef(false);
   const [resending, setResending] = useState(false);
 
   // 한 번 눌러 본 뒤부터 칸마다 무엇이 빠졌는지 보여 준다.
@@ -230,10 +234,11 @@ export function useSignupForm() {
   };
 
   const submit = async () => {
-    if (submitting) return;
+    if (submitPending.current) return;
     setAttempted(true);
     setError(null);
     if (invalid.name || invalid.email || invalid.pwd || invalid.agree) return;
+    submitPending.current = true;
     setSubmitting(true);
     try {
       const r = await signUp(email.trim(), pwd, name.trim());
@@ -250,6 +255,7 @@ export function useSignupForm() {
       console.error("[signup] signUp threw", e);
       setError(FALLBACK_ERROR);
     }
+    submitPending.current = false;
     setSubmitting(false);
   };
 

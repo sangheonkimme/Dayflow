@@ -1,0 +1,40 @@
+.screen {
+  display: flex;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.formPanel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(var(--space-4), 4vw, 48px);
+}
+
+.credentials {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.recoveryBrand {
+  flex: 0 0 clamp(280px, 43vw, 440px);
+  min-width: 0;
+  padding: clamp(var(--space-5), 4vw, 44px);
+}
+
+.recoveryForm {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-7) clamp(var(--space-4), 4vw, 64px);
+}
+
+.error {
+  color: var(--alert);
+  overflow-wrap: anywhere;
+}

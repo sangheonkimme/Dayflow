@@ -7,12 +7,14 @@ export const AgreeCheck = ({
   children,
   dark,
   invalid,
+  disabled,
   requiredLabel,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
   children: ReactNode;
   dark?: boolean;
+  disabled?: boolean;
   /** 필수인데 체크하지 않고 제출한 경우 */
   invalid?: boolean;
   /** 있으면 필수 표시(*)와 함께 스크린리더용 문구로 쓴다 */
@@ -36,6 +38,7 @@ export const AgreeCheck = ({
     <input
       type="checkbox"
       checked={checked}
+      disabled={disabled}
       onChange={(e) => onChange(e.target.checked)}
       required={!!requiredLabel}
       aria-invalid={invalid ? true : undefined}

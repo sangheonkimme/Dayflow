@@ -10,7 +10,9 @@ import {
   useCallbackError,
   useGoogleSignIn,
   useLoginForm,
+  isEmail,
 } from "@/screens/auth/useAuthForms";
+import styles from "./PcAuth.module.css";
 
 export const PCLogin = ({
   lang = "ko",
@@ -23,42 +25,27 @@ export const PCLogin = ({
   const google = useGoogleSignIn(next);
   const callbackError = useCallbackError();
   const [showPwd, setShowPwd] = useState(false);
-  const busy = form.submitting || google.pending;
+  const [emailTouched, setEmailTouched] = useState(false);
+  const busy = form.submitting || form.resending || google.pending;
 
   const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      void form.submit();
+      if (!busy) void form.submit();
     }
   };
-  const ink = dark ? "#fff" : "#1a1814";
-  const mute = dark ? "rgba(255,255,255,0.6)" : "rgba(26,24,20,0.6)";
-  const subtle = dark ? "rgba(255,255,255,0.4)" : "rgba(26,24,20,0.42)";
+  const ink = "var(--ink)";
+  const mute = "var(--ink-2)";
+  const subtle = "var(--ink-3)";
   const errorMsg =
     form.error ??
     google.error ??
     (callbackError ? t.loginCallbackErrors[callbackError] : null);
 
   return (
-    <div
-      style={{
-        display: "flex",
-        minHeight: "100vh",
-        background: dark ? "#0e0d0a" : "#faf7f0",
-      }}
-    >
+    <div className={styles.screen}>
       <BrandPanel dark={dark} lang={lang} />
-      <div
-        style={{
-          flex: 1,
-          minHeight: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 48,
-          color: ink,
-        }}
-      >
+      <div className={styles.formPanel}>
         <div
           style={{
             width: "100%",
@@ -140,7 +127,7 @@ export const PCLogin = ({
             />
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div aria-busy={busy} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <PCField
               label={t.email}
               type="email"
@@ -151,7 +138,9 @@ export const PCLogin = ({
               onChange={(e) => form.setEmail(e.target.value)}
               onKeyDown={onEnter}
               placeholder="you@example.com"
-              dark={dark}
+              onBlur={() => setEmailTouched(true)}
+              error={emailTouched && form.email.trim() && !isEmail(form.email) ? t.emailInvalid : undefined}
+              disabled={busy}
             />
             <PCField
               label={t.password}
@@ -162,7 +151,7 @@ export const PCLogin = ({
               onChange={(e) => form.setPwd(e.target.value)}
               onKeyDown={onEnter}
               placeholder="••••••••"
-              dark={dark}
+              disabled={busy}
               rightSlot={
                 <EyeIcon
                   on={showPwd}
@@ -194,6 +183,7 @@ export const PCLogin = ({
               <input
                 type="checkbox"
                 checked={form.remember}
+                disabled={busy}
                 onChange={(e) => form.setRemember(e.target.checked)}
                 style={{
                   width: 16,
@@ -224,9 +214,9 @@ export const PCLogin = ({
           {errorMsg && (
             <div
               role="alert"
+              className={styles.error}
               style={{
                 fontSize: 12,
-                color: "#dc4c3e",
                 textAlign: "center",
                 lineHeight: 1.5,
               }}
@@ -239,7 +229,7 @@ export const PCLogin = ({
               <button
                 type="button"
                 onClick={form.resendConfirmation}
-                disabled={form.resending || form.resendRemaining > 0}
+                disabled={busy || form.resendRemaining > 0}
                 style={{
                   fontSize: 12,
                   fontWeight: 700,
@@ -276,7 +266,7 @@ export const PCLogin = ({
             dark={dark}
             size="large"
             onClick={form.submit}
-            disabled={!form.canSubmit || google.pending}
+            disabled={!form.canSubmit || busy}
           >
             {form.submitting ? t.signingIn : `${t.signin} →`}
           </Btn>

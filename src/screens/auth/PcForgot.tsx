@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { BrandMark } from "@/screens/auth/BrandMark";
 import { Btn } from "@/screens/auth/Btn";
-import { Field } from "@/screens/auth/Field";
+import { PCField } from "@/screens/auth/PcField";
 import { EyeIcon } from "@/screens/auth/EyeIcon";
 import { PasswordStrength } from "@/screens/auth/PasswordStrength";
 import { AUTH_TEXT, type AuthText } from "@/screens/auth/authText";
@@ -10,7 +10,9 @@ import {
   useCallbackError,
   useNewPasswordForm,
   usePasswordResetRequest,
+  isEmail,
 } from "@/screens/auth/useAuthForms";
+import styles from "./PcAuth.module.css";
 
 // 비밀번호 재설정 (PC). 4단계: 이메일 입력 → 메일 확인 → 새 비밀번호 → 완료.
 // - mode="request" (/forgot): 1·2단계. 재설정 메일을 실제로 보낸다.
@@ -27,11 +29,8 @@ export const PCForgot = (props: ForgotScreenProps) =>
 
 const YELLOW = "#ffd84d";
 
-const palette = (dark: boolean) => ({
-  ink: dark ? "#fff" : "#1a1814",
-  mute: dark ? "rgba(255,255,255,0.6)" : "rgba(26,24,20,0.6)",
-  bg: dark ? "#0e0d0a" : "#faf7f0",
-});
+const ink = "var(--ink)";
+const mute = "var(--ink-2)";
 
 const titleStyle = {
   fontSize: 32,
@@ -46,7 +45,7 @@ function PcRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProps) {
   const t = AUTH_TEXT[lang];
   const req = usePasswordResetRequest();
   const callbackError = useCallbackError();
-  const { ink, mute } = palette(dark);
+  const [emailTouched, setEmailTouched] = useState(false);
   const errorMsg =
     req.error ?? (callbackError ? t.forgotCallbackErrors[callbackError] : null);
 
@@ -60,19 +59,18 @@ function PcRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProps) {
   return (
     <Shell
       t={t}
-      dark={dark}
       step={req.sentTo ? 1 : 0}
       onBackToLogin={() => onSwitch?.("login")}
     >
       {!req.sentTo ? (
         <>
-          <IconTile dark={dark} glyph="🔑" />
+          <IconTile glyph="🔑" />
           <h1 style={titleStyle}>{t.fpTitle}</h1>
           <p style={{ fontSize: 14, color: mute, margin: "0 0 32px", lineHeight: 1.5 }}>
             {t.fpSub}
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <Field
+            <PCField
               label={t.email}
               type="email"
               name="email"
@@ -82,7 +80,9 @@ function PcRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProps) {
               onChange={(e) => req.setEmail(e.target.value)}
               onKeyDown={onEnter}
               placeholder="you@example.com"
-              dark={dark}
+              onBlur={() => setEmailTouched(true)}
+              error={emailTouched && req.email.trim() && !isEmail(req.email) ? t.emailInvalid : undefined}
+              disabled={req.sending}
               autoFocus
             />
             {errorMsg && <ErrorText>{errorMsg}</ErrorText>}
@@ -114,7 +114,7 @@ function PcRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProps) {
           <p style={{ fontSize: 14, color: mute, margin: "0 0 20px", lineHeight: 1.6 }}>
             {t.fpSentSub}
           </p>
-          <EmailChip dark={dark} email={req.sentTo} />
+          <EmailChip email={req.sentTo} />
           <p style={{ fontSize: 13, color: ink, fontWeight: 600, margin: "0 0 24px" }}>
             {t.fpSameBrowser}
           </p>
@@ -135,12 +135,12 @@ function PcRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProps) {
                   ? t.resendIn(req.resendRemaining)
                   : t.fpResend}
             </Btn>
-            <Btn kind="ghost" dark={dark} full={false} onClick={req.changeEmail}>
+            <Btn kind="ghost" dark={dark} full={false} onClick={req.changeEmail} disabled={req.sending}>
               {t.fpChangeEmail}
             </Btn>
           </div>
 
-          <TipBox dark={dark}>{t.fpCheckSpam}</TipBox>
+          <TipBox>{t.fpCheckSpam}</TipBox>
         </>
       )}
     </Shell>
@@ -152,7 +152,6 @@ function PcReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmail = 
   const t = AUTH_TEXT[lang];
   const f = useNewPasswordForm(recoveryEmail);
   const [showPwd, setShowPwd] = useState(false);
-  const { ink, mute } = palette(dark);
 
   const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && !e.nativeEvent.isComposing) {
@@ -164,13 +163,12 @@ function PcReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmail = 
   return (
     <Shell
       t={t}
-      dark={dark}
       step={f.phase === "done" ? 3 : 2}
       onBackToLogin={f.phase === "invalid" ? () => onSwitch?.("login") : undefined}
     >
       {f.phase === "invalid" && (
         <>
-          <IconTile dark={dark} glyph="⏳" />
+          <IconTile glyph="⏳" />
           <h1 style={titleStyle}>{t.fpInvalidTitle}</h1>
           <p style={{ fontSize: 14, color: mute, margin: "0 0 28px", lineHeight: 1.5 }}>
             {t.fpInvalidSub}
@@ -183,7 +181,7 @@ function PcReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmail = 
 
       {f.phase === "form" && (
         <>
-          <IconTile dark={dark} glyph="🔒" inverted />
+          <IconTile glyph="🔒" inverted />
           <h1 style={titleStyle}>{t.fpResetTitle}</h1>
           <p style={{ fontSize: 14, color: mute, margin: "0 0 28px", lineHeight: 1.5 }}>
             {t.fpResetSub}
@@ -199,7 +197,7 @@ function PcReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmail = 
               hidden
             />
             <div>
-              <Field
+              <PCField
                 label={t.fpNewPwd}
                 type={showPwd ? "text" : "password"}
                 name="new-password"
@@ -208,8 +206,8 @@ function PcReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmail = 
                 onChange={(e) => f.setPwd(e.target.value)}
                 onKeyDown={onEnter}
                 placeholder={t.pwdPlaceholder}
-                hint={f.tooShort ? t.pwdTooShort : null}
-                dark={dark}
+                error={f.tooShort ? t.pwdTooShort : null}
+                disabled={f.saving}
                 autoFocus
                 rightSlot={
                   <EyeIcon
@@ -222,7 +220,7 @@ function PcReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmail = 
               />
               <PasswordStrength pwd={f.pwd} dark={dark} t={t} />
             </div>
-            <Field
+            <PCField
               label={t.fpNewPwd2}
               type={showPwd ? "text" : "password"}
               name="confirm-password"
@@ -230,7 +228,7 @@ function PcReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmail = 
               value={f.pwd2}
               onChange={(e) => f.setPwd2(e.target.value)}
               onKeyDown={onEnter}
-              dark={dark}
+              disabled={f.saving}
               error={f.mismatch ? t.fpEmailNotMatch : null}
             />
             {f.error && <ErrorText>{f.error}</ErrorText>}
@@ -287,29 +285,24 @@ function PcReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmail = 
 // ─────────── 공통 레이아웃 ───────────
 function Shell({
   t,
-  dark,
   step,
   onBackToLogin,
   children,
 }: {
   t: AuthText;
-  dark: boolean;
   step: number;
   /** 있으면 오른쪽 위에 '로그인으로 돌아가기' */
   onBackToLogin?: () => void;
   children: ReactNode;
 }) {
-  const { ink, mute, bg } = palette(dark);
   return (
-    <div style={{ minHeight: "100vh", display: "flex", background: bg, color: ink }}>
+    <div className={styles.screen}>
       {/* Left brand panel · dark */}
       <div
+        className={styles.recoveryBrand}
         style={{
-          width: 440,
-          flexShrink: 0,
           background: "#1a1814",
           color: "#fff",
-          padding: "48px 44px",
           display: "flex",
           flexDirection: "column",
           position: "relative",
@@ -439,15 +432,7 @@ function Shell({
       </div>
 
       {/* Right form panel */}
-      <div
-        style={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          padding: "32px 64px",
-          overflow: "auto",
-        }}
-      >
+      <div className={styles.recoveryForm}>
         <div style={{ display: "flex", justifyContent: "flex-end", minHeight: 20, marginBottom: 24 }}>
           {onBackToLogin && (
             <button
@@ -531,8 +516,7 @@ function StepDot({ i, step, label }: { i: number; step: number; label: string })
   );
 }
 
-function IconTile({ dark, glyph, inverted }: { dark: boolean; glyph: string; inverted?: boolean }) {
-  const { ink } = palette(dark);
+function IconTile({ glyph, inverted }: { glyph: string; inverted?: boolean }) {
   return (
     <div
       aria-hidden="true"
@@ -552,8 +536,7 @@ function IconTile({ dark, glyph, inverted }: { dark: boolean; glyph: string; inv
   );
 }
 
-function EmailChip({ dark, email }: { dark: boolean; email: string }) {
-  const { ink } = palette(dark);
+function EmailChip({ email }: { email: string }) {
   return (
     <div
       style={{
@@ -561,8 +544,8 @@ function EmailChip({ dark, email }: { dark: boolean; email: string }) {
         alignSelf: "flex-start",
         maxWidth: "100%",
         padding: "10px 16px",
-        background: dark ? "rgba(255,255,255,0.04)" : "#fff",
-        border: dark ? "1px solid rgba(255,255,255,0.08)" : "1px solid rgba(0,0,0,0.06)",
+        background: "var(--surface)",
+        border: "1px solid var(--line)",
         borderRadius: 99,
         fontSize: 13,
         fontWeight: 600,
@@ -582,14 +565,13 @@ function EmailChip({ dark, email }: { dark: boolean; email: string }) {
   );
 }
 
-function TipBox({ dark, children }: { dark: boolean; children: ReactNode }) {
-  const { ink } = palette(dark);
+function TipBox({ children }: { children: ReactNode }) {
   return (
     <div
       style={{
         marginTop: 24,
-        background: dark ? "rgba(255,216,77,0.08)" : "rgba(255,216,77,0.18)",
-        border: dark ? "1px solid rgba(255,216,77,0.18)" : "1px solid rgba(255,216,77,0.4)",
+        background: "color-mix(in srgb, var(--highlight) 16%, var(--surface))",
+        border: "1px solid var(--line)",
         borderRadius: 12,
         padding: "12px 16px",
         fontSize: 12,
@@ -604,7 +586,7 @@ function TipBox({ dark, children }: { dark: boolean; children: ReactNode }) {
 
 function ErrorText({ children }: { children: ReactNode }) {
   return (
-    <div role="alert" style={{ fontSize: 12, color: "#dc4c3e", lineHeight: 1.5 }}>
+    <div role="alert" className={styles.error} style={{ fontSize: 12, lineHeight: 1.5 }}>
       {children}
     </div>
   );
