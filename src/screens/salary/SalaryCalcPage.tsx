@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { Icon } from "@/components/Icon";
-import { Button, PageHeader, Segmented } from "@/components/ui";
+import { Button, Card, Field, IconButton, PageHeader, Segmented } from "@/components/ui";
 import { PartnerLinks } from "@/components/PartnerLinks";
 import { formatWon } from "@/lib/format";
 import { WonInput } from "@/components/WonInput";
@@ -146,21 +146,21 @@ function NumStepper({
 }) {
   return (
     <div className={styles.numStepper}>
-      <button
+      <IconButton size="sm"
         onClick={() => onChange(Math.max(min, value - 1))}
         type="button"
         aria-label={`${label} 줄이기`}
         disabled={value <= min}
       >
         −
-      </button>
+      </IconButton>
       <span aria-live="polite">
         {value}
         {suffix}
       </span>
-      <button onClick={() => onChange(value + 1)} type="button" aria-label={`${label} 늘리기`}>
+      <IconButton size="sm" onClick={() => onChange(value + 1)} type="button" aria-label={`${label} 늘리기`}>
         +
-      </button>
+      </IconButton>
     </div>
   );
 }
@@ -200,9 +200,8 @@ function SalaryCalcPage() {
   };
 
   return (
-    <div data-screen-label="05 연봉 계산기">
+    <div className={styles.page} data-screen-label="05 연봉 계산기">
       <PageHeader
-        className={styles.head}
         title="연봉 계산기"
         sub="2025년 요율 기준 4대 보험 · 소득세를 자동으로 계산해요"
         actions={
@@ -216,11 +215,7 @@ function SalaryCalcPage() {
       <div className={styles.salaryLayout}>
         {/* ==== LEFT: INPUT ==== */}
         <div className={styles.salaryCol}>
-          <section className={styles.salaryCard} aria-labelledby="salary-input-title">
-            <h2 id="salary-input-title" className={styles.cardTitle}>
-              급여 정보 입력
-            </h2>
-
+          <Card as="section" aria-label="급여 정보 입력" heading="급여 정보 입력">
             <div className={styles.salaryField}>
               <span className={styles.fieldCap} id="salary-mode-label">
                 연봉/월급 선택
@@ -234,24 +229,20 @@ function SalaryCalcPage() {
               />
             </div>
 
-            <div className={styles.salaryField}>
-              <label htmlFor="salary-amount">{mode === "yearly" ? "연봉" : "월급"}</label>
-              <div className={styles.salaryInputWrap}>
-                <WonInput
-                  id="salary-amount"
-                  value={amount}
-                  onChange={(value) => setGrossYearly(mode === "monthly" ? value * 12 : value)}
-                />
-                <span className={styles.salarySuffix}>원</span>
-              </div>
-            </div>
-          </section>
+            <Field
+              className={styles.salaryField}
+              label={mode === "yearly" ? "연봉" : "월급"}
+              trailing="원"
+            >
+              <WonInput
+                id="salary-amount"
+                value={amount}
+                onChange={(value) => setGrossYearly(mode === "monthly" ? value * 12 : value)}
+              />
+            </Field>
+          </Card>
 
-          <section className={styles.salaryCard} aria-labelledby="salary-options-title">
-            <h2 id="salary-options-title" className={styles.cardTitle}>
-              추가 옵션
-            </h2>
-
+          <Card as="section" aria-label="추가 옵션" heading="추가 옵션">
             <div className={styles.salaryField}>
               <span className={styles.fieldCap} id="salary-severance-label">
                 퇴직금
@@ -265,21 +256,18 @@ function SalaryCalcPage() {
               />
             </div>
 
-            <div className={styles.salaryField}>
-              <label htmlFor="salary-nontax">비과세액 (연간 총액)</label>
-              <div className={styles.salaryInputWrap}>
-                <WonInput
-                  id="salary-nontax"
-                  aria-describedby="salary-nontax-hint"
-                  value={nonTax}
-                  onChange={setNonTax}
-                />
-                <span className={styles.salarySuffix}>원</span>
-              </div>
-              <small id="salary-nontax-hint" className={styles.salaryHint}>
-                월 {Math.floor(nonTax / 12).toLocaleString("ko-KR")}원
-              </small>
-            </div>
+            <Field
+              className={styles.salaryField}
+              label="비과세액 (연간 총액)"
+              trailing="원"
+              hint={`월 ${Math.floor(nonTax / 12).toLocaleString("ko-KR")}원`}
+            >
+              <WonInput
+                id="salary-nontax"
+                value={nonTax}
+                onChange={setNonTax}
+              />
+            </Field>
 
             <div className={styles.salaryField}>
               <span className={styles.fieldCap}>부양가족수 (본인 포함)</span>
@@ -299,16 +287,12 @@ function SalaryCalcPage() {
               />
               <span>중소기업 취업자 소득세 감면</span>
             </label>
-          </section>
+          </Card>
         </div>
 
         {/* ==== RIGHT: PAYSLIP ==== */}
         <div className={styles.salaryCol}>
-          <section className={styles.salaryCard} aria-labelledby="salary-payslip-title">
-            <h2 id="salary-payslip-title" className={styles.cardTitle}>
-              급여명세서
-            </h2>
-
+          <Card as="section" aria-label="급여명세서" heading="급여명세서">
             <div className={styles.payslipGross}>
               <div className={styles.pgLabel}>
                 <small>지급내역</small>
@@ -379,7 +363,7 @@ function SalaryCalcPage() {
                 {won(r.net)} <span>원</span>
               </b>
             </div>
-          </section>
+          </Card>
         </div>
       </div>
 
@@ -387,7 +371,6 @@ function SalaryCalcPage() {
       <PartnerLinks
         surface="salary"
         title="실수령액, 여기서 더 챙겨보세요"
-        className={styles.salaryPartners}
       />
     </div>
   );

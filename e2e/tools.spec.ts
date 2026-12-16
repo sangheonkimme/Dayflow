@@ -57,3 +57,22 @@ test("PDF 페이지 순서를 바꾸면 내려받은 파일에도 원본 크기�
     { width: 320, height: 180 },
   ]);
 });
+
+test("모바일 대출 계산기의 기간 조절과 빈 상환 일정이 입력값을 따른다", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/dashboard/loan");
+  const years = page.getByRole("spinbutton", { name: "기간 (년)", exact: true });
+  await years.fill("50");
+  await expect(page.getByRole("button", { name: "기간 (년) 1년 늘리기" })).toBeDisabled();
+  await page.getByRole("button", { name: "기간 (년) 1년 줄이기" }).click();
+  await expect(years).toHaveValue("49");
+  const principal = page.getByLabel("대출 금액", { exact: true });
+  await principal.fill("0");
+  await expect(page.getByText("대출 금액과 기간을 입력하면 회차별 일정이 보여요.")).toBeVisible();
+  await principal.fill("100000000");
+  const schedule = page.getByRole("region", { name: "회차별 납입 내역" });
+  await expect(schedule.getByRole("table")).toBeVisible();
+  await schedule.focus();
+  await expect(schedule).toBeFocused();
+  expect(await page.getByRole("main").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});
