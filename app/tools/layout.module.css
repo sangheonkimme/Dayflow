@@ -61,7 +61,7 @@
   padding: 6px 10px;
   border-radius: 8px;
 }
-.nav a.on,
+.nav a[aria-current="page"],
 .nav a:hover {
   background: var(--card);
   color: var(--ink);
@@ -84,4 +84,9 @@
   min-height: 0;
   overflow: auto;
   padding: 0;
+}
+
+@media (max-width: 640px) {
+  .bar { flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+  .nav { order: 3; width: 100%; margin: 0; }
 }

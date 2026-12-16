@@ -3,6 +3,7 @@ import { Icon } from "@/components/Icon";
 import { Button, PageHeader, Segmented } from "@/components/ui";
 import { PartnerLinks } from "@/components/PartnerLinks";
 import { formatWon } from "@/lib/format";
+import { WonInput } from "@/components/WonInput";
 import styles from "./SalaryCalcPage.module.css";
 
 // ============================================================
@@ -164,22 +165,16 @@ function NumStepper({
   );
 }
 
-/** "1,234,000" 같은 입력에서 숫자만 */
-function parseWon(text: string): number {
-  const v = parseInt(text.replace(/[^0-9]/g, ""), 10);
-  return isNaN(v) ? 0 : v;
-}
-
 function SalaryCalcPage() {
   const [mode, setMode] = useState<Mode>("yearly");
-  const [amount, setAmount] = useState(DEFAULT_YEARLY);
+  const [grossYearly, setGrossYearly] = useState(DEFAULT_YEARLY);
   const [severance, setSeverance] = useState<Severance>("separate");
   const [nonTax, setNonTax] = useState(DEFAULT_NONTAX_YEARLY);
   const [dependents, setDependents] = useState(1);
   const [kids, setKids] = useState(0);
   const [sme, setSme] = useState(false);
 
-  const grossYearly = mode === "yearly" ? amount : amount * 12;
+  const amount = mode === "yearly" ? grossYearly : Math.round(grossYearly / 12);
 
   const r = useMemo(
     () =>
@@ -194,16 +189,8 @@ function SalaryCalcPage() {
     [grossYearly, severance, nonTax, dependents, kids, sme],
   );
 
-  // 연봉 ↔ 월급을 바꾸면 적어 둔 금액도 같은 급여로 환산한다
-  // (그대로 두면 연봉 5천만 원이 월급 5천만 원으로 바뀌어 버린다)
-  const changeMode = (next: Mode) => {
-    if (next === mode) return;
-    setAmount((a) => (next === "monthly" ? Math.round(a / 12) : a * 12));
-    setMode(next);
-  };
-
   const reset = () => {
-    setAmount(DEFAULT_YEARLY);
+    setGrossYearly(DEFAULT_YEARLY);
     setSeverance("separate");
     setNonTax(DEFAULT_NONTAX_YEARLY);
     setDependents(1);
@@ -242,7 +229,7 @@ function SalaryCalcPage() {
                 aria-labelledby="salary-mode-label"
                 block
                 value={mode}
-                onChange={changeMode}
+                onChange={setMode}
                 options={MODE_OPTIONS}
               />
             </div>
@@ -250,12 +237,10 @@ function SalaryCalcPage() {
             <div className={styles.salaryField}>
               <label htmlFor="salary-amount">{mode === "yearly" ? "연봉" : "월급"}</label>
               <div className={styles.salaryInputWrap}>
-                <input
+                <WonInput
                   id="salary-amount"
-                  type="text"
-                  inputMode="numeric"
-                  value={amount.toLocaleString("ko-KR")}
-                  onChange={(e) => setAmount(parseWon(e.target.value))}
+                  value={amount}
+                  onChange={(value) => setGrossYearly(mode === "monthly" ? value * 12 : value)}
                 />
                 <span className={styles.salarySuffix}>원</span>
               </div>
@@ -283,13 +268,11 @@ function SalaryCalcPage() {
             <div className={styles.salaryField}>
               <label htmlFor="salary-nontax">비과세액 (연간 총액)</label>
               <div className={styles.salaryInputWrap}>
-                <input
+                <WonInput
                   id="salary-nontax"
-                  type="text"
-                  inputMode="numeric"
                   aria-describedby="salary-nontax-hint"
-                  value={nonTax.toLocaleString("ko-KR")}
-                  onChange={(e) => setNonTax(parseWon(e.target.value))}
+                  value={nonTax}
+                  onChange={setNonTax}
                 />
                 <span className={styles.salarySuffix}>원</span>
               </div>
