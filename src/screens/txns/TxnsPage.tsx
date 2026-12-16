@@ -16,6 +16,7 @@ import { DOW, toLocalYmd } from "@/lib/date";
 import { useTransactions } from "@/data/transactions";
 import type { Txn, TxnDraft } from "@/types";
 import { buildTransactionsCsv, triggerDownload } from "@/lib/exportData";
+import { MonthNavigation } from "@/screens/calendar/MonthNavigation";
 import { createTransactionIndex, monthKeyOf, monthLabel, shiftMonth } from "./summary";
 import { TxnDetail } from "./TxnDetail";
 import { TxnsAnalysis } from "./TxnsAnalysis";
@@ -186,28 +187,16 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
           </>
         }
       >
-        <div className={styles.monthNav}>
-          <IconButton
-            size="sm"
-            aria-label="이전 달"
-            onClick={() => changeMonth(-1)}
-          >
-            <Icon name="chevronLeft" />
-          </IconButton>
-          <span className={styles.monthLabel} aria-live="polite">
-            {monthLabel(month)}
-          </span>
-          <IconButton
-            size="sm"
-            aria-label="다음 달"
-            onClick={() => changeMonth(1)}
-          >
-            <Icon name="chevronRight" />
-          </IconButton>
-        </div>
+        <MonthNavigation
+          label={monthLabel(month)}
+          onPrevious={() => changeMonth(-1)}
+          onNext={() => changeMonth(1)}
+        />
       </PageHeader>
 
-      <section
+      <Card
+        as="section"
+        padding="none"
         className={styles.summary}
         aria-label={`${monthLabel(month)} 합계`}
       >
@@ -227,7 +216,7 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
           <span className={styles.sumLabel}>건수</span>
           <span className={styles.sumCount}>{monthTxns.length}건</span>
         </div>
-      </section>
+      </Card>
 
       <Segmented
         aria-label="보기"

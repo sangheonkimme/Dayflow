@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { CalendarEventRow } from "@/components/CalendarEventRow";
 import { Icon } from "@/components/Icon";
 import {
+  Badge,
   Button,
   Card,
   EmptyState,
@@ -14,6 +15,7 @@ import { expandEvents, type EventOccurrence } from "@/lib/event-occurrences";
 import { useEvents } from "@/data/events";
 import type { CalendarEvent, EventDraft } from "@/types";
 import { cx } from "@/components/ui/cx";
+import { MonthNavigation } from "./MonthNavigation";
 import styles from "./CalendarPage.module.css";
 
 export interface CalendarPageProps {
@@ -106,20 +108,12 @@ export function CalendarPage({ onAdd, onEditEvent }: CalendarPageProps) {
           </Button>
         }
       >
-        <div className={styles.monthNav}>
-          <IconButton size="sm" aria-label="이전 달" onClick={() => goMonth(mo - 1)}>
-            <Icon name="chevronLeft" />
-          </IconButton>
-          <span className={styles.monthLabel} aria-live="polite">
-            {yr}년 {mo + 1}월
-          </span>
-          <IconButton size="sm" aria-label="다음 달" onClick={() => goMonth(mo + 1)}>
-            <Icon name="chevronRight" />
-          </IconButton>
-          <Button size="sm" variant="ghost" onClick={goToday}>
-            오늘
-          </Button>
-        </div>
+        <MonthNavigation
+          label={`${yr}년 ${mo + 1}월`}
+          onPrevious={() => goMonth(mo - 1)}
+          onNext={() => goMonth(mo + 1)}
+          onToday={goToday}
+        />
       </PageHeader>
 
       <div className={styles.layout}>
@@ -165,7 +159,7 @@ export function CalendarPage({ onAdd, onEditEvent }: CalendarPageProps) {
                       className={cx(styles.bigCellNum, dowIdx === 0 && styles.sun, dowIdx === 6 && styles.sat)}
                     >
                       {c.d}
-                      {isToday && <span className={styles.todayPill}>오늘</span>}
+                      {isToday && <Badge tone="highlight" className={styles.todayPill}>오늘</Badge>}
                     </span>
                     <span className={styles.bigCellEvents}>
                       {dayEvents.slice(0, 3).map((o) => (
