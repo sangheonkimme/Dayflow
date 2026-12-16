@@ -16,11 +16,3 @@
   -webkit-overflow-scrolling: touch;
   padding-bottom: env(safe-area-inset-bottom);
 }
-
-.status {
-  margin: 0;
-  padding: var(--space-6) var(--space-4);
-  font-size: var(--text-sm);
-  text-align: center;
-  color: var(--ink-3);
-}

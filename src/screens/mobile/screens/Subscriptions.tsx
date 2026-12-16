@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { Amount, Button, Chip, EmptyState, IconButton } from "@/components/ui";
+import { Amount, Button, Chip, IconButton } from "@/components/ui";
 import {
   SUB_CATEGORY_OPTIONS,
   daysUntilBilling,
@@ -11,6 +11,7 @@ import {
   useSubscriptions,
 } from "@/data/subscriptions";
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
+import { MobileListState } from "@/screens/mobile/shared/MobileScreenState";
 import type { Subscription } from "@/types";
 import styles from "./Subscriptions.module.css";
 
@@ -39,7 +40,7 @@ function SubAvatar({ sub, small }: { sub: Subscription; small?: boolean }) {
 }
 
 export const SubscriptionsScreen = ({ onBack, onAdd, onEdit }: SubscriptionsScreenProps) => {
-  const { all, status, isLoading } = useSubscriptions();
+  const { all, status } = useSubscriptions();
   const [filter, setFilter] = useState("all");
 
   const active = useMemo(() => all.filter((s) => s.status === "active"), [all]);
@@ -96,26 +97,21 @@ export const SubscriptionsScreen = ({ onBack, onAdd, onEdit }: SubscriptionsScre
     return (
       <div>
         <SubHeader title="구독 관리" onBack={onBack} action={addBtn} />
-        {status === "error" ? (
-          <EmptyState
-            role="alert"
-            title="구독을 불러오지 못했어요"
-            description="연결을 확인하고 다시 시도해 주세요."
-          />
-        ) : isLoading ? (
-          <p role="status" className={styles.loading}>구독을 불러오는 중이에요…</p>
-        ) : (
-          <EmptyState
-            title="아직 구독이 없어요"
-            description="매달 빠져나가는 구독을 추가해 한눈에 관리해 보세요."
-            action={
+        <MobileListState
+          status={status}
+          loading="구독을 불러오는 중이에요…"
+          error="구독을 불러오지 못했어요"
+          empty={{
+            title: "아직 구독이 없어요",
+            description: "매달 빠져나가는 구독을 추가해 한눈에 관리해 보세요.",
+            action: (
               <Button variant="primary" size="md" onClick={onAdd}>
                 <Icon name="plus" size={16} />
                 구독 추가
               </Button>
-            }
-          />
-        )}
+            ),
+          }}
+        />
       </div>
     );
   }

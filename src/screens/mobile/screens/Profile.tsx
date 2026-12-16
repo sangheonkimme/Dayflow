@@ -1,12 +1,12 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
-import { Button } from "@/components/ui";
 import { useAuth } from "@/data/auth";
 import { PLAN_ACCESS_MESSAGE } from "@/data/plan/types";
 import { usePlanAccess } from "@/data/plan/useUserPlan";
 import { useTransactions } from "@/data/transactions";
 import { pricePerPeriodLabel, TRIAL_DAYS } from "@/lib/payments/pricing";
+import { MobileScreenState } from "@/screens/mobile/shared/MobileScreenState";
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
 import { DeleteAccountModal } from "@/screens/settings/DeleteAccountModal";
 import {
@@ -118,10 +118,13 @@ export const ProfileScreen = ({
       </dl>
 
       {(access === "checking" || access === "error") && (
-        <div>
-          <p role={access === "error" ? "alert" : "status"}>{PLAN_ACCESS_MESSAGE[access]}</p>
-          {access === "error" && <Button onClick={retry}>다시 확인</Button>}
-        </div>
+        <MobileScreenState
+          compact
+          tone={access === "error" ? "error" : "status"}
+          title={PLAN_ACCESS_MESSAGE[access]}
+          onRetry={access === "error" ? retry : undefined}
+          retryLabel="다시 확인"
+        />
       )}
 
       {access === "free" && (

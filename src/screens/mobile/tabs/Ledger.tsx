@@ -9,7 +9,8 @@ import {
 } from "@/data/transactions";
 import { TRANSACTION_CATEGORIES } from "@/lib/categories";
 import { Icon } from "@/components/Icon";
-import { Amount, Badge, Button, Card, Chip, EmptyState } from "@/components/ui";
+import { Amount, Badge, Button, Card, Chip } from "@/components/ui";
+import { MobileListState } from "@/screens/mobile/shared/MobileScreenState";
 import { SwipeRow } from "@/screens/mobile/shared/SwipeRow";
 import { showToast } from "@/screens/mobile/shared/Toast";
 import { paydayBadge, type MonthBudget } from "@/screens/mobile/shared/budget";
@@ -38,7 +39,7 @@ export interface MobileLedgerProps {
 export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps) => {
   const [scope, setScope] = useState<LedgerScope>("all");
   const [page, setPage] = useState(1);
-  const { all: ledgerTxns, remove: removeTxn } = useTransactions();
+  const { all: ledgerTxns, status, remove: removeTxn } = useTransactions();
   const deleteTxn = (t: Txn) =>
     removeTxn(t.id).then(() => showToast("거래를 삭제했어요"));
 
@@ -292,21 +293,23 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
           ))}
         </div>
 
-        {days.length === 0 &&
-          (ledgerTxns.length === 0 ? (
-            <EmptyState
-              compact
-              title="아직 기록한 거래가 없어요"
-              description="＋ 버튼으로 '점심 9500'처럼 한 줄로 적어 보세요."
-              action={
+        {days.length === 0 && (
+          <MobileListState
+            compact
+            status={status}
+            loading="거래를 불러오고 있어요…"
+            error="거래를 불러오지 못했어요"
+            empty={ledgerTxns.length === 0 ? {
+              title: "아직 기록한 거래가 없어요",
+              description: "＋ 버튼으로 '점심 9500'처럼 한 줄로 적어 보세요.",
+              action: (
                 <Button variant="primary" size="md" onClick={() => onAddTxn("out")}>
                   기록하기
                 </Button>
-              }
-            />
-          ) : (
-            <EmptyState compact title="해당 조건의 거래가 없어요" />
-          ))}
+              ),
+            } : { title: "해당 조건의 거래가 없어요" }}
+          />
+        )}
 
         {days.map((d) => (
           <div key={d.date} className={styles.day}>

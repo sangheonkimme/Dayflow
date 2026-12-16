@@ -1,9 +1,10 @@
 import { useMemo } from "react";
 import { Icon } from "@/components/Icon";
-import { Badge, Button, EmptyState, IconButton } from "@/components/ui";
+import { Badge, Button, IconButton } from "@/components/ui";
 import { useEvents } from "@/data/events";
 import { DOW, MONTHS } from "@/lib/date";
 import { expandEvents } from "@/lib/event-occurrences";
+import { MobileListState } from "@/screens/mobile/shared/MobileScreenState";
 import type { CalendarEvent } from "@/types";
 import styles from "./Calendar.module.css";
 
@@ -28,7 +29,7 @@ export const MobileCalendar = ({
   onAddEvent,
   onEditEvent,
 }: MobileCalendarProps) => {
-  const { data: events } = useEvents();
+  const { data: events, status } = useEvents();
   const now = new Date();
   const todayKey = ymd(now.getFullYear(), now.getMonth(), now.getDate());
 
@@ -158,16 +159,21 @@ export const MobileCalendar = ({
         </div>
 
         {selEvents.length === 0 ? (
-          <EmptyState
+          <MobileListState
             compact
-            title="일정이 없어요"
-            description="여유로운 하루를 보내세요."
-            action={
-              <Button size="md" onClick={() => onAddEvent(date)}>
-                <Icon name="plus" size={16} />
-                일정 추가
-              </Button>
-            }
+            status={status}
+            loading="일정을 불러오고 있어요…"
+            error="일정을 불러오지 못했어요"
+            empty={{
+              title: "일정이 없어요",
+              description: "여유로운 하루를 보내세요.",
+              action: (
+                <Button size="md" onClick={() => onAddEvent(date)}>
+                  <Icon name="plus" size={16} />
+                  일정 추가
+                </Button>
+              ),
+            }}
           />
         ) : (
           <ul className={styles.list}>

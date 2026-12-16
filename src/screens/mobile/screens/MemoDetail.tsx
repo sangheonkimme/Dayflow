@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { MemoDoc } from "@/types";
 import { createMemoDraft, useMemos } from "@/data/memos";
 import { useDialog } from "@/hooks/useDialog";
-import { Button, EmptyState } from "@/components/ui";
 import { MemoEditor } from "@/screens/memo/MemoEditor";
+import { MobileListState, MobileScreenState } from "@/screens/mobile/shared/MobileScreenState";
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
 import styles from "./MemoDetail.module.css";
 
@@ -71,27 +71,25 @@ export const MemoDetailScreen = ({ memoId, onClose }: MemoDetailScreenProps) => 
       <div className={styles.body}>
         {memo ? (
           <MemoEditor memo={memo} onDeleted={onClose} flushBeforeLeave={flushEditor} />
-        ) : memoId && status === "success" ? (
-          <EmptyState
-            title="메모를 찾을 수 없어요"
-            description="삭제되었거나 이 계정에서 볼 수 없는 메모예요."
+        ) : memoId ? (
+          <MobileListState
+            status={status}
+            loading="메모를 불러오고 있어요…"
+            error="메모를 불러오지 못했어요"
+            empty={{
+              title: "메모를 찾을 수 없어요",
+              description: "삭제되었거나 이 계정에서 볼 수 없는 메모예요.",
+            }}
           />
-        ) : memoId && status === "error" ? (
-          <EmptyState title="메모를 불러오지 못했어요" />
         ) : failed ? (
-          <EmptyState
+          <MobileScreenState
+            tone="error"
             title="새 메모를 만들지 못했어요"
             description="연결을 확인하고 다시 시도해 주세요."
-            action={
-              <Button variant="primary" size="md" onClick={() => void create()}>
-                다시 시도
-              </Button>
-            }
+            onRetry={() => void create()}
           />
         ) : (
-          <p className={styles.status} role="status">
-            {memoId ? "메모를 불러오고 있어요…" : "새 메모를 준비하고 있어요…"}
-          </p>
+          <MobileScreenState tone="status" title="새 메모를 준비하고 있어요…" />
         )}
       </div>
     </div>

@@ -8,7 +8,8 @@ import {
 } from "@/data/memos";
 import { MAX_STICKIES, useStickyNotes, stickyDateLabel } from "@/data/sticky-notes";
 import { Icon } from "@/components/Icon";
-import { Button, Chip, EmptyState } from "@/components/ui";
+import { Button, Chip } from "@/components/ui";
+import { MobileListState } from "@/screens/mobile/shared/MobileScreenState";
 import type { MemoDoc, StickyNote } from "@/types";
 import styles from "./Memo.module.css";
 
@@ -26,7 +27,7 @@ export interface MobileMemoProps {
 
 export const MobileMemo = ({ onOpenMemo, onNewMemo, onOpenSticky }: MobileMemoProps) => {
   const [folder, setFolder] = useState("all");
-  const { data: memos } = useMemos(folder);
+  const { data: memos, status } = useMemos(folder);
   const facets = useMemoFacets();
   const { data: stickies } = useStickyNotes();
 
@@ -106,9 +107,11 @@ export const MobileMemo = ({ onOpenMemo, onNewMemo, onOpenSticky }: MobileMemoPr
       </div>
 
       {sorted.length === 0 ? (
-        <EmptyState
-          title="메모가 없어요"
-          description="떠오른 생각을 바로 적어두세요."
+        <MobileListState
+          status={status}
+          loading="메모를 불러오고 있어요…"
+          error="메모를 불러오지 못했어요"
+          empty={{ title: "메모가 없어요", description: "떠오른 생각을 바로 적어두세요." }}
         />
       ) : (
         <ul className={styles.list}>

@@ -13,6 +13,7 @@ import {
   yearlySavingsLabel,
 } from "@/lib/payments/pricing";
 import type { CheckoutBilling } from "@/lib/payments/types";
+import { MobileScreenState } from "@/screens/mobile/shared/MobileScreenState";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
 import f from "./forms.module.css";
 import styles from "./UpgradeSheet.module.css";
@@ -43,9 +44,11 @@ export function UpgradeSheet({ open, onClose }: UpgradeSheetProps) {
         title="Dayflow Pro"
         footer={access === "error" ? <Button onClick={retry}>다시 확인</Button> : undefined}
       >
-        <p role={access === "error" ? "alert" : "status"} className={styles.fine}>
-          {PLAN_ACCESS_MESSAGE[access]}
-        </p>
+        <MobileScreenState
+          compact
+          tone={access === "error" ? "error" : "status"}
+          title={PLAN_ACCESS_MESSAGE[access]}
+        />
       </Sheet>
     );
   }
