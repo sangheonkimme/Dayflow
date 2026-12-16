@@ -18,17 +18,18 @@ export function useRepositoryQuery<T extends Identifiable>(
   { optimistic = false }: { optimistic?: boolean } = {},
 ): RepositoryQueryView<T> {
   const { store } = repo;
-  const data = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
-  const status = useSyncExternalStore(store.subscribe, store.getStatus, store.getStatus);
+  const snapshot = useSyncExternalStore(
+    store.subscribe,
+    store.getViewSnapshot,
+    store.getViewSnapshot,
+  );
   const actions = useMemo(
     () => repositoryActions(repo, isCurrentRepository, optimistic),
     [repo, optimistic],
   );
   return useMemo(() => ({
-    data,
-    status,
-    error: store.getError(),
-    isLoading: status === "loading" || status === "idle",
+    ...snapshot,
+    isLoading: snapshot.status === "loading" || snapshot.status === "idle",
     ...actions,
-  }), [data, status, store, actions]);
+  }), [snapshot, actions]);
 }

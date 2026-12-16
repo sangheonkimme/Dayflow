@@ -17,9 +17,16 @@ export interface Identifiable {
   id: RecordId;
 }
 
+export interface StoreSnapshot<T extends Identifiable> {
+  readonly data: readonly T[];
+  readonly status: Status;
+  readonly error: Error | null;
+}
+
 export interface Store<T extends Identifiable> {
-  /** 현재 스냅샷 — 매 변경 시 새 참조. */
+  /** 항목이 변경될 때 새 참조. */
   getSnapshot: () => readonly T[];
+  getViewSnapshot: () => StoreSnapshot<T>;
   getStatus: () => Status;
   getError: () => Error | null;
   subscribe: (listener: () => void) => () => void;
@@ -37,17 +44,24 @@ export function createStore<T extends Identifiable>(
   // 초기 조회의 정렬을 유지하면서 변경된 행만 이동한다.
   order?: "prepend" | ((a: T, b: T) => number),
 ): Store<T> {
-  let items: readonly T[] = Object.freeze([...initial]);
-  let status: Status = initial.length > 0 ? "success" : "idle";
-  let error: Error | null = null;
+  let snapshot: StoreSnapshot<T> = {
+    data: Object.freeze([...initial]),
+    status: initial.length > 0 ? "success" : "idle",
+    error: null,
+  };
   const listeners = new Set<() => void>();
 
-  const emit = () => listeners.forEach((l) => l());
+  const publish = (data: readonly T[], status: Status, error: Error | null) => {
+    if (data === snapshot.data && status === snapshot.status && error === snapshot.error) return;
+    snapshot = { data, status, error };
+    listeners.forEach((listener) => listener());
+  };
 
   return {
-    getSnapshot: () => items,
-    getStatus: () => status,
-    getError: () => error,
+    getSnapshot: () => snapshot.data,
+    getViewSnapshot: () => snapshot,
+    getStatus: () => snapshot.status,
+    getError: () => snapshot.error,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {
@@ -55,17 +69,13 @@ export function createStore<T extends Identifiable>(
       };
     },
     setAll: (next) => {
-      items = Object.freeze([...next]);
-      status = "success";
-      error = null;
-      emit();
+      publish(Object.freeze([...next]), "success", null);
     },
     setStatus: (next, err = null) => {
-      status = next;
-      error = err;
-      emit();
+      publish(snapshot.data, next, err);
     },
     upsert: (item) => {
+      const { data: items, status, error } = snapshot;
       const idx = items.findIndex((x) => x.id === item.id);
       const next = [...items];
       if (typeof order === "function" && (idx < 0 || order(items[idx], item) !== 0)) {
@@ -81,22 +91,18 @@ export function createStore<T extends Identifiable>(
       } else if (idx >= 0) next[idx] = item;
       else if (order === "prepend") next.unshift(item);
       else next.push(item);
-      items = Object.freeze(next);
-      emit();
+      publish(Object.freeze(next), status, error);
     },
     remove: (id) => {
+      const { data: items, status, error } = snapshot;
       const index = items.findIndex((item) => item.id === id);
       if (index < 0) return;
       const next = [...items];
       next.splice(index, 1);
-      items = Object.freeze(next);
-      emit();
+      publish(Object.freeze(next), status, error);
     },
     reset: () => {
-      items = Object.freeze([...initial]);
-      status = initial.length > 0 ? "success" : "idle";
-      error = null;
-      emit();
+      publish(Object.freeze([...initial]), initial.length > 0 ? "success" : "idle", null);
     },
   };
 }

@@ -2,7 +2,7 @@
 // Memos — seeds + selectors + hook
 // ============================================================
 
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import type { MemoDoc } from "@/types";
 import { getRelativeDateLabel } from "@/lib/date";
 import { getDataSource } from "@/data/source";
@@ -342,7 +342,8 @@ export interface MemoFacets {
 }
 
 export function useMemoFacets(): MemoFacets {
-  const { all } = useMemos();
+  const { store } = getDataSource().memos;
+  const all = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   return useMemo(() => {
     const folderCount: Record<string, number> = {};
     const tagSet = new Set<string>();
