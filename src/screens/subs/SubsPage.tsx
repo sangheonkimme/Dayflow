@@ -138,6 +138,7 @@ function SubsPage() {
       {status === "error" ? (
         <Card>
           <EmptyState
+            role="alert"
             title="구독을 불러오지 못했어요"
             description="잠시 후 새로고침해 주세요."
           />
@@ -145,7 +146,7 @@ function SubsPage() {
       ) : empty ? (
         <Card>
           {isLoading ? (
-            <p className={styles.loading}>불러오는 중이에요…</p>
+            <EmptyState compact role="status" title="불러오는 중이에요…" />
           ) : (
             <EmptyState
               title="아직 등록한 구독이 없어요"

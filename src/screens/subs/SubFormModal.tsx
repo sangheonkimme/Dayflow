@@ -1,8 +1,14 @@
 import { useId, useState } from "react";
-import { Icon } from "@/components/Icon";
 import { Modal } from "@/components/Modal";
-import { Button, Chip, Field, Segmented } from "@/components/ui";
-import { formatWon } from "@/lib/format";
+import {
+  DELETE_FAILED,
+  ModalCloseButton,
+  ModalEditActions,
+  SAVE_FAILED,
+  useModalAction,
+} from "@/components/ModalActions";
+import { Amount, Chip, Field, Segmented } from "@/components/ui";
+import form from "@/components/ModalForm.module.css";
 import {
   SUB_CATEGORY_OPTIONS,
   billingMonth,
@@ -52,9 +58,8 @@ export function SubFormModal({ sub, onClose }: SubFormModalProps) {
   const [cat, setCat] = useState(sub?.cat ?? "기타");
   const [status, setStatus] = useState<SubStatus>(sub?.status ?? "active");
   const [confirmDel, setConfirmDel] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const action = useModalAction(onClose);
   const [submitted, setSubmitted] = useState(false);
-  const [failed, setFailed] = useState<"save" | "delete" | null>(null);
 
   const priceNum = Number(price.replace(/[^0-9]/g, "")) || 0;
   const nameError = submitted && !name.trim() ? "서비스 이름을 적어 주세요." : "";
@@ -66,51 +71,34 @@ export function SubFormModal({ sub, onClose }: SubFormModalProps) {
       ? `${day}일이 없는 달은 건너뛰어요.`
       : "선택한 날짜가 없는 해에는 해당 월 말일에 결제돼요.";
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (action.busy || confirmDel) return;
     setSubmitted(true);
     const trimmed = name.trim();
-    if (!trimmed || priceNum <= 0 || busy) return;
-    setBusy(true);
-    setFailed(null);
-    try {
-      await upsert({
-        ...(sub ?? {}),
-        name: trimmed,
-        price: priceNum,
-        cycle,
-        day,
-        next: cycle === "년" ? `${pad2(month)}.${pad2(day)}` : undefined,
-        cat,
-        // 색·머리글자는 카테고리와 이름을 따라간다.
-        color: undefined,
-        initial: undefined,
-        status,
-        started:
-          sub?.started ?? `${today.getFullYear()}.${pad2(today.getMonth() + 1)}`,
-      });
-      onClose();
-    } catch {
-      setFailed("save");
-      setBusy(false);
-    }
+    if (!trimmed || priceNum <= 0) return;
+    void action.run(() => upsert({
+      ...sub,
+      name: trimmed,
+      price: priceNum,
+      cycle,
+      day,
+      next: cycle === "년" ? `${pad2(month)}.${pad2(day)}` : undefined,
+      cat,
+      // 색·머리글자는 카테고리와 이름을 따라간다.
+      color: undefined,
+      initial: undefined,
+      status,
+      started: sub?.started ?? `${today.getFullYear()}.${pad2(today.getMonth() + 1)}`,
+    }), SAVE_FAILED);
   };
 
-  const handleDelete = async () => {
-    if (!sub || busy) return;
-    setBusy(true);
-    setFailed(null);
-    try {
-      await remove(sub.id);
-      onClose();
-    } catch {
-      setFailed("delete");
-      setBusy(false);
-    }
-  };
+  const handleDelete = sub
+    ? () => void action.run(() => remove(sub.id), DELETE_FAILED)
+    : undefined;
 
   return (
-    <Modal label="구독" open onClose={busy ? undefined : onClose}>
+    <Modal label="구독" onClose={action.close}>
       <div className="modal-head">
         <div>
           <h3>{isNew ? "구독 추가" : "구독 수정"}</h3>
@@ -120,180 +108,141 @@ export function SubFormModal({ sub, onClose }: SubFormModalProps) {
               : "금액이나 결제일을 바꾸거나 삭제할 수 있어요"}
           </small>
         </div>
-        <button
-          type="button"
-          className="modal-close"
-          aria-label="닫기"
-          onClick={onClose}
-          disabled={busy}
-        >
-          <Icon name="x" size={16} />
-        </button>
+        <ModalCloseButton action={action} />
       </div>
 
       <form
         id={formId}
-        className={`modal-body ${styles.body}`}
+        className={`modal-body ${form.form}`}
         onSubmit={handleSave}
         noValidate
       >
-        <Field label="서비스 이름" error={nameError}>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="예: 넷플릭스"
-            maxLength={40}
-            autoComplete="off"
-            // 모달 첫 입력 — 열자마자 바로 적을 수 있게 한다.
-            autoFocus={isNew}
-          />
-        </Field>
-
-        <div className={styles.row}>
-          <Field label="금액" error={priceError} trailing="원">
+        <fieldset className={form.fields} disabled={action.busy}>
+          <Field label="서비스 이름" error={nameError}>
             <input
-              inputMode="numeric"
-              value={priceNum ? priceNum.toLocaleString("ko-KR") : ""}
-              onChange={(e) => setPrice(e.target.value)}
-              placeholder="0"
-              className={styles.num}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="예: 넷플릭스"
+              maxLength={40}
+              autoComplete="off"
+              // 모달 첫 입력 — 열자마자 바로 적을 수 있게 한다.
+              autoFocus={isNew}
             />
           </Field>
-          <div className={styles.group}>
-            <span id={`${formId}-cycle`} className={styles.cap}>
-              결제 주기
-            </span>
-            <Segmented
-              aria-labelledby={`${formId}-cycle`}
-              options={CYCLE_OPTIONS}
-              value={cycle}
-              onChange={setCycle}
-              block
-            />
-          </div>
-        </div>
 
-        <div className={styles.row}>
-          {cycle === "년" && (
-            <Field label="결제 월">
-              <select
-                value={month}
-                onChange={(e) => setMonth(Number(e.target.value))}
-              >
-                {MONTHS.map((m) => (
-                  <option key={m} value={m}>
-                    {m}월
+          <div className={styles.row}>
+            <Field label="금액" error={priceError} trailing="원">
+              <input
+                inputMode="numeric"
+                value={priceNum ? priceNum.toLocaleString("ko-KR") : ""}
+                onChange={(e) => setPrice(e.target.value)}
+                placeholder="0"
+                className={styles.num}
+              />
+            </Field>
+            <div className={form.group}>
+              <span id={`${formId}-cycle`} className={form.cap}>
+                결제 주기
+              </span>
+              <Segmented
+                aria-labelledby={`${formId}-cycle`}
+                options={CYCLE_OPTIONS}
+                value={cycle}
+                onChange={setCycle}
+                block
+              />
+            </div>
+          </div>
+
+          <div className={styles.row}>
+            {cycle === "년" && (
+              <Field label="결제 월">
+                <select
+                  value={month}
+                  onChange={(e) => setMonth(Number(e.target.value))}
+                >
+                  {MONTHS.map((m) => (
+                    <option key={m} value={m}>
+                      {m}월
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            <Field label="결제일" hint={billingHint}>
+              <select value={day} onChange={(e) => setDay(Number(e.target.value))}>
+                {DAYS.map((d) => (
+                  <option key={d} value={d}>
+                    {d}일
                   </option>
                 ))}
               </select>
             </Field>
-          )}
-          <Field label="결제일" hint={billingHint}>
-            <select value={day} onChange={(e) => setDay(Number(e.target.value))}>
-              {DAYS.map((d) => (
-                <option key={d} value={d}>
-                  {d}일
-                </option>
-              ))}
-            </select>
-          </Field>
-        </div>
-
-        <div className={styles.group}>
-          <span id={`${formId}-cat`} className={styles.cap}>
-            카테고리
-          </span>
-          <div
-            className={styles.chips}
-            role="group"
-            aria-labelledby={`${formId}-cat`}
-          >
-            {SUB_CATEGORY_OPTIONS.map((c) => (
-              <Chip
-                key={c.id}
-                size="sm"
-                selected={cat === c.id}
-                onClick={() => setCat(c.id)}
-              >
-                <span
-                  className={styles.dot}
-                  style={{ background: subscriptionColor({ cat: c.id }) }}
-                  aria-hidden="true"
-                />
-                {c.label}
-              </Chip>
-            ))}
           </div>
-        </div>
 
-        {!isNew && (
-          <div className={styles.group}>
-            <span id={`${formId}-status`} className={styles.cap}>
-              상태
+          <div className={form.group}>
+            <span id={`${formId}-cat`} className={form.cap}>
+              카테고리
             </span>
-            <Segmented
-              aria-labelledby={`${formId}-status`}
-              options={STATUS_OPTIONS}
-              value={status}
-              onChange={setStatus}
-            />
-            {status === "paused" && (
-              <p className={styles.note}>
-                합계에서 빠지고 목록에는 남아요. 해지했다면 삭제해 주세요.
-              </p>
-            )}
+            <div
+              className={form.chipRow}
+              role="group"
+              aria-labelledby={`${formId}-cat`}
+            >
+              {SUB_CATEGORY_OPTIONS.map((c) => (
+                <Chip
+                  key={c.id}
+                  size="sm"
+                  selected={cat === c.id}
+                  onClick={() => setCat(c.id)}
+                >
+                  <span
+                    className={styles.dot}
+                    style={{ background: subscriptionColor({ cat: c.id }) }}
+                    aria-hidden="true"
+                  />
+                  {c.label}
+                </Chip>
+              ))}
+            </div>
           </div>
-        )}
 
-        {priceNum > 0 && (
-          <p className={styles.summary}>
-            1년이면 <b>{formatWon(yearly)}</b>
-            {cycle === "월" && <> · 매월 {formatWon(priceNum)}</>}
-          </p>
-        )}
+          {!isNew && (
+            <div className={form.group}>
+              <span id={`${formId}-status`} className={form.cap}>
+                상태
+              </span>
+              <Segmented
+                aria-labelledby={`${formId}-status`}
+                options={STATUS_OPTIONS}
+                value={status}
+                onChange={setStatus}
+              />
+              {status === "paused" && (
+                <p className={styles.note}>
+                  합계에서 빠지고 목록에는 남아요. 해지했다면 삭제해 주세요.
+                </p>
+              )}
+            </div>
+          )}
 
-        {failed && (
-          <p className={styles.fail} role="alert">
-            {failed === "save"
-              ? "저장하지 못했어요. 잠시 후 다시 시도해 주세요."
-              : "삭제하지 못했어요. 잠시 후 다시 시도해 주세요."}
-          </p>
-        )}
+          {priceNum > 0 && (
+            <p className={styles.summary}>
+              1년이면 <Amount value={yearly} />
+              {cycle === "월" && <> · 매월 <Amount value={priceNum} /></>}
+            </p>
+          )}
+        </fieldset>
       </form>
 
-      <div className="modal-foot edit">
-        {confirmDel ? (
-          <>
-            <span className="del-confirm-label">정말 삭제할까요?</span>
-            <Button onClick={() => setConfirmDel(false)} disabled={busy}>
-              아니요
-            </Button>
-            <Button variant="danger" onClick={handleDelete} disabled={busy}>
-              네, 삭제
-            </Button>
-          </>
-        ) : (
-          <>
-            {!isNew && (
-              <Button
-                variant="ghost"
-                className={styles.del}
-                onClick={() => setConfirmDel(true)}
-                disabled={busy}
-              >
-                <Icon name="trash" size={14} /> 삭제
-              </Button>
-            )}
-            <div className={styles.spacer} />
-            <Button onClick={onClose} disabled={busy}>
-              취소
-            </Button>
-            <Button variant="primary" type="submit" form={formId} disabled={busy}>
-              {busy ? "저장 중…" : isNew ? "추가하기" : "저장하기"}
-            </Button>
-          </>
-        )}
-      </div>
+      <ModalEditActions
+        action={action}
+        formId={formId}
+        isExisting={!isNew}
+        confirmDelete={confirmDel}
+        setConfirmDelete={setConfirmDel}
+        onDelete={handleDelete}
+      />
     </Modal>
   );
 }
