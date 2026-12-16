@@ -193,6 +193,3 @@ export interface Tweaks {
   notifications?: NotificationPrefs;
   [extra: string]: unknown;
 }
-
-export type TweakKey = keyof Tweaks;
-export type SetTweak = <K extends TweakKey>(key: K, value: Tweaks[K]) => void;

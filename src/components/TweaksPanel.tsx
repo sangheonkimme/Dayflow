@@ -8,47 +8,7 @@ import {
 
 type RadioOption = string | { value: string; label: string };
 
-// tweaks-panel.jsx
-// Reusable Tweaks shell + form-control helpers.
-//
-// Owns the host protocol (listens for __activate_edit_mode / __deactivate_edit_mode,
-// posts __edit_mode_available / __edit_mode_set_keys / __edit_mode_dismissed) so
-// individual prototypes don't re-roll it. Ships a consistent set of controls so you
-// don't hand-draw <input type="range">, segmented radios, steppers, etc.
-//
-// Usage (in an HTML file that loads React + Babel):
-//
-//   const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
-//     "primaryColor": "#D97757",
-//     "fontSize": 16,
-//     "density": "regular",
-//     "dark": false
-//   }/*EDITMODE-END*/;
-//
-//   function App() {
-//     const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
-//     return (
-//       <div style={{ fontSize: t.fontSize, color: t.primaryColor }}>
-//         Hello
-//         <TweaksPanel>
-//           <TweakSection label="Typography" />
-//           <TweakSlider label="Font size" value={t.fontSize} min={10} max={32} unit="px"
-//                        onChange={(v) => setTweak('fontSize', v)} />
-//           <TweakRadio  label="Density" value={t.density}
-//                        options={['compact', 'regular', 'comfy']}
-//                        onChange={(v) => setTweak('density', v)} />
-//           <TweakSection label="Theme" />
-//           <TweakColor  label="Primary" value={t.primaryColor}
-//                        onChange={(v) => setTweak('primaryColor', v)} />
-//           <TweakToggle label="Dark mode" value={t.dark}
-//                        onChange={(v) => setTweak('dark', v)} />
-//         </TweaksPanel>
-//       </div>
-//     );
-//   }
-//
-// ─────────────────────────────────────────────────────────────────────────────
-
+// 개발용 패널. 설정 저장과 호스트 알림은 src/store/preferences.ts에서 담당한다.
 const __TWEAKS_STYLE = `
   .twk-panel{position:fixed;right:16px;bottom:16px;z-index:2147483646;width:280px;
     max-height:calc(100vh - 32px);display:flex;flex-direction:column;
@@ -77,27 +37,10 @@ const __TWEAKS_STYLE = `
   .twk-lbl{display:flex;justify-content:space-between;align-items:baseline;
     color:rgba(41,38,27,.72)}
   .twk-lbl>span:first-child{font-weight:500}
-  .twk-val{color:rgba(41,38,27,.5);font-variant-numeric:tabular-nums}
 
   .twk-sect{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
     color:rgba(41,38,27,.45);padding:10px 0 0}
   .twk-sect:first-child{padding-top:0}
-
-  .twk-field{appearance:none;width:100%;height:26px;padding:0 8px;
-    border:.5px solid rgba(0,0,0,.1);border-radius:7px;
-    background:rgba(255,255,255,.6);color:inherit;font:inherit;outline:none}
-  .twk-field:focus{border-color:rgba(0,0,0,.25);background:rgba(255,255,255,.85)}
-  select.twk-field{padding-right:22px;
-    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path fill='rgba(0,0,0,.5)' d='M0 0h10L5 6z'/></svg>");
-    background-repeat:no-repeat;background-position:right 8px center}
-
-  .twk-slider{appearance:none;-webkit-appearance:none;width:100%;height:4px;margin:6px 0;
-    border-radius:999px;background:rgba(0,0,0,.12);outline:none}
-  .twk-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
-    width:14px;height:14px;border-radius:50%;background:#fff;
-    border:.5px solid rgba(0,0,0,.12);box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:default}
-  .twk-slider::-moz-range-thumb{width:14px;height:14px;border-radius:50%;
-    background:#fff;border:.5px solid rgba(0,0,0,.12);box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:default}
 
   .twk-seg{position:relative;display:flex;padding:2px;border-radius:8px;
     background:rgba(0,0,0,.06);user-select:none}
@@ -117,54 +60,7 @@ const __TWEAKS_STYLE = `
     background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
   .twk-toggle[data-on="1"] i{transform:translateX(14px)}
 
-  .twk-num{display:flex;align-items:center;height:26px;padding:0 0 0 8px;
-    border:.5px solid rgba(0,0,0,.1);border-radius:7px;background:rgba(255,255,255,.6)}
-  .twk-num-lbl{font-weight:500;color:rgba(41,38,27,.6);cursor:ew-resize;
-    user-select:none;padding-right:8px}
-  .twk-num input{flex:1;min-width:0;height:100%;border:0;background:transparent;
-    font:inherit;font-variant-numeric:tabular-nums;text-align:right;padding:0 8px 0 0;
-    outline:none;color:inherit;-moz-appearance:textfield}
-  .twk-num input::-webkit-inner-spin-button,.twk-num input::-webkit-outer-spin-button{
-    -webkit-appearance:none;margin:0}
-  .twk-num-unit{padding-right:8px;color:rgba(41,38,27,.45)}
-
-  .twk-btn{appearance:none;height:26px;padding:0 12px;border:0;border-radius:7px;
-    background:rgba(0,0,0,.78);color:#fff;font:inherit;font-weight:500;cursor:default}
-  .twk-btn:hover{background:rgba(0,0,0,.88)}
-  .twk-btn.secondary{background:rgba(0,0,0,.06);color:inherit}
-  .twk-btn.secondary:hover{background:rgba(0,0,0,.1)}
-
-  .twk-swatch{appearance:none;-webkit-appearance:none;width:56px;height:22px;
-    border:.5px solid rgba(0,0,0,.1);border-radius:6px;padding:0;cursor:default;
-    background:transparent;flex-shrink:0}
-  .twk-swatch::-webkit-color-swatch-wrapper{padding:0}
-  .twk-swatch::-webkit-color-swatch{border:0;border-radius:5.5px}
-  .twk-swatch::-moz-color-swatch{border:0;border-radius:5.5px}
 `;
-
-// ── useTweaks ───────────────────────────────────────────────────────────────
-// Single source of truth for tweak values. setTweak persists via the host
-// (__edit_mode_set_keys → host rewrites the EDITMODE block on disk).
-function useTweaks<T extends Record<string, any>>(
-  defaults: T,
-): [T, <K extends keyof T>(keyOrEdits: K | Partial<T>, val?: T[K]) => void] {
-  const [values, setValues] = useState<T>(defaults);
-  // Accepts either setTweak('key', value) or setTweak({ key: value, ... }) so a
-  // useState-style call doesn't write a "[object Object]" key into the persisted
-  // JSON block.
-  const setTweak = useCallback(
-    <K extends keyof T>(keyOrEdits: K | Partial<T>, val?: T[K]) => {
-      const edits =
-        typeof keyOrEdits === "object" && keyOrEdits !== null
-          ? (keyOrEdits as Partial<T>)
-          : ({ [keyOrEdits as string]: val } as Partial<T>);
-      setValues((prev) => ({ ...prev, ...edits }));
-      window.parent.postMessage({ type: "__edit_mode_set_keys", edits }, "*");
-    },
-    [],
-  );
-  return [values, setTweak];
-}
 
 // ── TweaksPanel ─────────────────────────────────────────────────────────────
 // Floating shell. Registers the protocol listener BEFORE announcing
@@ -296,62 +192,6 @@ function TweakSection({
   );
 }
 
-function TweakRow({
-  label,
-  value,
-  children,
-  inline = false,
-}: {
-  label?: ReactNode;
-  value?: ReactNode;
-  children?: ReactNode;
-  inline?: boolean;
-}) {
-  return (
-    <div className={inline ? "twk-row twk-row-h" : "twk-row"}>
-      <div className="twk-lbl">
-        <span>{label}</span>
-        {value != null && <span className="twk-val">{value}</span>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-// ── Controls ────────────────────────────────────────────────────────────────
-
-function TweakSlider({
-  label,
-  value,
-  min = 0,
-  max = 100,
-  step = 1,
-  unit = "",
-  onChange,
-}: {
-  label?: string;
-  value: number;
-  min?: number;
-  max?: number;
-  step?: number;
-  unit?: string;
-  onChange: (v: number) => void;
-}) {
-  return (
-    <TweakRow label={label} value={`${value}${unit}`}>
-      <input
-        type="range"
-        className="twk-slider"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-      />
-    </TweakRow>
-  );
-}
-
 function TweakToggle({
   label,
   value,
@@ -371,6 +211,7 @@ function TweakToggle({
         className="twk-toggle"
         data-on={value ? "1" : "0"}
         role="switch"
+        aria-label={label}
         aria-checked={!!value}
         onClick={() => onChange(!value)}
       >
@@ -386,7 +227,7 @@ function TweakRadio({
   options,
   onChange,
 }: {
-  label?: string;
+  label: string;
   value: string;
   options: ReadonlyArray<RadioOption>;
   onChange: (v: string) => void;
@@ -402,11 +243,6 @@ function TweakRadio({
   );
   const n = opts.length;
 
-  // The active value is read by pointer-move handlers attached for the lifetime
-  // of a drag — ref it so a stale closure doesn't fire onChange for every move.
-  const valueRef = useRef(value);
-  valueRef.current = value;
-
   const segAt = (clientX: number) => {
     if (!trackRef.current) return opts[0].value;
     const r = trackRef.current.getBoundingClientRect();
@@ -415,30 +251,28 @@ function TweakRadio({
     return opts[Math.max(0, Math.min(n - 1, i))].value;
   };
 
-  const onPointerDown = (e: React.PointerEvent) => {
-    setDragging(true);
-    const v0 = segAt(e.clientX);
-    if (v0 !== valueRef.current) onChange(v0);
-    const move = (ev: PointerEvent) => {
-      if (!trackRef.current) return;
-      const v = segAt(ev.clientX);
-      if (v !== valueRef.current) onChange(v);
-    };
-    const up = () => {
-      setDragging(false);
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+  const selectAt = (x: number) => {
+    const next = segAt(x);
+    if (next !== value) onChange(next);
   };
 
   return (
-    <TweakRow label={label}>
+    <div className="twk-row">
+      <div className="twk-lbl"><span>{label}</span></div>
       <div
         ref={trackRef}
         role="radiogroup"
-        onPointerDown={onPointerDown}
+        aria-label={label}
+        onPointerDown={(event) => {
+          if (!event.isPrimary || event.button !== 0) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          setDragging(true);
+          selectAt(event.clientX);
+        }}
+        onPointerMove={(event) => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) selectAt(event.clientX);
+        }}
+        onLostPointerCapture={() => setDragging(false)}
         className={dragging ? "twk-seg dragging" : "twk-seg"}
       >
         <div
@@ -448,190 +282,32 @@ function TweakRadio({
             width: `calc((100% - 4px) / ${n})`,
           }}
         />
-        {opts.map((o) => (
+        {opts.map((o, index) => (
           <button
             key={o.value}
             type="button"
             role="radio"
             aria-checked={o.value === value}
+            tabIndex={idx === index ? 0 : -1}
+            onClick={(event) => {
+              if (event.detail === 0 && value !== o.value) onChange(o.value);
+            }}
+            onKeyDown={(event) => {
+              const { key } = event;
+              if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)) return;
+              event.preventDefault();
+              const step = key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1;
+              const next = (index + step + n) % n;
+              trackRef.current?.querySelectorAll("button")[next]?.focus();
+              onChange(opts[next].value);
+            }}
           >
             {o.label}
           </button>
         ))}
       </div>
-    </TweakRow>
-  );
-}
-
-function TweakSelect({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label?: string;
-  value: string;
-  options: ReadonlyArray<RadioOption>;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <TweakRow label={label}>
-      <select
-        className="twk-field"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {options.map((o) => {
-          const v = typeof o === "object" ? o.value : o;
-          const l = typeof o === "object" ? o.label : o;
-          return (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          );
-        })}
-      </select>
-    </TweakRow>
-  );
-}
-
-function TweakText({
-  label,
-  value,
-  placeholder,
-  onChange,
-}: {
-  label?: string;
-  value: string;
-  placeholder?: string;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <TweakRow label={label}>
-      <input
-        className="twk-field"
-        type="text"
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </TweakRow>
-  );
-}
-
-function TweakNumber({
-  label,
-  value,
-  min,
-  max,
-  step = 1,
-  unit = "",
-  onChange,
-}: {
-  label?: string;
-  value: number;
-  min?: number;
-  max?: number;
-  step?: number;
-  unit?: string;
-  onChange: (v: number) => void;
-}) {
-  const clamp = (n: number) => {
-    if (min != null && n < min) return min;
-    if (max != null && n > max) return max;
-    return n;
-  };
-  const startRef = useRef({ x: 0, val: 0 });
-  const onScrubStart = (e: React.PointerEvent) => {
-    e.preventDefault();
-    startRef.current = { x: e.clientX, val: value };
-    const decimals = (String(step).split(".")[1] || "").length;
-    const move = (ev: PointerEvent) => {
-      const dx = ev.clientX - startRef.current.x;
-      const raw = startRef.current.val + dx * step;
-      const snapped = Math.round(raw / step) * step;
-      onChange(clamp(Number(snapped.toFixed(decimals))));
-    };
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-  };
-  return (
-    <div className="twk-num">
-      <span className="twk-num-lbl" onPointerDown={onScrubStart}>
-        {label}
-      </span>
-      <input
-        type="number"
-        value={value}
-        min={min}
-        max={max}
-        step={step}
-        onChange={(e) => onChange(clamp(Number(e.target.value)))}
-      />
-      {unit && <span className="twk-num-unit">{unit}</span>}
     </div>
   );
 }
 
-function TweakColor({
-  label,
-  value,
-  onChange,
-}: {
-  label?: string;
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <div className="twk-row twk-row-h">
-      <div className="twk-lbl">
-        <span>{label}</span>
-      </div>
-      <input
-        type="color"
-        className="twk-swatch"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </div>
-  );
-}
-
-function TweakButton({
-  label,
-  onClick,
-  secondary = false,
-}: {
-  label: string;
-  onClick: () => void;
-  secondary?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      className={secondary ? "twk-btn secondary" : "twk-btn"}
-      onClick={onClick}
-    >
-      {label}
-    </button>
-  );
-}
-
-export {
-  useTweaks,
-  TweaksPanel,
-  TweakSection,
-  TweakRow,
-  TweakSlider,
-  TweakToggle,
-  TweakRadio,
-  TweakSelect,
-  TweakText,
-  TweakNumber,
-  TweakColor,
-  TweakButton,
-};
+export { TweaksPanel, TweakSection, TweakToggle, TweakRadio };
