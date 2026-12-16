@@ -11,7 +11,7 @@ import { TRANSACTION_CATEGORIES } from "@/lib/categories";
 import { Icon } from "@/components/Icon";
 import { Amount, Badge, Button, Card, Chip, EmptyState } from "@/components/ui";
 import { SwipeRow } from "@/screens/mobile/shared/SwipeRow";
-import { showSaveError, showToast } from "@/screens/mobile/shared/Toast";
+import { showToast } from "@/screens/mobile/shared/Toast";
 import { paydayBadge, type MonthBudget } from "@/screens/mobile/shared/budget";
 import type { Txn, TxnType } from "@/types";
 import {
@@ -40,7 +40,7 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
   const [page, setPage] = useState(1);
   const { all: ledgerTxns, remove: removeTxn } = useTransactions();
   const deleteTxn = (t: Txn) =>
-    removeTxn(t.id).then(() => showToast("거래를 삭제했어요"), showSaveError);
+    removeTxn(t.id).then(() => showToast("거래를 삭제했어요"));
 
   const hero = useMemo(() => {
     const now = new Date();
@@ -332,7 +332,7 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
                       label: "삭제",
                       color: "delete",
                       icon: "trash",
-                      onClick: () => void deleteTxn(t),
+                      onClick: () => deleteTxn(t),
                     },
                   ]}
                 >

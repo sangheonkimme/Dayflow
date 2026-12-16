@@ -7,7 +7,9 @@ import {
   type TouchEvent as ReactTouchEvent,
 } from "react";
 import { Icon } from "@/components/Icon";
+import { DELETE_FAILED } from "@/hooks/useFormAction";
 import styles from "@/screens/mobile/mobile.module.css";
+import { showToast } from "@/screens/mobile/shared/Toast";
 
 export type SwipeActionColor =
   | "delete"
@@ -19,18 +21,19 @@ export type SwipeActionColor =
   | "mint"
   | "red";
 
-export interface SwipeAction {
+export type SwipeAction = {
   label: string;
-  color?: SwipeActionColor;
   /** Icon 이름 */
   icon?: string;
-  onClick: () => void;
-}
+} & (
+  | { color: "delete"; onClick: () => Promise<void> }
+  | { color?: Exclude<SwipeActionColor, "delete">; onClick: () => void }
+);
 
 export interface SwipeRowProps {
   children: ReactNode;
   /** 동작 하나(삭제)만 둘 때 */
-  onDelete?: () => void;
+  onDelete?: () => Promise<void>;
   /** 여러 동작. 마지막 동작이 끝까지 밀었을 때 실행된다. */
   actions?: SwipeAction[];
   actionLabel?: string;
@@ -62,7 +65,7 @@ export const SwipeRow = ({
         ? [
             {
               label: actionLabel,
-              color: "delete" as const,
+              color: "delete",
               onClick: onDelete,
               icon: "trash",
             },
@@ -80,16 +83,53 @@ export const SwipeRow = ({
   const latestDx = useRef(0);
   const dragging = useRef(false);
   const moved = useRef(false);
+  const deletePending = useRef(false);
+  const mounted = useRef(true);
   const stopMouseTracking = useRef<(() => void) | null>(null);
 
-  useEffect(() => () => stopMouseTracking.current?.(), []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      stopMouseTracking.current?.();
+    };
+  }, []);
 
   const setDx = (next: number) => {
     latestDx.current = next;
     setRenderedDx(next);
   };
 
+  const runAction = (action: SwipeAction) => {
+    if (deletePending.current) return;
+    setAnimating(true);
+    setOpen(false);
+    if (action.color !== "delete") {
+      setDx(0);
+      action.onClick();
+      return;
+    }
+
+    deletePending.current = true;
+    setRemoving(true);
+    setDx(-600);
+    window.setTimeout(async () => {
+      try {
+        await action.onClick();
+      } catch {
+        deletePending.current = false;
+        if (mounted.current) {
+          moved.current = false;
+          setRemoving(false);
+          setDx(0);
+        }
+        showToast(DELETE_FAILED, "error");
+      }
+    }, 220);
+  };
+
   const onStart = (clientX: number) => {
+    if (deletePending.current) return;
     startX.current = clientX;
     startDx.current = latestDx.current;
     dragging.current = true;
@@ -120,21 +160,12 @@ export const SwipeRow = ({
       setDx(0);
       return;
     }
-    setAnimating(true);
     // far-swipe → fire last action (usually delete)
     if (latestDx.current < -totalWidth * 1.8) {
-      const last = acts[acts.length - 1];
-      if (last.color === "delete") {
-        setRemoving(true);
-        setDx(-600);
-        setTimeout(() => last.onClick?.(), 220);
-      } else {
-        setDx(0);
-        setOpen(false);
-        last.onClick?.();
-      }
+      runAction(acts[acts.length - 1]);
       return;
     }
+    setAnimating(true);
     // sticky reveal: open as soon as user pulls past ~25% of reveal width, snap to fully open
     if (latestDx.current < -totalWidth * 0.25) {
       setDx(-totalWidth);
@@ -185,7 +216,7 @@ export const SwipeRow = ({
 
   // suppress click if we actually swiped
   const onClickCapture = (e: ReactMouseEvent) => {
-    if (moved.current || open) {
+    if (deletePending.current || moved.current || open) {
       e.stopPropagation();
       e.preventDefault();
       moved.current = false;
@@ -198,23 +229,8 @@ export const SwipeRow = ({
     }
   };
 
-  const handleAction = (e: ReactMouseEvent, a: SwipeAction) => {
-    e.stopPropagation();
-    if (a.color === "delete") {
-      setAnimating(true);
-      setRemoving(true);
-      setDx(-600);
-      setTimeout(() => a.onClick?.(), 220);
-    } else {
-      setAnimating(true);
-      setDx(0);
-      setOpen(false);
-      a.onClick?.();
-    }
-  };
-
   return (
-    <div className={styles.dfmSwipe + (removing ? " " + styles.removing : "")}>
+    <div className={styles.dfmSwipe + (removing ? " " + styles.removing : "")} inert={removing}>
       {acts.length > 0 && (
         <div className={styles.dfmSwipeActions} style={{ width: totalWidth }}>
           {acts.map((a, i) => {
@@ -225,7 +241,10 @@ export const SwipeRow = ({
                 key={i}
                 type="button"
                 className={`${styles.dfmSwipeAction} ${colorCls}`}
-                onClick={(e) => handleAction(e, a)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  runAction(a);
+                }}
               >
                 {a.icon && <Icon name={a.icon} size={16} />}
                 <span>{a.label}</span>

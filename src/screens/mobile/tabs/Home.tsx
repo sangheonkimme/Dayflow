@@ -134,7 +134,7 @@ export const MobileHome = ({
   const txnMeta = (t: Txn) =>
     [relDayLabel(t.date, today), t.cat].filter(Boolean).join(" · ");
   const deleteTxn = (t: Txn) =>
-    removeTxn(t.id).then(() => showToast("거래를 삭제했어요"), showSaveError);
+    removeTxn(t.id).then(() => showToast("거래를 삭제했어요"));
 
   // ── 스티커 ──
   const { data: stickies } = useStickyNotes();
@@ -179,9 +179,6 @@ export const MobileHome = ({
       completedAt: done ? new Date().toISOString() : undefined,
     }).catch(showSaveError);
   };
-  const deleteTodo = (t: ChecklistTask) =>
-    removeTodo(t.id).catch(showSaveError);
-
   const barPct = Math.min(100, Math.max(0, budget.usedPct));
   const over = budget.usedPct >= 100;
   const hasBudget = budget.tone !== "empty" && budget.tone !== "noIncome";
@@ -336,7 +333,7 @@ export const MobileHome = ({
                     label: "삭제",
                     color: "delete",
                     icon: "trash",
-                    onClick: () => void deleteTxn(t),
+                    onClick: () => deleteTxn(t),
                   },
                 ]}
               >
@@ -392,7 +389,7 @@ export const MobileHome = ({
       >
         <div className={styles.list}>
           {[...pending, ...completed].map((t) => (
-            <SwipeRow key={t.id} onDelete={() => void deleteTodo(t)}>
+            <SwipeRow key={t.id} onDelete={() => removeTodo(t.id)}>
               <button
                 type="button"
                 className={styles.todo}
