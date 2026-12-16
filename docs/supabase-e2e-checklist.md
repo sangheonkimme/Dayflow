@@ -225,10 +225,10 @@
 
 ### 3.8 정기구독 (`subscriptions`)
 
-- [ ] 추가 버튼으로 구독 추가 시트를 연다(모바일과 같은 컴포넌트, `src/screens/mobile/sheets/AddSubSheet.tsx`). 이름·금액(필수), 카테고리(엔터·업무·유틸·기타), 주기(월·년), 결제일(1~31)을 입력해 저장하면 목록에 나타나고 새로고침해도 남는다.
-  - DB: `cycle`은 `monthly`/`yearly`, `next_billing_at`은 **올해 이번 달의 결제일**, `active=true`. `category_id`는 `('subscription','엔터')` 같은 카테고리를 가리킨다. 가입 시드의 구독 카테고리 이름과 달라서 '기타'를 빼면 새로 생성된다. 결제수단 선택은 저장되지 않는다.
-- [ ] **확인 포인트 — 결제일**: 이번 달에 없는 날짜(30일이 없는 달의 30·31일 등)를 고르면 `next_billing_at`이 존재하지 않는 날짜 문자열이 되어 저장이 실패할 수 있다 (`mappers/subscriptions.ts` `toRow`).
-- [ ] 카드의 편집 아이콘을 누르면 수정 모달이 열리지만, 저장·삭제 버튼은 모달만 닫고 DB는 바꾸지 않는다. 이것이 현재 동작이다 (`src/screens/subs/SubsPage.tsx` `SubEditModal`).
+- [ ] PC와 모바일에서 이름, 금액, 분류, 주기, 결제일을 입력해 구독을 추가한다. 새로고침 후에도 값이 유지되는지 확인한다.
+  - `cycle`은 `monthly` 또는 `yearly`다. `next_billing_at`은 오늘을 포함한 다음 결제일이다. 월 31일 구독은 31일이 없는 달을 건너뛴다.
+- [ ] 0014 적용 후 연간 2월 29일 구독을 저장한다. 평년에는 2월 28일이 다음 결제일이어도 `billing_day=29`이고 편집 화면에는 29일이 표시된다. 윤년에는 29일로 계산한다. 기존 NULL 행은 저장된 날짜를 유지한다.
+- [ ] 금액을 수정하고 새로고침한다. 삭제를 취소하면 구독이 남고, 삭제를 확정하면 새로고침한 후에도 사라진다.
 - 화면에 나오는 사용량·절약 분석 데이터는 정적 시드다 (`src/data/subscriptions.ts` `SUBSCRIPTION_USAGE_SEEDS`).
 
 ## 4. 모바일 폭(≤768px) 진입점
@@ -388,7 +388,7 @@ curl -i -X PATCH "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/profiles?id=eq.<B_UID>" \
 | S1 | 거래 `occurred_at`을 문자열로 잘라 읽어 KST에서 날짜·시간이 어긋나고, 수정 저장할 때마다 누적될 수 있음 | `mappers/transactions.ts` (`mappers/events.ts` 주석과 비교) | 3.1 |
 | S2 | 거래 빠른·상세 입력의 날짜가 UTC 날짜(KST 00~09시면 전날) | `TxnModal.tsx` | 3.1 |
 | S3 | 모바일 일정 추가가 `ev-…` id를 uuid 컬럼에 보냄 → insert 실패 예상 | `AddEventSheet.tsx`, `mappers/events.ts` | 4 |
-| S4 | 구독 결제일이 이번 달에 없는 날이면 존재하지 않는 날짜가 됨 | `mappers/subscriptions.ts` | 3.8 |
+| S4 | 월말과 윤일 결제일 보존 확인 | `mappers/subscriptions.ts`, 0014 | 3.8 |
 | S5 | 체크리스트·핀 `position`이 항상 0이라 순서가 불안정 | `mappers/checklist.ts`, `StickyNotes.tsx` `addPin` | 3.4, 3.6 |
 | S6 | 새 메모의 임시 id와 DB uuid가 달라 다른 메모가 열림 | `MemoPage.tsx` | 3.7 |
 | S7 | 서버 blob이 비었거나 조회가 실패하면 로컬 환경설정(이전 사용자 것일 수 있음)이 서버로 push됨 | `src/data/preferences.ts`, `src/data/source/preferences-remote.ts` | 5.3 |
@@ -401,10 +401,10 @@ curl -i -X PATCH "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/profiles?id=eq.<B_UID>" \
 | 거래 결제수단 | 결제수단이 `account_id`로 연결되지 않음. 모달 select와 모바일 시트 선택 모두 저장 안 됨 | `supabase.ts` transactions `upsert`가 `accountId`를 넘기지 않음 | 이전 문서 B3 |
 | 거래 수정 | 수정 모달의 날짜·시간 입력이 저장되지 않음 | `TxnModal.tsx` (uncontrolled) | 코드 |
 | 체크리스트 시간 | `due_at`을 쓰지 않아 live에서 시간 라벨이 빔 | `mappers/checklist.ts` 주석 "별도 시간 picker로 처리 예정" | 이전 문서 B5 · 코드 주석 |
-| 구독 다음 결제일 | `next_billing_at`을 항상 '이번 달 결제일'로 계산(연간 포함). 수정 경로가 없어서 지금은 추가할 때만 영향 | `mappers/subscriptions.ts` | 이전 문서 B2 |
+| 구독 다음 결제일 | 월간은 유효한 다음 날짜로 이동한다. 연간 선택일 보존에는 0014가 필요하다. | `mappers/subscriptions.ts` | 이전 문서 B2 |
 | 구독 주기 | DB의 `weekly`가 도메인에서 '월'로 매핑됨 | `mappers/subscriptions.ts` | 이전 문서 B6 |
 | 도메인 id 타입 | 저장 후 다시 로그인해도 같은 UUID로 수정·삭제되는지 확인 | `mappers/{memos,sticky-notes,checklist}.ts` | 모의 테스트 통과 |
-| 구독 수정·삭제 | 수정 모달의 저장·삭제가 모달 닫기뿐. 매퍼가 `active` boolean만 쓰므로 '해지' 상태를 표현할 수 없음 | `SubsPage.tsx` `SubEditModal`, `mappers/subscriptions.ts` | 이전 문서(구독 add/edit 미연결) |
+| 구독 수정·삭제 | 편집 후 재조회와 삭제 취소·확정을 검증한다. | `tests/persistence.test.ts` | 3.8 |
 | 구독 사용량 | 정적 시드 | `src/data/subscriptions.ts` "Static-for-now; supabase swap point" | 코드 주석 |
 | 메모 폴더·휴지통 | 기존 메모의 폴더를 옮길 UI가 없음. 휴지통 폴더는 항상 빈 목록이고 삭제는 영구 삭제 | `MemoPage.tsx`, `src/data/memos.ts` | 이전 문서의 미결 질문 |
 | 거래내역 상세 | 삭제 버튼 미연결. 영수증 첨부는 `console.log`, OCR은 mock | `TxnsPage.tsx`, `ReceiptUploadModal.tsx` | stub |
@@ -428,7 +428,7 @@ curl -i -X PATCH "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/profiles?id=eq.<B_UID>" \
   | ID | 당시 내용 | 2026-12-14 소스 기준 |
   | --- | --- | --- |
   | B1 | (갭 표에는 없고 초판 2.5절 제목에 "B1 fix 검증"으로만 등장) daily_logs 같은 날짜 중복 행 방지 | `onConflict: 'user_id,date'`가 있음 — §3.5에서 검증 |
-  | B2 | subscriptions `toRow`가 부분 업데이트 때 `next_billing_at`을 오늘로 덮어씀(호출자 없음) | 남음. 지금은 '이번 달 결제일'로 계산하고, 수정 호출자는 여전히 없음 |
+  | B2 | 구독 수정 시 선택일 보존 | 월간과 연간 다음 결제일 계산을 검증한다. 기존에 28일로 저장된 윤일은 추정하지 않는다. |
   | B3 | transactions `pay` → `account_id` 변환 없음 | 남음 |
   | B4 | calendar_events의 place/cat/alarm/repeat 컬럼 부재 또는 매퍼 누락 | 코드상 해소: `0010` 컬럼 + events 매퍼 + 모달 controlled 전환. DB 적용 여부는 확인 불가 |
   | B5 | 체크리스트 새 항목의 시간 라벨이 사라짐 | 남음 |

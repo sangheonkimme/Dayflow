@@ -146,7 +146,7 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 
 ## 도메인 ↔ DB 스키마
 
-- **`supabase/migrations/*.sql`** — 스키마 변경은 새 파일로 추가(현재 0003~0013). 원격 적용은 수동(Supabase CLI 또는 SQL Editor).
+- **`supabase/migrations/*.sql`** — 스키마 변경은 새 파일로 추가(현재 0003~0014). 원격 적용은 수동(Supabase CLI 또는 SQL Editor).
 - `src/data/source/db.types.ts` 는 0009·0011·0012 의 컬럼/테이블이 빠져 있다. 스키마를 건드릴 때 `supabase gen types` 로 다시 만든다.
 - `docs/schema-alignment.md` — 도메인 타입 vs 컬럼 매핑.
 - `docs/supabase-plan.md` — 테이블 DDL, RLS, 트리거.

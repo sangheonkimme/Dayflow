@@ -229,12 +229,23 @@ export async function createSupabaseSource(
       );
       assertActive();
       const row = SubMap.toRow(input, { userId, categoryId });
-      const { data, error } = await client
+      const save = (values: TablesInsert<"subscriptions">) => client
         .from("subscriptions")
-        .upsert(row)
+        .upsert(values)
         .select("*, categories(name, color)")
         .single();
+      let result = await save(row);
       assertActive();
+      // 0014 적용 전에는 날짜가 바뀌지 않는 행만 구 스키마로 저장할 수 있다.
+      // 컬럼 조회 단계에서 거절된 경우에만 재요청해 중복 생성을 방지한다.
+      if (result.error?.code === "PGRST204" && result.error.message.includes("billing_day") &&
+          (row.billing_day == null || row.billing_day === Number(row.next_billing_at.slice(-2)))) {
+        const legacy = { ...row };
+        delete legacy.billing_day;
+        result = await save(legacy);
+        assertActive();
+      }
+      const { data, error } = result;
       if (error) throw error;
       const item = SubMap.toDomain(data);
       subStore.upsert(item);

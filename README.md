@@ -97,6 +97,12 @@ LEMONSQUEEZY_VARIANT_ID_YEARLY=
 - **PII**: `sendDefaultPii: false`. 로그인 사용자 `id`/`email` 만 명시적으로 컨텍스트에 부착.
 - **environment 태그**: Vercel `VERCEL_ENV`(preview/production) 우선, 로컬은 `NODE_ENV`.
 
+### 연간 구독 결제일 보존
+
+배포 전에 [0014](supabase/migrations/0014_subscription_billing_day.sql)를 적용하고 DB 타입을 다시 생성한다. 개인 구독 목록의 `billing_day`에 사용자가 선택한 일을 기록한다. 서비스 이용료 결제에는 영향을 주지 않는다.
+
+연간 2월 29일 결제는 평년에 28일로 계산하고 윤년에 29일로 돌아간다. 기존 28일 기록은 원래 선택일을 알 수 없어 그대로 둔다. 0014 적용 전에는 선택일이 달라질 수 있는 저장을 차단한다.
+
 ### 플랜 컬럼 마이그레이션 적용 (P6)
 
 `supabase/migrations/0011_profiles_plan.sql` 은 `profiles` 에 `plan`(free|pro) + `plan_updated_at` 을 추가한다.

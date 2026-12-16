@@ -14,7 +14,7 @@ type Row = { id: string; user_id: string } & Record<string, unknown>;
 
 const createdAt = "2026-11-29T15:00:00.000Z";
 
-function createPersistenceFixture(pageSize = 1000, beforeResponse?: (table: string) => Promise<void>) {
+function createPersistenceFixture(pageSize = 1000, beforeResponse?: (table: string) => Promise<void>, legacyBilling = false) {
   const requests: string[] = [];
   let failOffset: number | undefined;
   const tables: Record<string, Row[]> = {};
@@ -67,6 +67,9 @@ function createPersistenceFixture(pageSize = 1000, beforeResponse?: (table: stri
             const body = (await request.json()) as Omit<Row, "id"> & { id?: string };
             assert.equal(body.user_id, sessionUser);
             assert.equal(request.headers.get("accept"), "application/vnd.pgrst.object+json");
+            if (legacyBilling && table === "subscriptions" && "billing_day" in body) {
+              return Response.json({ code: "PGRST204", message: "Missing column billing_day" }, { status: 400 });
+            }
             if (table === "categories" && rows.some((row) => row.user_id === sessionUser &&
                 row.kind === body.kind && row.name === body.name)) {
               return Response.json({ code: "23505", message: "duplicate category" }, { status: 409 });
@@ -407,4 +410,14 @@ test("분류 조회가 끝나기 전에 거래와 메모를 병렬로 요청한�
   release();
   await ready;
   assert.ok(concurrent);
+});
+
+test("이전 구독 스키마에서는 결제일을 잃지 않는 행만 저장한다", async () => {
+  const { signIn, tables } = createPersistenceFixture(1000, undefined, true);
+  const { subscriptions } = await signIn(randomUUID());
+  const sub = { name: "연 구독", price: 9000, cycle: "년", status: "active" } as const;
+  const saved = await subscriptions.upsert({ ...sub, next: "03.25", day: 25 });
+  assert.equal(saved.next, "03.25");
+  await assert.rejects(subscriptions.upsert({ ...sub, next: "04.31", day: 31 }), { code: "PGRST204" });
+  assert.equal(tables.subscriptions.length, 1);
 });

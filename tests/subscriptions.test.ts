@@ -5,7 +5,7 @@ import {
   formatBillingRule,
   nextBillingDate,
 } from "@/data/subscriptions";
-import { toNextBillingAt } from "@/data/source/mappers/subscriptions";
+import { toDomain, toNextBillingAt, toRow } from "@/data/source/mappers/subscriptions";
 import { toLocalYmd } from "@/lib/date";
 
 test("monthly billing includes today and skips months without the selected day", () => {
@@ -57,4 +57,20 @@ test("an incomplete or invalid billing rule does not produce a date", () => {
   assert.equal(daysUntilBilling({ cycle: "년", next: "13.15" }, today), null);
   assert.equal(daysUntilBilling({ cycle: "년", next: "12.00" }, today), null);
   assert.equal(nextBillingDate({ cycle: "월", day: 15 }, new Date(NaN)), null);
+});
+
+test("평년 결제일을 저장한 뒤에도 선택한 2월 29일로 윤년 결제일을 계산한다", () => {
+  const input = { name: "연간", cycle: "년", next: "02.29", day: 29 } as const;
+  const row = toRow(input, { userId: "user" }, new Date(2027, 0, 1));
+  assert.equal(row.next_billing_at, "2027-02-28");
+  assert.equal(row.billing_day, 29);
+  const saved = {
+    id: "test", active: true, created_at: "2027-01-01", category_id: null, account_id: null,
+    billing_day: null, ...row,
+  };
+  const restored = toDomain(saved);
+  assert.equal(restored.next, "02.29");
+  assert.equal(toNextBillingAt(restored, new Date(2027, 2, 1)), "2028-02-29");
+  assert.equal(toDomain({ ...saved, billing_day: null }).next, "02.28");
+  assert.equal(toRow({ ...restored, cycle: "월" }, { userId: "user" }).billing_day, null);
 });

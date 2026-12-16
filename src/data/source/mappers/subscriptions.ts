@@ -28,17 +28,18 @@ export function toDomain(row: SubJoinedRow): Subscription {
   const status: SubStatus = row.active ? "active" : "paused";
   const cycle = cycleToDomain[row.cycle] ?? "월";
   const billing = parseYmd(row.next_billing_at);
+  const day = cycle === "년" ? row.billing_day ?? billing?.day : billing?.day;
   return {
     id: row.id,
     name: row.name,
     cat: row.categories?.name ?? "기타",
     price: row.amount,
     cycle,
-    day: billing?.day,
+    day,
     // 연 결제만 결제 월이 의미가 있다 — "MM.DD". 월 결제는 day 만 쓴다.
     next:
-      cycle === "년" && billing
-        ? `${pad2(billing.month)}.${pad2(billing.day)}`
+      cycle === "년" && billing && day
+        ? `${pad2(billing.month)}.${pad2(day)}`
         : undefined,
     status,
     color: row.categories?.color ?? undefined, // selector에서 한 번 더 derive
@@ -54,14 +55,17 @@ export interface SubToRowContext {
 export function toRow(
   input: Partial<Subscription>,
   ctx: SubToRowContext,
+  today = new Date(),
 ): Insert {
+  const rule = billingRule({ ...input, cycle: input.cycle ?? "월" });
   return {
     id: typeof input.id === "string" ? input.id : undefined,
     user_id: ctx.userId,
     name: input.name ?? "",
     amount: input.price ?? 0,
     cycle: cycleToRow[input.cycle ?? "월"],
-    next_billing_at: toNextBillingAt(input),
+    billing_day: input.cycle === "년" ? rule.day ?? null : null,
+    next_billing_at: toNextBillingAt(input, today),
     category_id: ctx.categoryId ?? null,
     active: (input.status ?? "active") === "active",
   };

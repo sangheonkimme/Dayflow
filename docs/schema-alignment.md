@@ -155,12 +155,12 @@
 | `name` | `name` | `=` | |
 | `price` | `amount numeric(14,2)` | C | DB 에 부호 CHECK 가 없고(`0004:68`) 매퍼도 부호를 다루지 않는다 |
 | `cycle: "월" \| "년"` | `cycle: monthly/yearly/weekly` | C | weekly 는 `"월"` 로 읽힌다. 그대로 다시 저장하면 monthly 가 된다 |
-| `day?` (1~31) | `next_billing_at date` | C | 읽기: 문자열 `slice(8,10)`. 쓰기: 저장 시점의 `올해-이번달-day`(§6-3) |
+| `day?` (1~31) | `billing_day smallint`, `next_billing_at date` | C | 연간은 선택일을 별도로 저장한다. 월간 및 기존 NULL 행은 다음 결제일에서 일을 읽는다. |
 | `status` | `active boolean` | C | active ↔ true |
 | `cat` | `category_id` → `categories.name` | C | 쓰기: `resolveCategoryId(name, "subscription")`. 읽기: join 이름, 없으면 `"기타"`. |
 | `color?` | join `categories.color` | 미저장 | 쓰지 않는다. lazy 생성된 카테고리는 color 가 null → `subscriptionColor` 가 `SUBS_CATEGORIES`(`src/lib/categories.ts`) → `"var(--ink-soft)"` 순으로 대신 정한다 |
 | `initial?` | — | B | `subscriptionInitial`: name 첫 글자를 대문자로. AddSubSheet 가 보내는 값은 버려진다 |
-| `next?` | — | B | 매퍼가 채우지 않는다. `formatNextBilling` 이 `day` 와 현재 월로 `"MM.DD"` 를 만든다 |
+| `next?` | `next_billing_at`, `billing_day` | C | 연간만 다음 결제 월과 선택일을 합쳐 `MM.DD`로 복원한다. |
 | `started?` | `created_at` | B | 매퍼가 `created_at.slice(0,7)` → `"YYYY.MM"`. `formatStarted` 는 그 값을 그대로 쓴다 |
 | — | `account_id` | 미매핑 | toRow 에 없어서 기존 값이 유지된다. 이 컬럼을 쓰는 코드는 없다 |
 
@@ -258,7 +258,7 @@
 | `notes` | `created_at` |
 | `sticky_notes` | `position`, `created_at` |
 | `checklist_items` | `due_at`(time 으로 읽기만), `date`, `position`, `created_at` |
-| `subscriptions` | `account_id`, `next_billing_at`(day 로 읽음), `created_at`(started 로 읽음) |
+| `subscriptions` | `account_id`, `next_billing_at`과 `billing_day`(결제 규칙), `created_at`(started로 읽음) |
 | `daily_logs` | `id`, `created_at` |
 | `pinned_info` | `created_at` |
 | `profiles` | `display_name`, `avatar_url`, `theme`, `timezone`, `created_at`, `updated_at` |
@@ -279,7 +279,7 @@
 | `accounts` | `0004` | — | 반영 |
 | `categories` | `0004` | — | 반영 |
 | `transactions` | `0004` | `0005` description | 반영 |
-| `subscriptions` | `0004` | — | 반영 |
+| `subscriptions` | `0004`, `0014` | `billing_day` 추가 | 원격 적용 확인 필요 |
 | `calendar_events` | `0004` | `0010` cat·place·alarm | 반영(커밋 2400889 에서 0010 과 함께 추가) |
 | `webhook_events` | `0012` | — | 반영 |
 
@@ -293,7 +293,7 @@
 |---|---|---|
 | 1 | transactions 는 로컬→UTC 로 쓰고, 읽을 때는 응답 문자열을 자르기만 한다. 응답 오프셋이 `+00:00` 이면 KST 에서 날짜·시간이 9시간 밀린다. 예: 2026-05-07 에 시간 없이 저장한 거래는 2026-05-06 15:00 으로 읽힌다. events 매퍼는 같은 문제를 로컬 변환으로 고쳤다(2400889) | `mappers/transactions.ts:19-21,48-50`, `mappers/events.ts:13-14` |
 | 2 | 모바일 `AddEventSheet` 가 `id: "ev-<timestamp>"` 로 upsert 하고, 매퍼는 string id 를 그대로 보낸다. uuid 형식이 아니므로 live 모드에서 DB 가 거부한다 | `src/screens/mobile/sheets/AddEventSheet.tsx:63`, `mappers/events.ts:48` |
-| 3 | `next_billing_at` 을 늘 "올해-이번 달-day" 로 저장한다. 다음 결제일로 넘기지 않는다. day 가 그 달에 없는 날(예: 2월의 29~31, 30일까지인 달의 31)이면 toRow 가 만든 문자열(예: `2026-02-31`)을 `date not null` 컬럼이 거부해서 upsert 가 에러를 내고 repo 가 throw 한다. 곧 구독 저장 자체가 실패한다. AddSubSheet 는 1~31 을 고를 수 있다 | `mappers/subscriptions.ts:52-55`, `0004:70`, `supabase.ts:179-184`, `AddSubSheet.tsx:377` |
+| 3 | 수정됨. 월간은 선택일이 없는 달을 건너뛰고 연간은 해당 월 말일로 조정한다. 0014 적용 후 연간 선택일을 보존한다. | `mappers/subscriptions.ts`, `tests/subscriptions.test.ts` |
 | 4 | 매퍼가 `word: 0` 을 넣는데, `memoWordCount` 는 word 가 number 면 그 값을 그대로 돌려준다. 그래서 live 메모 편집 헤더의 메타 칩(`memoWordCount`)은 늘 "0자"다. 같은 화면의 하단 통계와 "이 메모 정보" 팝오버는 TipTap `CharacterCount` 기반이라 실제 값을 보여 준다. 새 메모(`MemoPage` `newMemo`)도 `word: 0` 으로 만든다 | `mappers/memos.ts:21`, `src/data/memos.ts:247-250`, `MemoPage.tsx:548,563,748,795` |
 | 5 | `Txn.pay` 를 저장할 방법이 없다. 거래를 저장할 때마다 `account_id` 를 null 로 덮는다 | `mappers/transactions.ts:56`, `supabase.ts:124-133` |
 | 7 | 모바일 체크리스트 토글은 `completedAt` 을 바꾸지 않는다. 그래서 완료해도 completed_at 이 새로 기록되지 않고, 완료를 풀어도 이전 값이 남는다 | `src/screens/mobile/tabs/Home.tsx:65` |
