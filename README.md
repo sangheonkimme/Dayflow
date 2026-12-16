@@ -37,6 +37,7 @@ pnpm dev:demo          # http://localhost:3000/dashboard
 | `pnpm lint` | ESLint (`--max-warnings 0`) |
 | `pnpm test` | Node 내장 테스트 러너로 일반 테스트와 서버 전용 결제 테스트 실행 |
 | `pnpm test:e2e` | 데모 서버와 Chromium을 실행해 PC·모바일·공개 도구 동작 검사 |
+| `pnpm test:production` | 직전 운영 빌드를 3211번 포트에서 시작해 랜딩과 비로그인 리디렉션을 Chromium으로 검사 |
 | `pnpm verify` | typecheck + lint + test + build 일괄 — **커밋 전 게이트** |
 | `pnpm verify:pricing` | 표시가 ↔ LemonSqueezy 실청구액 대조 (읽기 전용, **수동 실행**) |
 
@@ -220,6 +221,17 @@ docs/                 UI 스펙 · 스키마 · 수익화 기획 문서
 | 계산기 금액·이미지 도구 | [WonInput](./src/components/WonInput.tsx), [ImageTools](./src/screens/tools/ImageTools.tsx) | 계산기에는 원 단위 숫자를 넘긴다. 이미지 선택·드롭·붙여넣기는 같은 진입점을 사용한다. |
 
 ## 배포
+
+PR 또는 Actions → Verify → Run workflow에서 운영 빌드와 데모 브라우저 검사를 실행할 수 있다. 운영 빌드 검사는 실제 키 대신 테스트 전용 주소와 공개 키 자리표시자를 사용한다. 로컬에서는 Chromium을 설치한 뒤 아래 명령을 실행한다. 이 빌드는 로그인 전 화면과 리디렉션 검사용이며 배포에 사용하지 않는다.
+
+```sh
+(
+  export NEXT_PUBLIC_SUPABASE_URL=https://dayflow.invalid
+  export NEXT_PUBLIC_SUPABASE_ANON_KEY=public-ci-placeholder
+  export NEXT_PUBLIC_SENTRY_DSN=
+  pnpm build && pnpm test:production
+)
+```
 
 Vercel 에 연결돼 있다 (`framework: nextjs`, region `icn1`). **`main` 푸시가 운영 배포**(https://www.dayflow.cloud), 그 외 브랜치는 Preview 배포다. Preview 주소는 Vercel 로그인이 있어야 열린다.
 Vercel 프로젝트 환경 변수에 `NEXT_PUBLIC_SUPABASE_*` 와 결제 키를 설정해야 한다.

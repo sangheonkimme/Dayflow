@@ -10,6 +10,7 @@
     "start": "NODE_OPTIONS=--max-http-header-size=32768 next start",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx --max-warnings 0",
     "typecheck": "tsc --noEmit",
+    "test:production": "playwright test --config playwright.production.config.ts",
     "test:e2e": "playwright test",
     "test": "node --import tsx --test tests/*.test.ts && node --conditions react-server --import tsx --test tests/server/*.test.ts",
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",

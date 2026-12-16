@@ -1,10 +1,16 @@
 name: Verify
-on: pull_request
+on:
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 
 jobs:
   verify:
+    # Supabase 세션이 없는 방문자의 운영 빌드 진입 경로만 확인한다.
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://dayflow.invalid
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: public-ci-placeholder
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -15,6 +21,8 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:production
 
   browser:
     runs-on: ubuntu-latest
