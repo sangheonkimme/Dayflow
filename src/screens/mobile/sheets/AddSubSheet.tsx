@@ -6,6 +6,7 @@ import {
   billingMonth,
   useSubscriptions,
 } from "@/data/subscriptions";
+import { txnAmountError } from "@/lib/txn-parse";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
 import { SheetFormActions } from "@/screens/mobile/sheets/SheetFormActions";
 import { DELETE_FAILED, SAVE_FAILED, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
@@ -38,7 +39,8 @@ const PRESETS: ReadonlyArray<{ name: string; price: number; cat: string }> = [
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 const digits = (v: string) => v.replace(/[^\d]/g, "").replace(/^0+(?=\d)/, "");
-const withCommas = (v: string) => (v ? Number(v).toLocaleString("ko-KR") : "");
+const withCommas = (v: string) =>
+  !v || txnAmountError(Number(v)) ? v : Number(v).toLocaleString("ko-KR");
 
 export interface AddSubSheetProps {
   open: boolean;
@@ -75,10 +77,11 @@ export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const n = name.trim();
-    const p = Number(price) || 0;
+    const p = Number(price);
+    const invalidPrice = txnAmountError(p);
     setNameError(n ? "" : "서비스 이름을 적어 주세요");
-    setPriceError(p > 0 ? "" : "금액을 적어 주세요");
-    if (!n || p <= 0) return;
+    setPriceError(invalidPrice);
+    if (!n || invalidPrice) return;
     const nameChanged = editing?.name !== n;
     const catChanged = editing?.cat !== cat;
     void run(
