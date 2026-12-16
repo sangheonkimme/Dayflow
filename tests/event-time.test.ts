@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { moveEventEnd } from "@/screens/mobile/sheets/eventTime";
+import { moveEventEnd } from "@/lib/event-time";
 
-test("모바일 일정의 시작을 바꾸면 기존 일정 길이를 유지한다", () => {
+test("PC와 모바일에서 일정의 시작을 바꾸면 기존 일정 길이를 유지한다", () => {
   assert.equal(moveEventEnd("10:15", "11:30", "14:45"), "16:00");
   assert.equal(moveEventEnd("10:15", "11:30", "00:15"), "01:30");
 });

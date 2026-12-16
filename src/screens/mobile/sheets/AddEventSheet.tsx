@@ -7,7 +7,7 @@ import { isValidYmd, toLocalYmd } from "@/lib/date";
 import { CAT_COLOR, eventTimeError, eventFormTimes, fmtDate, fmtTime, parseEvent } from "@/lib/event-parse";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
 import { SheetFormActions } from "@/screens/mobile/sheets/SheetFormActions";
-import { moveEventEnd } from "@/screens/mobile/sheets/eventTime";
+import { moveEventEnd } from "@/lib/event-time";
 import { DELETE_FAILED, SAVE_FAILED, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
 import type { CalendarEvent, EventRepeat } from "@/types";
 import f from "./forms.module.css";

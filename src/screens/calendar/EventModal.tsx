@@ -11,6 +11,7 @@ import {
   type ModalAction,
 } from "@/components/ModalActions";
 import { Button, Chip, Field, Segmented } from "@/components/ui";
+import { moveEventEnd } from "@/lib/event-time";
 import { isValidYmd, toLocalYmd } from "@/lib/date";
 import { EVENT_CATEGORIES, EVENT_COLOR_PALETTE } from "@/lib/categories";
 import { CAT_COLOR, parseEvent, fmtDate, fmtTime, eventTimeError, eventFormTimes } from "@/lib/event-parse";
@@ -126,15 +127,7 @@ function EventForm({
 
   // 시작 시간을 바꾸면 끝 시간도 같은 길이만큼 따라 옮긴다.
   const changeStart = (next: string) => {
-    if (startTime && endTime && next) {
-      const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-      const end = Math.min(23 * 60 + 59, toMin(next) + (toMin(endTime) - toMin(startTime)));
-      if (end > toMin(next)) {
-        setEndTime(
-          `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`,
-        );
-      }
-    }
+    setEndTime(moveEventEnd(startTime, endTime, next));
     setStartTime(next);
   };
 
