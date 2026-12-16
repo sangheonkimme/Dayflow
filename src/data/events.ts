@@ -2,7 +2,6 @@
 // Events — seeds + selectors + hook
 // ============================================================
 
-import { useMemo } from "react";
 import type { CalendarEvent } from "@/types";
 import { getDataSource } from "@/data/source";
 import {
@@ -112,18 +111,6 @@ export const EVENT_SEEDS: CalendarEvent[] = [
 // ─────────────────────────────────────────────
 // Pure selectors
 // ─────────────────────────────────────────────
-export function eventsByDate(
-  events: readonly CalendarEvent[],
-): Map<string, CalendarEvent[]> {
-  const map = new Map<string, CalendarEvent[]>();
-  for (const e of events) {
-    const arr = map.get(e.date);
-    if (arr) arr.push(e);
-    else map.set(e.date, [e]);
-  }
-  return map;
-}
-
 export function upcoming(
   events: readonly CalendarEvent[],
   limit = 5,
@@ -140,30 +127,9 @@ export function upcoming(
     .slice(0, limit);
 }
 
-export function daysWithEventsInMonth(
-  events: readonly CalendarEvent[],
-  year: number,
-  /** 0-indexed month, like Date#getMonth */
-  month: number,
-): Set<number> {
-  const prefix = `${year}-${String(month + 1).padStart(2, "0")}-`;
-  const set = new Set<number>();
-  for (const e of events) {
-    if (!e.date.startsWith(prefix)) continue;
-    const day = parseInt(e.date.slice(8, 10), 10);
-    if (!isNaN(day)) set.add(day);
-  }
-  return set;
-}
-
 // ─────────────────────────────────────────────
 // Hook
 // ─────────────────────────────────────────────
 export function useEvents(): RepositoryQueryView<CalendarEvent> {
   return useRepositoryQuery(getDataSource().events, { optimistic: true });
-}
-
-export function useEventsByDate(date: string): readonly CalendarEvent[] {
-  const { data } = useEvents();
-  return useMemo(() => data.filter((e) => e.date === date), [data, date]);
 }

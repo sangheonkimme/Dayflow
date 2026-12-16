@@ -50,11 +50,6 @@ export function toMonthDot(d: Date): string {
   return `${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}`;
 }
 
-/** YYYY.MM.DD */
-export function toFullDot(d: Date): string {
-  return `${d.getFullYear()}.${toMonthDot(d)}`;
-}
-
 /** M월 D일 */
 export function toKoMonthDay(d: Date): string {
   return `${d.getMonth() + 1}월 ${d.getDate()}일`;

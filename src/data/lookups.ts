@@ -3,7 +3,7 @@
 // ============================================================
 
 import type { Mood } from "@/data/daily-log";
-import type { AccentColor, NotificationPrefs, Tweaks } from "@/types";
+import type { AccentColor, Tweaks } from "@/types";
 
 export interface MoodOption {
   emoji: string;
@@ -20,14 +20,6 @@ export const MOODS: MoodOption[] = [
   { emoji: "😵", label: "혼란", value: "tired" },
   { emoji: "🥲", label: "복잡", value: "sad" },
 ];
-
-/** Convert a 🔥-style emoji to Mood enum (tolerant). */
-export function emojiToMood(emoji: string): Mood {
-  return MOODS.find((m) => m.emoji === emoji)?.value ?? "calm";
-}
-export function moodToEmoji(mood: Mood): string {
-  return MOODS.find((m) => m.value === mood)?.emoji ?? "😌";
-}
 
 /** Pomodoro / GeneralTimer preset minutes. */
 export const TIMER_PRESETS = [1, 5, 10, 15, 25] as const;
@@ -61,20 +53,4 @@ export const TWEAK_DEFAULTS: Tweaks = {
   listDensity: "comfy",
   paperTexture: true,
   haptics: true,
-};
-
-/** 알림 설정 기본값 — 사용자가 건드리기 전엔 blob 에 넣지 않고 이 값으로 표시. */
-export const NOTIFICATION_DEFAULTS: NotificationPrefs = {
-  push: true,
-  daily: true,
-  weekly: true,
-  budget: true,
-  bigSpend: true,
-  subRenew: true,
-  cal30: true,
-  cal1d: false,
-  quietOn: true,
-  quietStart: "22:00",
-  quietEnd: "08:00",
-  sound: "기본",
 };
