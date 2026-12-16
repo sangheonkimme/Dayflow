@@ -66,19 +66,19 @@ app/
 └ (레포 루트) proxy.ts — `/` 와 `/dashboard/*` 만 대상
 ```
 
-### Client UI (`src/screens/`)
+### 화면 구성 (`src/screens/`)
 
-- `landing/LandingPage.tsx`
+- `landing/LandingPage.tsx`는 서버 컴포넌트다. 메뉴는 `LandingNav`, 체험 영역은 `InteractiveDemo`, 로그인·데모 이동은 `LandingRedirect`에서 처리한다.
 - `auth/` — `PcLogin`/`MobileLogin`, `PcSignup`/`MobileSignup`, `PcForgot`/`MobileForgot`(`mode="request" | "reset"`), 공유 `useAuthForms`·`authRoute`·`AuthField`·`SignupForm`·`PasswordStrength`·`AgreeCheck`·`SignupSent`
-- `home/` — `HomePage`, `BudgetHero`, `Upcoming`, `RecentTxns`, `Checklist`, `StickyNotes.tsx`(`DeskBoard` "내 보드" = 스티커·오늘의 한 줄·자주 쓰는 정보를 한 판에. `DailyLogCard`·`PinnedInfoCard` 는 모바일 홈에서도 씀), `MiniCalendar`, `FocusTimer`, `timers/*`
+- `home/` — `HomePage`, `BudgetHero`, `Upcoming`, `RecentTxns`, `Checklist`, `StickyNotes.tsx`의 `DeskBoard`, PC·모바일이 공유하는 `DailyLogCard.tsx`·`PinnedInfoCard.tsx` 및 `BoardPanel.tsx`, `MiniCalendar`, `FocusTimer`, `timers/*`
 - `txns/TxnsPage.tsx` (내역 | 분석 탭) + `ledger/TxnModal.tsx`
 - `calendar/` — `CalendarPage`, `EventModal`
   - 두 모달 모두 "한 줄 입력 + 폼 하나(추가·수정 공용)" 구조. 폼 뼈대는 `src/components/ModalForm.module.css` 공용.
-- `memo/` — `MemoPage`(폴더·목록·에디터 3단), `MemoEditor`(PC·모바일 공용)
+- `memo/` — `MemoPage`(선택·저장), `MemoListPane`(목록), `MemoQuickSearch`(빠른 검색), `memoSearch.ts`(필터와 순위), `MemoEditor`(PC·모바일 공용)
 - `subs/` — `SubsPage`, `SubFormModal`(추가·수정 공용)
 - `settings/` — `SettingsPage` + `sections/*`. 저장 로직이 없는 항목은 `SettingRow` 의 `comingSoon` 으로 "준비중" 표시 + 비활성.
 - `salary/`, `loan/`, `tools/`
-- `mobile/` — `MobileApp`(탭 홈/거래/＋/캘린더/메모), `tabs/*`, `sheets/*`(공용 `Sheet`·`useSheet`·`useSheetAction`), `screens/*`, `shared/*`. 내 메뉴에서 구독·테마·월급일·계산기(PC 화면 재사용)·프로필(계정 삭제 포함)로 들어간다.
+- `mobile/` — `MobileApp`(탭 홈/거래/＋/캘린더/메모), `useMobileNavigation`(경로·방문 기록), `sheets/MobileSheets`(시트 대상과 열림 상태), `tabs/*`, `sheets/*`(공용 `Sheet`·`useSheet`·`useSheetAction`), `screens/*`, `shared/*`. 내 메뉴에서 구독·테마·월급일·계산기(PC 화면 재사용)·프로필(계정 삭제 포함)로 들어간다.
 
 공용: `src/components/ui/`(Button, IconButton, Segmented, Chip, Card, PageHeader, Amount, Badge, Field, EmptyState), `Shell.tsx`(AppFrame/Sidebar/Topbar), `Modal.tsx`, `Icon.tsx`, `SearchOverlay/`.
 

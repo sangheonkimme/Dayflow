@@ -95,7 +95,7 @@
 | `place?` | `place` | A(0010) | |
 | `memo?` | `description` | C | |
 | `alarm?: number \| null` | `alarm integer` | A(0010) + C | `Number()` 결과가 0·NaN·음수면 null |
-| `repeat?` | `recurrence_rule text` | C | `"none"` → null. 나머지는 `"매일"/"매주"/"매월"` 문자열 그대로 저장한다(RRULE 아님). 반복을 펼치는 로직은 셀렉터에 없다 — `eventsByDate` 는 `date` 만 본다 |
+| `repeat?` | `recurrence_rule text` | C | `"none"` → null. 나머지는 `"매일"/"매주"/"매월"` 문자열 그대로 저장한다(RRULE 아님). 달력과 홈은 `src/lib/event-occurrences.ts`의 `expandEvents`로 조회 기간 내 발생일을 계산한다 |
 | — | `created_at` | 미매핑 | |
 
 쓰기 진입점: `app/dashboard/layout.tsx` → `EventModal` (`src/screens/calendar/EventModal.tsx`), 모바일 `AddEventSheet`.

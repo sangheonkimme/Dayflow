@@ -178,10 +178,11 @@ app/                  Next.js App Router (라우트·layout)
 └ page.tsx            랜딩
 proxy.ts              / 와 /dashboard/* 진입 가드 (Next 16 컨벤션, 레포 루트)
 src/
-├ screens/            라우트별 클라이언트 UI (PC 화면 + mobile/ 모바일 셸)
+├ screens/            라우트별 화면 (랜딩 정적 섹션은 서버 컴포넌트)
+├ hooks/              검색·다이얼로그·입력·저장 공용 훅
 ├ components/ui/      공용 UI (Button · Card · PageHeader · Field …)
 ├ server/             플랜 조회와 결제 복귀에서 공유하는 캐시 키
-├ data/               3-tier 데이터 레이어 (Query → Repository → Store → DataSource)
+├ data/               도메인 훅과 저장소 (DataSource → Repository.store → 화면 훅)
 ├ lib/                날짜·금액·인증·결제 helper, supabase 클라이언트
 └ styles/             글로벌 CSS (토큰 · 셸 · 랜딩)
 supabase/migrations/  SQL 마이그레이션 (원격 적용은 수동)
@@ -190,7 +191,7 @@ docs/                 UI 스펙 · 스키마 · 수익화 기획 문서
 
 > 데이터 흐름: `DataSource (mock | supabase) → Repository.store → useXxx() → component`
 
-대시보드는 인증과 클라이언트 저장소 초기화가 끝나면 화면을 표시한다. PC와 모바일 화면은 같은 저장소를 구독한다.
+대시보드는 인증과 클라이언트 저장소 초기화가 끝나면 화면을 표시한다. PC와 모바일 화면은 같은 저장소를 구독한다. `useRepositoryQuery`는 데이터·상태·오류를 하나의 스냅샷으로 읽는다. 목록이 그대로여도 재시도 후 오류가 달라지면 화면이 갱신된다. 항목만 사용하는 메모 집계는 `store.getSnapshot`으로 목록 변경만 구독한다.
 
 ### 화면을 추가할 때 재사용할 코드
 
@@ -198,6 +199,9 @@ docs/                 UI 스펙 · 스키마 · 수익화 기획 문서
 | --- | --- | --- |
 | 버튼·필드·빈 상태 | [components/ui](./src/components/ui) | 기존 크기와 변형을 먼저 확인한다. 아이콘만 있는 버튼에는 접근 가능한 이름을 준다. |
 | 모달·검색 | [Modal](./src/components/Modal.tsx), [useDialog](./src/hooks/useDialog.ts) | Tab 이동과 Esc 닫기, 닫은 뒤 포커스 복귀를 확인한다. |
+| PC·모바일 통합 검색 | [useRecordSearch](./src/hooks/useRecordSearch.ts), [recordSearch](./src/data/recordSearch.ts) | 검색어의 앞뒤 공백을 제거하고 소문자로 넘긴다. 더 보기 개수와 화면별 바로가기는 표시 컴포넌트에서 관리한다. |
+| 내 보드 연속 편집 | [useQueuedPatch](./src/hooks/useQueuedPatch.ts) | 같은 항목에 대한 변경을 순서대로 저장한다. 항목이 바뀌면 ID를 기준으로 컴포넌트를 다시 마운트한다. |
+| 모바일 화면 전환 | [useMobileNavigation](./src/screens/mobile/useMobileNavigation.ts), [MobileSheets](./src/screens/mobile/sheets/MobileSheets.tsx) | 직접 연 링크와 앱 안에서 이동한 뒤의 뒤로가기를 구분한다. 시트는 퇴장 애니메이션이 끝날 때까지 편집 대상을 유지한다. |
 | 저장·삭제 버튼 | [useFormAction](./src/hooks/useFormAction.ts) | 요청 중 중복 제출을 막고 실패 시 입력과 오류를 남긴다. |
 | 메모·스티커 자동저장 | [createSaveQueue](./src/lib/saveQueue.ts) | 레코드마다 큐를 하나씩 둔다. 실패 후 같은 필드의 최신 입력이 우선한다. 화면을 전환할 때는 `flush()`의 성공 여부를 확인한다. |
 | 모바일 입력 하단 버튼 | [SheetFormActions](./src/screens/mobile/sheets/SheetFormActions.tsx) | 저장 중 버튼 상태와 취소 동작을 확인한다. |
