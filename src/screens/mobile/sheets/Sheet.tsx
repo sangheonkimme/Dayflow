@@ -3,7 +3,7 @@ import { useId, type CSSProperties, type ReactNode } from "react";
 import { Icon } from "@/components/Icon";
 import { IconButton } from "@/components/ui";
 import { useSheet } from "@/screens/mobile/sheets/useSheet";
-import { useKeyboardInset } from "@/screens/mobile/shared/useKeyboardInset";
+import { useSheetViewport } from "./useSheetViewport";
 import styles from "./Sheet.module.css";
 
 // ============================================================
@@ -39,14 +39,15 @@ export function Sheet({
   children,
 }: SheetProps) {
   const { sheetRef, gripHandlers, sheetStyle } = useSheet({ open, onClose });
-  const keyboard = useKeyboardInset(open);
+  const { bodyRef, insets } = useSheetViewport(open, sheetRef);
   const titleId = useId();
   const descId = useId();
   const hasFoot = footer != null || (error != null && error !== "");
 
   const style = {
     ...sheetStyle,
-    "--sheet-kb": `${keyboard}px`,
+    "--sheet-inset-bottom": `${insets.bottom}px`,
+    "--sheet-inset-top": `${insets.top}px`,
   } as CSSProperties;
 
   return (
@@ -63,7 +64,7 @@ export function Sheet({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
-        data-keyboard={keyboard > 0 ? "" : undefined}
+        data-keyboard={insets.top + insets.bottom > 0 ? "" : undefined}
         className={[
           styles.sheet,
           size === "full" ? styles.full : "",
@@ -87,7 +88,7 @@ export function Sheet({
             <Icon name="x" size={20} />
           </IconButton>
         </div>
-        <div className={`${styles.body} ${hasFoot ? "" : styles.bodyLast}`}>
+        <div ref={bodyRef} className={`${styles.body} ${hasFoot ? "" : styles.bodyLast}`}>
           {children}
         </div>
         {hasFoot && (
