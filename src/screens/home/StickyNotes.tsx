@@ -240,8 +240,20 @@ function StickyCard({ note, onRemove, onPatch }: StickyCardProps) {
   useLayoutEffect(() => {
     const el = textRef.current;
     if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
+    const fitHeight = () => {
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight}px`;
+    };
+    fitHeight();
+    let width = el.offsetWidth;
+    const observer = new ResizeObserver(() => {
+      const nextWidth = el.offsetWidth;
+      if (width === nextWidth) return;
+      width = nextWidth;
+      fitHeight();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
   }, [text]);
 
   return (
@@ -259,6 +271,7 @@ function StickyCard({ note, onRemove, onPatch }: StickyCardProps) {
             if (!deleting.current && draft.title !== undefined) void save({ title });
           }}
           placeholder="제목"
+          title={title || undefined}
           aria-label="스티커 제목"
         />
         <button

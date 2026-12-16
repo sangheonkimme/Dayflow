@@ -12,6 +12,9 @@
 .deskBoard {
   min-width: 0;
 }
+.deskBoard > :first-child {
+  flex-wrap: wrap;
+}
 
 /* 판 — 점 무늬가 깔린 바닥. 위쪽 여백은 테이프가 삐져나올 자리. */
 .surface {
@@ -47,6 +50,7 @@
 .paperHead {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-2);
   min-height: 36px;
@@ -118,10 +122,10 @@
   margin: 0;
   padding: 0;
   display: grid;
-  /* 최대 3열 — 자리가 되면 3장이 한 줄을 꽉 채우고, 좁아지면 한 장 200px 이상을 지키며 접힌다. */
+  /* 최대 3열. 한 장을 놓기에도 좁아지면 보드 너비에 맞춘다. */
   grid-template-columns: repeat(
     auto-fill,
-    minmax(max(200px, calc((100% - 2 * var(--space-3)) / 3)), 1fr)
+    minmax(min(100%, max(200px, calc((100% - 2 * var(--space-3)) / 3))), 1fr)
   );
   gap: var(--space-4) var(--space-3);
 }
@@ -197,6 +201,9 @@
   font-size: var(--text-md);
   font-weight: var(--weight-bold);
 }
+.stickyTitle:not(:focus) {
+  text-overflow: ellipsis;
+}
 /* 본문은 읽는 글이라 손글씨 대신 본문 글꼴을 쓴다(계정·명령어 같은 내용도 읽혀야 한다).
    높이는 내용에 맞춰 늘어나고(StickyCard 가 계산), 12줄쯤부터 얇은 스크롤이 생긴다. */
 .stickyText {
@@ -256,6 +263,7 @@
 
 .stickyFoot {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-2);
   margin-top: auto;
@@ -264,6 +272,10 @@
   font-weight: var(--weight-medium);
   color: var(--on-highlight);
   opacity: 0.7;
+}
+.stickyFoot > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .emptySlot {
@@ -303,6 +315,10 @@
   grid-template-columns: repeat(6, minmax(0, 56px));
   gap: var(--space-1);
   margin-bottom: var(--space-3);
+}
+.paper .moodPick {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 36px), 1fr));
+  max-width: calc(6 * 56px + 5 * var(--space-1));
 }
 .mood {
   min-width: 0;
