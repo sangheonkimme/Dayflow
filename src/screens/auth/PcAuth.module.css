@@ -14,12 +14,6 @@
   padding: clamp(var(--space-4), 4vw, 48px);
 }
 
-.credentials {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-}
-
 .recoveryBrand {
   flex: 0 0 clamp(280px, 43vw, 440px);
   min-width: 0;

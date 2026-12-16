@@ -41,10 +41,10 @@ export function useAuthScreen() {
   const [tweaks] = usePreferences();
   const dark = !!tweaks.dark;
   useLayoutEffect(() => {
-    if (!hydrated || isMobile) return;
+    if (!hydrated) return;
     document.body.classList.toggle("dark", dark);
     return () => document.body.classList.remove("dark");
-  }, [dark, hydrated, isMobile]);
+  }, [dark, hydrated]);
   const onSwitch = useCallback(
     (view: AuthView) => router.push(authPathWithNext(AUTH_ROUTES[view], authNextFromSearch(window.location.search))),
     [router],

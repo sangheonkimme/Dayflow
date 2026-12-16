@@ -69,7 +69,7 @@ app/
 ### Client UI (`src/screens/`)
 
 - `landing/LandingPage.tsx`
-- `auth/` — `PcLogin`/`MobileLogin`, `PcSignup`/`MobileSignup`, `PcForgot`/`MobileForgot`(`mode="request" | "reset"`), 공유 `useAuthForms`·`authRoute`·`Field`·`Btn`·`PasswordStrength`·`AgreeCheck`·`SignupSent`
+- `auth/` — `PcLogin`/`MobileLogin`, `PcSignup`/`MobileSignup`, `PcForgot`/`MobileForgot`(`mode="request" | "reset"`), 공유 `useAuthForms`·`authRoute`·`AuthField`·`SignupForm`·`PasswordStrength`·`AgreeCheck`·`SignupSent`
 - `home/` — `HomePage`, `BudgetHero`, `Upcoming`, `RecentTxns`, `Checklist`, `StickyNotes.tsx`(`DeskBoard` "내 보드" = 스티커·오늘의 한 줄·자주 쓰는 정보를 한 판에. `DailyLogCard`·`PinnedInfoCard` 는 모바일 홈에서도 씀), `MiniCalendar`, `FocusTimer`, `timers/*`
 - `txns/TxnsPage.tsx` (내역 | 분석 탭) + `ledger/TxnModal.tsx`
 - `calendar/` — `CalendarPage`, `EventModal`

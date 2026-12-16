@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { BrandMark } from "@/screens/auth/BrandMark";
-import { Btn } from "@/screens/auth/Btn";
-import { PCField } from "@/screens/auth/PcField";
+import { Button } from "@/components/ui";
+import { AuthField } from "@/screens/auth/AuthField";
 import { EyeIcon } from "@/screens/auth/EyeIcon";
 import { PasswordStrength } from "@/screens/auth/PasswordStrength";
 import { AUTH_TEXT, type AuthText } from "@/screens/auth/authText";
@@ -41,7 +41,7 @@ const titleStyle = {
 } as const;
 
 // ─────────── 1·2단계: 재설정 메일 요청 ───────────
-function PcRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProps) {
+function PcRequest({ lang = "ko", onSwitch }: ForgotScreenProps) {
   const t = AUTH_TEXT[lang];
   const req = usePasswordResetRequest();
   const callbackError = useCallbackError();
@@ -70,7 +70,7 @@ function PcRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProps) {
             {t.fpSub}
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <PCField
+            <AuthField
               label={t.email}
               type="email"
               name="email"
@@ -86,9 +86,9 @@ function PcRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProps) {
               autoFocus
             />
             {errorMsg && <ErrorText>{errorMsg}</ErrorText>}
-            <Btn kind="primary" dark={dark} disabled={!req.canSend} onClick={req.send}>
+            <Button block variant="primary" disabled={!req.canSend} onClick={req.send}>
               {req.sending ? t.fpSending : `${t.fpSend} →`}
-            </Btn>
+            </Button>
           </div>
         </>
       ) : (
@@ -122,10 +122,8 @@ function PcRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProps) {
           {req.error && <ErrorText>{req.error}</ErrorText>}
           {req.notice && <NoticeText>{req.notice}</NoticeText>}
           <div style={{ display: "flex", gap: 12, marginTop: 8 }}>
-            <Btn
-              kind="ghost"
-              dark={dark}
-              full={false}
+            <Button
+              variant="secondary"
               onClick={req.resend}
               disabled={req.sending || req.resendRemaining > 0}
             >
@@ -134,10 +132,10 @@ function PcRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProps) {
                 : req.resendRemaining > 0
                   ? t.resendIn(req.resendRemaining)
                   : t.fpResend}
-            </Btn>
-            <Btn kind="ghost" dark={dark} full={false} onClick={req.changeEmail} disabled={req.sending}>
+            </Button>
+            <Button variant="secondary" onClick={req.changeEmail} disabled={req.sending}>
               {t.fpChangeEmail}
-            </Btn>
+            </Button>
           </div>
 
           <TipBox>{t.fpCheckSpam}</TipBox>
@@ -173,9 +171,9 @@ function PcReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmail = 
           <p style={{ fontSize: 14, color: mute, margin: "0 0 28px", lineHeight: 1.5 }}>
             {t.fpInvalidSub}
           </p>
-          <Btn kind="primary" dark={dark} onClick={() => onSwitch?.("forgot")}>
+          <Button block variant="primary" onClick={() => onSwitch?.("forgot")}>
             {t.fpRequestAgain} →
-          </Btn>
+          </Button>
         </>
       )}
 
@@ -197,7 +195,7 @@ function PcReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmail = 
               hidden
             />
             <div>
-              <PCField
+              <AuthField
                 label={t.fpNewPwd}
                 type={showPwd ? "text" : "password"}
                 name="new-password"
@@ -220,7 +218,7 @@ function PcReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmail = 
               />
               <PasswordStrength pwd={f.pwd} dark={dark} t={t} />
             </div>
-            <PCField
+            <AuthField
               label={t.fpNewPwd2}
               type={showPwd ? "text" : "password"}
               name="confirm-password"
@@ -232,9 +230,9 @@ function PcReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmail = 
               error={f.mismatch ? t.fpEmailNotMatch : null}
             />
             {f.error && <ErrorText>{f.error}</ErrorText>}
-            <Btn kind="primary" dark={dark} disabled={!f.canSubmit} onClick={f.submit}>
+            <Button block variant="primary" disabled={!f.canSubmit} onClick={f.submit}>
               {f.saving ? t.fpResetting : t.fpReset}
-            </Btn>
+            </Button>
           </div>
         </>
       )}
@@ -272,9 +270,9 @@ function PcReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmail = 
             {t.fpResetDoneSub}
           </p>
           <div style={{ maxWidth: 320, margin: "0 auto" }}>
-            <Btn kind="primary" dark={dark} onClick={onDone}>
+            <Button block variant="primary" onClick={onDone}>
               {t.fpGoDashboard} →
-            </Btn>
+            </Button>
           </div>
         </div>
       )}

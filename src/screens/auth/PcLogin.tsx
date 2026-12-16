@@ -2,8 +2,8 @@ import { useState, type KeyboardEvent } from "react";
 import { AUTH_TEXT } from "@/screens/auth/authText";
 import { GoogleIcon } from "@/screens/auth/GoogleIcon";
 import { EyeIcon } from "@/screens/auth/EyeIcon";
-import { PCField } from "@/screens/auth/PcField";
-import { Btn } from "@/screens/auth/Btn";
+import { AuthField } from "@/screens/auth/AuthField";
+import { Button } from "@/components/ui";
 import { BrandPanel } from "@/screens/auth/PcBrandPanel";
 import type { AuthScreenProps } from "@/screens/auth/authRoute";
 import {
@@ -85,15 +85,14 @@ export const PCLogin = ({
             </p>
           </div>
 
-          <Btn
-            kind="google"
-            dark={dark}
-            size="large"
+          <Button block
+            variant="secondary"
+            size="lg"
             disabled={busy}
             onClick={google.start}
           >
             <GoogleIcon /> {google.pending ? t.googleRedirecting : t.google}
-          </Btn>
+          </Button>
 
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <div
@@ -128,7 +127,7 @@ export const PCLogin = ({
           </div>
 
           <div aria-busy={busy} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <PCField
+            <AuthField
               label={t.email}
               type="email"
               name="email"
@@ -142,7 +141,7 @@ export const PCLogin = ({
               error={emailTouched && form.email.trim() && !isEmail(form.email) ? t.emailInvalid : undefined}
               disabled={busy}
             />
-            <PCField
+            <AuthField
               label={t.password}
               type={showPwd ? "text" : "password"}
               name="password"
@@ -261,15 +260,14 @@ export const PCLogin = ({
               {form.notice}
             </div>
           )}
-          <Btn
-            kind="primary"
-            dark={dark}
-            size="large"
+          <Button block
+            variant="primary"
+            size="lg"
             onClick={form.submit}
             disabled={!form.canSubmit || busy}
           >
             {form.submitting ? t.signingIn : `${t.signin} →`}
-          </Btn>
+          </Button>
 
           <div style={{ textAlign: "center", paddingTop: 8 }}>
             <span style={{ fontSize: 14, color: mute }}>
