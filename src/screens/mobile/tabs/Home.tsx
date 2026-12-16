@@ -208,7 +208,7 @@ export const MobileHome = ({
           <>
             <p className={styles.budgetValue}>
               <span className={styles.marker}>
-                <Amount value={budget.remaining} size="2xl" />
+              <Amount value={budget.remaining} size="2xl" className={styles.budgetAmount} />
               </span>
             </p>
             <div
@@ -241,7 +241,7 @@ export const MobileHome = ({
         ) : (
           <>
             <p className={styles.budgetValue}>
-              <Amount value={budget.expense} size="2xl" />
+              <Amount value={budget.expense} size="2xl" className={styles.budgetAmount} />
             </p>
             <div className={styles.noIncome}>
               <p className={styles.empty}>
