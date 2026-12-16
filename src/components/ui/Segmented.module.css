@@ -32,7 +32,8 @@
   font-family: inherit;
   font-weight: var(--weight-medium);
   line-height: var(--leading-snug);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-align: center;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition:
@@ -68,17 +69,17 @@
 
 /* ---- 크기 ---- */
 .lg .item {
-  height: 44px;
+  min-height: 44px;
   padding: 0 var(--space-4);
   font-size: var(--text-base);
 }
 .md .item {
-  height: 38px;
+  min-height: 38px;
   padding: 0 var(--space-4);
   font-size: var(--text-base);
 }
 .sm .item {
-  height: 30px;
+  min-height: 30px;
   padding: 0 var(--space-3);
   font-size: var(--text-sm);
 }
