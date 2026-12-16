@@ -1,4 +1,5 @@
 "use client";
+import "@/styles/landing.css";
 import { useState, useEffect, Fragment } from "react";
 import Link from "next/link";
 import { IMAGE_TOOLS_PUBLIC } from "@/lib/feature-flags";

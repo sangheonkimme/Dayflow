@@ -17,13 +17,14 @@ import {
   useMemos,
   useMemoFacets,
   memoExcerpt,
+  memoFolderLabel,
   memoUpdatedLabel,
   memoPlainText,
 } from "@/data/memos";
 import { getDataSource } from "@/data/source";
 import type { MemoDoc } from "@/types";
 import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
-import { MemoEditor, memoFolderLabel } from "./MemoEditor";
+import { MemoEditor } from "./MemoEditor";
 import styles from "./MemoPage.module.css";
 
 // ============================================================

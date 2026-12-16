@@ -1,14 +1,15 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { PageHeader } from "@/components/ui";
-import { CropEditor } from "./CropEditor";
-import { PdfEditor } from "./PdfEditor";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Button, EmptyState, PageHeader } from "@/components/ui";
 import styles from "./ImageTools.module.css";
 
 // ============================================================
 // IMAGE TOOLS — Crop & PDF 진입점 (드롭존 → Editor)
 // 실작동: react-easy-crop (Crop), pdf-lib (PDF). 100% client-side.
 // ============================================================
+
+const CropEditor = lazy(() => import("./CropEditor").then((m) => ({ default: m.CropEditor })));
+const PdfEditor = lazy(() => import("./PdfEditor").then((m) => ({ default: m.PdfEditor })));
 
 // 시안 placeholder. empty state 시각 일러스트로만 사용.
 function SampleImg({
@@ -77,9 +78,21 @@ function ImageToolPage({ pdf }: { pdf: boolean }) {
   }, [files, pick]);
 
   const clear = () => setFiles([]);
-  if (files.length) return pdf
-    ? <PdfEditor initialFiles={files} onClear={clear} />
-    : <CropEditor file={files[0]} onClear={clear} />;
+  if (files.length) {
+    return (
+      <Suspense fallback={
+        <EmptyState
+          role="status"
+          title="편집기를 불러오고 있어요"
+          action={<Button onClick={clear}>선택 취소</Button>}
+        />
+      }>
+        {pdf
+          ? <PdfEditor initialFiles={files} onClear={clear} />
+          : <CropEditor file={files[0]} onClear={clear} />}
+      </Suspense>
+    );
+  }
 
   const tips = pdf
     ? ["여러 이미지를 한꺼번에 끌어다 놓아요", "페이지 순서를 바꿀 수 있어요", "용지 크기를 선택한 후 내보내요"]

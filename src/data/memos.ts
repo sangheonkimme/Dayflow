@@ -310,6 +310,10 @@ export interface MemosView extends RepositoryQueryView<MemoDoc> {
   all: readonly MemoDoc[];
 }
 
+export function memoFolderLabel(id: string): string {
+  return FOLDERS.find((f) => f.id === id)?.label ?? id;
+}
+
 export function useMemos(folder?: string): MemosView {
   const view = useRepositoryQuery(getDataSource().memos);
   const { data: all } = view;
