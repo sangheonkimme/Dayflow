@@ -16,8 +16,7 @@ import { MiniCalendar } from "./MiniCalendar";
 import { FocusTimer } from "./FocusTimer";
 import styles from "./HomePage.module.css";
 
-// docs/redesign-2026-12.md §5.2 — 홈. 위에서부터
-// 상단 줄(Topbar) → 1행 BudgetHero + Upcoming → 2행 (RecentTxns · 스티커) + 오늘 할 일 → 3행 "책상".
+// 홈 카드 배치는 docs/redesign-2026-12.md §5.2 참고.
 
 export interface HomePageProps {
   tweaks: Tweaks;
@@ -73,11 +72,10 @@ export function HomePage({
           />
         </div>
 
-        {/* 왼쪽: 최근 거래 + 내 보드(스티커·오늘의 한 줄·자주 쓰는 정보를 한 판에). 오른쪽: 할 일 + 달력 */}
         <div className={styles.row}>
           <div className={styles.side}>
-            <RecentTxns onEditTxn={onEditTxn} onAdd={onAddTxn} />
             <DeskBoard />
+            <RecentTxns onEditTxn={onEditTxn} onAdd={onAddTxn} />
           </div>
           <div className={styles.side}>
             <Checklist />
