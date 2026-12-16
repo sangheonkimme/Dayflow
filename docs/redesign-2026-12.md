@@ -127,7 +127,7 @@
 2. **1행**: `BudgetHero`(넓게) + `Upcoming`.
    - `BudgetHero`: 남은 예산(= 이번 달 월급 실수령 − 지출, 기존 MoneyFlow 계산 유지), 월급일까지 D-day, 하루 사용 가능 금액, 사용률 막대 + "오늘" 표시(급여 주기 경과율), 분류별 지출 상위 5, 수입/지출/고정비(활성 구독 월 합계) 요약.
    - `Upcoming`: 앞으로 14일의 일정(`useEvents`) + 구독 결제일(`useSubscriptions`) + 다음 월급일을 날짜별로 묶어 최대 6줄.
-3. **2행**: 왼쪽 열에 `RecentTxns`(최근 5건, 실제 `<table>`, 행 클릭 시 수정 모달, "전체 거래" 링크) + `DeskBoard`, 오른쪽 열에 `Checklist`(압축형) + 설정에서 켠 경우 미니 달력.
+3. **2행**: 왼쪽 열에 `DeskBoard` + `RecentTxns`(최근 5건, 실제 `<table>`, 행 클릭 시 수정 모달, "전체 거래" 링크), 오른쪽 열에 `Checklist`(압축형) + 설정에서 켠 경우 미니 달력.
 4. **`DeskBoard` "내 보드"**: 스티커 메모(최대 3장) · 오늘의 한 줄(daily-log) · 자주 쓰는 정보(pinned-info)를 카드 하나 안의 점 무늬 판에 붙여 둔다. 윗줄은 스티커 3장, 아랫줄은 종이 두 장. 따로 떨어진 카드 세 장으로 나누지 않는다(한 판에 모여 있는 밀도가 이 영역의 성격이다). 테이프 장식은 판에 붙은 것에만 쓴다.
    - 자주 쓰는 정보는 한 줄에 정보 하나(제목·구분선 없음). 비워 두고 나가면 지워진다.
    - 오늘의 한 줄은 종이에 바로 적는다(상자 안에 상자를 두지 않는다).
@@ -176,8 +176,8 @@
 
 ## 7. 검증
 
-- 게이트: `corepack pnpm verify` (typecheck + lint + build) 초록.
-- 화면 확인: Supabase env 없이 `next dev` → localStorage `dayflow.auth.mock` 에 임의 사용자 JSON → `/dashboard` 에서 `window.postMessage({type:"__activate_edit_mode"})` 로 Tweaks 를 열고 "데모(시드)" 선택. 라이트·다크, 1440px·390px.
+- 게이트: `corepack pnpm verify` (typecheck + lint + test + build) 초록.
+- 화면 확인: `pnpm dev:demo`로 시드 데이터를 띄우고 `/dashboard`에서 라이트·다크, 1440px·390px 확인.
 
 ## 8. 1단계 구현 결과 — 화면 작업자가 지켜야 할 계약 (2026-12-14)
 

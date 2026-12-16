@@ -8,12 +8,12 @@
 
 - **Next.js 16** (App Router, Turbopack 기본) + **React 19** + **TypeScript**
 - **Supabase** (`@supabase/ssr`) — 인증(Google OAuth/PKCE) + DB(RLS)
-- **TanStack Query** (서버 상태) + **Zustand** (클라 상태/환경설정)
+- **TanStack Query** (플랜 조회) + **Zustand** (클라 상태/환경설정)
 - **Tailwind CSS v3** (preflight off, 글로벌 CSS 와 점진 공존) + CSS Modules
 - **TipTap** (메모 에디터), **react-easy-crop / pdf-lib** (이미지 도구)
 - 배포: **Vercel** (`vercel.json`, region `icn1`)
 
-> Supabase env 미설정 시 mock 모드(in-memory 시드)로 동작하므로, 키 없이도 로컬에서 바로 띄울 수 있다.
+> 키 없이 화면을 확인하려면 `pnpm dev:demo`를 실행한다. 데모에서 입력한 데이터는 새로고침하면 사라진다.
 
 ## 빠른 시작
 
@@ -22,30 +22,49 @@
 ```bash
 corepack enable
 pnpm install
-cp .env.example .env   # 필요 시 Supabase 키 채우기 (비워두면 mock 모드)
-pnpm dev               # http://localhost:3000
+pnpm dev:demo          # http://localhost:3000/dashboard
 ```
 
 ## 스크립트
 
 | 명령 | 설명 |
 | --- | --- |
+| `pnpm dev:demo` | 로그인 없이 시드 데이터로 실행. 로컬 .env 파일은 유지 |
 | `pnpm dev` | 개발 서버 (포트 3000) |
 | `pnpm build` | 프로덕션 빌드 (타입 에러 시 실패) |
 | `pnpm start` | 프로덕션 서버 |
-| `pnpm typecheck` | `tsc --noEmit` |
+| `pnpm typecheck` | `tsc --noEmit`으로 타입과 미사용 지역 변수·매개변수를 검사한다. |
 | `pnpm lint` | ESLint (`--max-warnings 0`) |
-| `pnpm verify` | typecheck + lint + build 일괄 — **커밋 전 게이트** |
+| `pnpm test` | Node 내장 테스트 러너로 일반 테스트와 서버 전용 결제 테스트 실행 |
+| `pnpm test:e2e` | 데모 서버와 Chromium을 실행해 PC·모바일·공개 도구 동작 검사 |
+| `pnpm verify` | typecheck + lint + test + build 일괄 — **커밋 전 게이트** |
 | `pnpm verify:pricing` | 표시가 ↔ LemonSqueezy 실청구액 대조 (읽기 전용, **수동 실행**) |
+
+### 브라우저 회귀 테스트
+
+```bash
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+Playwright가 `127.0.0.1:3210`에 Next 개발 서버를 실행한다. 같은 작업 폴더에서 실행 중인 Next 개발 서버는 먼저 종료한다. 기존 서버를 재사용하지 않으며 테스트 서버 프로세스에서 Supabase와 Sentry 설정을 비운다. 데모 시드와 메모리 저장소를 사용해 실제 로그인과 결제 없이 실행한다. 새로고침하면 시드가 복원된다.
+
+- `pnpm test:e2e --list`로 실행 대상을 확인하고 `pnpm test:e2e e2e/mobile`로 모바일만 실행할 수 있다.
+- PR에서는 `browser` 작업이 `verify`와 독립적으로 실행된다. 실패하면 `playwright-failures`에서 스크린샷과 트레이스를 받아 `pnpm exec playwright show-trace <trace.zip 경로>`로 확인한다.
+- 실계정 저장·권한·결제 검증은 [실환경 체크리스트](./docs/supabase-e2e-checklist.md)에 기록한다.
 
 ## 환경 변수
 
-`.env` 에 Supabase 키를 채우면 실 인증/데이터로 전환된다. 비워두면 mock 모드로 동작.
+실제 연동은 `.env.example`을 `.env`로 복사하고 두 키를 채운 뒤 `pnpm dev`로 실행한다. 기존 `.env`가 있으면 필요한 값만 수정한다. 키 없이 일반 개발 서버를 실행하면 로컬 모의 로그인을 거쳐 빈 임시 저장소를 사용한다. Supabase가 설정된 상태에서 초기화에 실패하면 입력을 차단하고 재시도 화면을 표시한다.
+
+`pnpm verify`의 빌드 단계는 Google Fonts에 접속한다. 오프라인에서도 `pnpm typecheck`, `pnpm lint`, `pnpm test`는 설치된 의존성만으로 실행할 수 있다.
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 ```
+
+비밀번호 재설정에는 서버 전용 `DAYFLOW_PASSWORD_RECOVERY_SECRET`을 설정한다. `openssl rand -hex 32` 등으로 생성한 값을 같은 배포 환경의 인스턴스에 동일하게 넣는다. 비워 두면 기존 `SUPABASE_SERVICE_ROLE_KEY`를 사용한다. 두 값 모두 없으면 복구가 비활성화된다. 로컬과 운영은 별도 키를 사용하고 브라우저에 키를 노출하지 않는다. 이 변경을 배포하기 전에 발송한 PKCE 복구 메일은 다시 요청해야 한다. 복구 화면 진입 후 10분 안에 새 비밀번호를 저장한다.
 
 키 발급: [Supabase 대시보드](https://app.supabase.com) → 프로젝트 → Settings → API
 
@@ -67,6 +86,7 @@ LEMONSQUEEZY_WEBHOOK_SECRET=
 # 결제 처리·시작. service-role 은 webhook 이 plan 갱신에 사용(⚠️ 클라 노출 금지).
 # LEMONSQUEEZY_* 비우면 /api/checkout 은 501(준비 중).
 SUPABASE_SERVICE_ROLE_KEY=
+LEMONSQUEEZY_TEST_MODE=0
 LEMONSQUEEZY_API_KEY=
 LEMONSQUEEZY_STORE_ID=
 LEMONSQUEEZY_VARIANT_ID=
@@ -89,15 +109,23 @@ supabase db push
 # 또는 대시보드 SQL Editor 에 0011_profiles_plan.sql 내용 붙여넣기
 ```
 
-적용 후 `useUserPlan()`(클라) / `fetchUserPlan()`(RSC) 이 실제 값을 읽는다.
+적용 후 클라이언트의 `useUserPlan()`이 실제 플랜을 읽는다.
 
 ### 결제 플로우 (LemonSqueezy)
+
+> [Lemon Squeezy 종료 공지](https://www.lemonsqueezy.com/blog/saying-goodbye-to-lemon-squeezy)에 따르면 신규 상점 가입은 종료됐고 2027년 3월 31일에 결제 처리가 중단된다. 기존 상점은 결제와 구독을 이전할 계획을 세워야 한다.
+
+테스트 결제에는 별도의 Supabase 프로젝트와 테스트 상점 설정을 사용한다. `LEMONSQUEEZY_TEST_MODE=1`로 설정하고 `NEXT_PUBLIC_SITE_URL`에 로컬 또는 미리보기 앱 주소를 넣는다. 운영 기본값은 `0`이다. [체크아웃](https://docs.lemonsqueezy.com/api/checkouts/create-checkout)과 [웹훅](https://docs.lemonsqueezy.com/help/webhooks/example-payloads)의 `test_mode`를 서버 설정과 대조한다. 모드가 다른 이벤트는 플랜을 변경하지 않는다.
+
+월간과 연간은 서로 다른 variant ID를 사용한다. 선택한 주기의 ID가 없거나 두 ID가 같으면 체크아웃을 열지 않는다. 결제 전 `0011`~`0013` 마이그레이션과 웹훅 시크릿, 서비스 역할 키를 확인한다. 웹훅은 설정한 상점과 상품만 처리한다. 기존 구독이 남은 상품의 ID를 바꿀 때는 해당 구독의 이벤트 처리 경로를 먼저 확인한다.
+
+[구독 상태](https://docs.lemonsqueezy.com/api/subscriptions/the-subscription-object)에 따라 해지 후에도 `ends_at`까지 Pro를 유지한다. 만료 시 변경을 받으려면 `subscription_expired`를 포함한 [구독 이벤트](https://docs.lemonsqueezy.com/help/webhooks/event-types)를 연결한다. 청구서 이벤트는 플랜을 변경하지 않는다.
 
 ```
 업그레이드 버튼 → POST /api/checkout (인증 유저, user_id 를 custom_data 에)
   → LemonSqueezy hosted checkout 로 redirect → 결제
   → LS webhook(POST /api/webhooks/lemonsqueezy, 서명검증) → profiles.plan = 'pro'
-  → /dashboard?upgraded=1 복귀 → plan 캐시 무효화 → UI 반영(배지/배너)
+  → /dashboard?upgraded=1 복귀 → Pro 반영 여부 재조회 → UI 반영(배지/배너)
 ```
 
 LemonSqueezy 설정: **Store ID · Variant ID**(Products → Variant), **API Key**(Settings → API),
@@ -130,18 +158,18 @@ pnpm verify:pricing
 
 ```bash
 # 서명 생성 → 요청 (Toss 예시, LemonSqueezy 는 X-Signature + /lemonsqueezy)
-BODY='{"eventType":"PAYMENT.DONE","data":{"metadata":{"user_id":"<UUID>"}}}'
+BODY='{"eventType":"PAYMENT.DONE","createdAt":"2026-12-15T01:00:00Z","data":{"metadata":{"user_id":"<UUID>"}}}'
 SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$TOSS_WEBHOOK_SECRET" | awk '{print $2}')
 curl -i -X POST http://localhost:3000/api/webhooks/toss \
   -H "Content-Type: application/json" -H "Toss-Signature: $SIG" -d "$BODY"
 # → 200 {"received":true}.  서명 불일치 401 · JSON 파싱 실패 400 · 시크릿 미설정 503.
-# user_id 없거나 service-role 미설정이면 200 ack + 서버 로그 경고(plan 미변경).
+# user_id 누락은 200, 서비스 키 또는 중복 확인 저장소 미설정은 503. 모두 플랜은 유지된다.
 ```
 
 ## 폴더 구조
 
 ```
-app/                  Next.js App Router (라우트·layout·RSC prefetch)
+app/                  Next.js App Router (라우트·layout)
 ├ (auth)/             login / signup / forgot / reset-password
 ├ auth/callback/      Supabase 콜백 (Google OAuth · 가입 확인 · 비밀번호 재설정)
 ├ api/                checkout · webhooks(lemonsqueezy, toss)
@@ -152,7 +180,7 @@ proxy.ts              / 와 /dashboard/* 진입 가드 (Next 16 컨벤션, 레�
 src/
 ├ screens/            라우트별 클라이언트 UI (PC 화면 + mobile/ 모바일 셸)
 ├ components/ui/      공용 UI (Button · Card · PageHeader · Field …)
-├ server/             RSC fetcher · 세션 헬퍼 · prefetch
+├ server/             플랜 조회와 결제 복귀에서 공유하는 캐시 키
 ├ data/               3-tier 데이터 레이어 (Query → Repository → Store → DataSource)
 ├ lib/                날짜·금액·인증·결제 helper, supabase 클라이언트
 └ styles/             글로벌 CSS (토큰 · 셸 · 랜딩)
@@ -160,7 +188,26 @@ supabase/migrations/  SQL 마이그레이션 (원격 적용은 수동)
 docs/                 UI 스펙 · 스키마 · 수익화 기획 문서
 ```
 
-> 데이터 흐름: `component → useXxx() (TanStack Query) → Repository → Store → DataSource (mock | supabase)`
+> 데이터 흐름: `DataSource (mock | supabase) → Repository.store → useXxx() → component`
+
+대시보드는 인증과 클라이언트 저장소 초기화가 끝나면 화면을 표시한다. PC와 모바일 화면은 같은 저장소를 구독한다.
+
+### 화면을 추가할 때 재사용할 코드
+
+| 작업 | 시작 위치 | 확인할 동작 |
+| --- | --- | --- |
+| 버튼·필드·빈 상태 | [components/ui](./src/components/ui) | 기존 크기와 변형을 먼저 확인한다. 아이콘만 있는 버튼에는 접근 가능한 이름을 준다. |
+| 모달·검색 | [Modal](./src/components/Modal.tsx), [useDialog](./src/hooks/useDialog.ts) | Tab 이동과 Esc 닫기, 닫은 뒤 포커스 복귀를 확인한다. |
+| 저장·삭제 버튼 | [useFormAction](./src/hooks/useFormAction.ts) | 요청 중 중복 제출을 막고 실패 시 입력과 오류를 남긴다. |
+| 메모·스티커 자동저장 | [createSaveQueue](./src/lib/saveQueue.ts) | 레코드마다 큐를 하나씩 둔다. 실패 후 같은 필드의 최신 입력이 우선한다. 화면을 전환할 때는 `flush()`의 성공 여부를 확인한다. |
+| 모바일 입력 하단 버튼 | [SheetFormActions](./src/screens/mobile/sheets/SheetFormActions.tsx) | 저장 중 버튼 상태와 취소 동작을 확인한다. |
+| 구독 결제일 | [subscription-billing](./src/lib/subscription-billing.ts) | 월 결제일이 없는 달은 건너뛴다. 연 결제일이 없는 해에는 해당 월 말일을 쓴다. |
+| 파일 내보내기 | [exportData](./src/lib/exportData.ts), [download](./src/lib/download.ts) | 월별 거래와 설정 화면의 CSV 열 순서는 다르다. 텍스트 처리와 다운로드는 공용 함수를 쓴다. |
+| 기록 저장·삭제 | [repositoryActions](./src/data/repositoryActions.ts) | 서버 응답을 저장소에 반영한다. 같은 ID는 순서대로 처리하며, 실패하면 해당 행만 복원한다. |
+| 전체 기록 조회 | [readAll](./src/data/source/read-all.ts) | 조회 시 `count: "exact"`를 요청하고 마지막 정렬 기준으로 `id`를 추가한다. 서버의 페이지 제한보다 기록이 많을 때도 합계와 내보내기가 일치해야 한다. |
+| 레코드 ID | [RecordId](./src/types.ts) | 숫자 시드와 문자열 UUID를 모두 지원한다. ID를 숫자로 변환하거나 생성 순서로 간주하지 않는다. |
+| 거래 입력 | [useTxnForm](./src/hooks/useTxnForm.ts), [TxnTypeSelector](./src/components/TxnTypeSelector.tsx) | PC와 모바일에서 거래 유형을 바꾼 뒤 금액과 카테고리를 확인한다. |
+| 계산기 금액·이미지 도구 | [WonInput](./src/components/WonInput.tsx), [ImageTools](./src/screens/tools/ImageTools.tsx) | 계산기에는 원 단위 숫자를 넘긴다. 이미지 선택·드롭·붙여넣기는 같은 진입점을 사용한다. |
 
 ## 배포
 

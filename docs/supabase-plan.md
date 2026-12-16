@@ -4,9 +4,7 @@
 > 스키마(테이블·컬럼·RLS·트리거·인덱스), Edge Function, 인증 흐름, 플랜/웹훅이 저장소에 어떻게 구현돼 있는지와 남은 일을 정리한 참조 문서다. 스키마를 바꾸거나 운영 DB 와 대조할 때 여기서 시작한다.
 
 - 모든 서술은 저장소 파일 기준이다. 운영 DB 에 무엇이 적용됐는지, 대시보드 설정, 배포 환경 변수 값은 **저장소에서 확인 불가**이고, 해당하는 곳에 그렇게 적었다.
-- 작업 트리에는 33a7cf4 이후 미커밋 변경이 있다(`git diff 33a7cf4 --stat`). 이 문서가 다루는 코드·마이그레이션(`supabase/migrations`, `supabase/functions/delete-account/index.ts`, `src/data`, `src/server`, `src/lib/{supabase,payments,webhooks}`, `app/api`, `app/auth`, `app/(auth)`, `proxy.ts`, `next.config.ts`, `scripts`)은 33a7cf4 와 같다.
-- 예외: `supabase/functions/delete-account/README.md` 는 작업 트리에서 다시 작성됐다(머리말 "전면 재작성: 2026-12-14"). §7·§12-5 는 새 README 기준이다. `docs/*.md` 도 다시 작성됐다. 이 문서가 `docs/supabase-e2e-checklist.md`(2026-05-07)를 인용하는 곳은 33a7cf4 판 내용이다.
-- 그 밖의 변경은 UI 파일과 `package.json`(`pretendard` 의존성 추가)·`pnpm-lock.yaml`·`src/lib/nav.ts`·`tailwind.config.ts`·`app/manifest.ts` 이다.
+- `docs/supabase-e2e-checklist.md`의 2026-05-07 운영 기록을 인용한 부분은 당시 상태를 설명한다.
 
 ---
 
@@ -21,7 +19,7 @@
 | Edge Function | `delete-account` 1개 (README 기준 수동 배포) |
 | 인증 | 이메일/비밀번호 + Google OAuth(PKCE). `proxy.ts` 가 `/dashboard/*` 보호 |
 | 결제 | LemonSqueezy 체크아웃 + 웹훅 → `profiles.plan`. Toss 는 웹훅 수신부만 있음(stub) |
-| 생성 타입 | `src/data/source/db.types.ts` — 0009·0011·0012 미반영 |
+| 생성 타입 | `src/data/source/db.types.ts` — 0009·0011·0012 반영 |
 
 ---
 
@@ -77,7 +75,7 @@
 | `plan_updated_at` | timestamptz null | 0011 |
 
 - `timezone`·`theme`·`avatar_url` 의 기본값·제약과 `auth.users` FK·cascade 여부는 확인 불가.
-- 앱이 쓰는 컬럼은 다음과 같다. `display_name`: `updateDisplayName` 이 auth metadata 와 함께 update(`src/data/auth.ts`). `preferences`: `src/data/source/preferences-remote.ts`. `plan`·`plan_updated_at`: 읽기는 `src/server/plan.ts`·`src/data/plan/useUserPlan.ts`, 쓰기는 `src/lib/payments/plan-sync.ts`.
+- 앱이 쓰는 컬럼은 다음과 같다. `display_name`: `updateDisplayName` 이 auth metadata 와 함께 update(`src/data/auth.ts`). `preferences`: `src/data/source/preferences-remote.ts`. `plan`·`plan_updated_at`: 읽기는 `src/data/plan/useUserPlan.ts`, 쓰기는 `src/lib/payments/plan-sync.ts`.
 - `avatar_url`·`timezone`·`theme` 를 읽거나 쓰는 코드는 없다. 아바타는 auth `user_metadata` 에서 읽는다.
 - 0011 주석: 티어를 늘리면 `profiles_plan_check` 를 다시 만드는 1줄짜리 마이그레이션으로 처리한다.
 
@@ -198,7 +196,7 @@ PK 는 (provider, event_id) 이다. 결제사마다 id 체계가 달라서 복�
 | --- | --- | --- | --- |
 | `index.ts` | `@supabase/ssr` `createBrowserClient`. 브라우저에서만 만들고 env 가 없으면 `null`. `isSupabaseConfigured` 도 export | `NEXT_PUBLIC_*`, 없으면 `VITE_*`. 단 `VITE_*` 는 브라우저 번들에 주입되지 않아 폴백은 서버 렌더에서만 읽힌다 (§12-8) | useAuth, DataSource, preferences-remote, hasPassword |
 | `client.ts` | `createBrowserClient` 팩토리 | `NEXT_PUBLIC_*` | useUserPlan |
-| `server.ts` | `createServerClient` + `next/headers` 쿠키 | `NEXT_PUBLIC_*` | `src/server/*`, `app/auth/callback`, `app/(auth)/_actions.ts`, `/api/checkout` |
+| `server.ts` | `createServerClient` + `next/headers` 쿠키 | `NEXT_PUBLIC_*` | `app/auth/callback`, `app/(auth)/_actions.ts`, `/api/checkout` |
 | `admin.ts` | supabase-js `createClient`(service_role). `server-only` 이고 세션을 저장하지 않음 | `NEXT_PUBLIC_SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` | `src/lib/webhooks/dedup.ts`, `src/lib/payments/plan-sync.ts` |
 
 `index.ts` 주석은 이 파일을 레거시 경로로 두고 client/server 로 "일원화될 예정"이라고 적고 있다.
@@ -226,22 +224,20 @@ Supabase env 가 비어 있으면 `useAuth` 는 localStorage(`dayflow.auth.mock`
 
 ### 9.1 경로
 
-- 클라이언트: `app/dashboard/layout.tsx` 가 `configureDataSource({ mode, userId })` 를 호출하고 `getDataSource()` 로 소스를 얻는다(`src/data/source/index.ts`). live 모드 + 클라이언트 + userId 가 모두 있으면 `createSupabaseSource` 를 쓰고, 준비되기 전에는 시드 없는 mock 을 placeholder 로 쓴다. 모드는 `src/store/dataMode.ts` 에 있다(기본 live, persist 안 함).
-- `createSupabaseSource` 는 사용자 categories 를 먼저 캐시에 올린 뒤 repo 8개를 만든다.
-- 서버(RSC): `src/server/*.ts` 의 fetcher 8개 + `plan.ts`. `getCurrentUser()` 는 React `cache()` 로 요청당 1회만 실행되고, 비로그인이면 빈 배열을 돌려준다.
+- `app/dashboard/layout.tsx`가 세션을 확인한 뒤 사용자와 모드에 맞는 클라이언트 데이터 소스를 초기화한다. live 모드에서는 사용자 카테고리와 저장소 8개를 병렬로 조회한 뒤 화면을 연다. 초기화에 실패하면 재시도 화면을 표시한다.
+- 대시보드 페이지는 각 클라이언트 진입점을 렌더링한다. 화면의 도메인 훅은 저장소의 스냅샷을 구독한다. 저장·삭제 시 응답을 반영하고 목록 전체를 재조회하지 않는다. 플랜 조회와 결제 복귀 확인은 `src/server/keys.ts`의 플랜 캐시 키를 공유한다.
 
-| repo | 테이블 | 클라이언트 select / 정렬 (`supabase.ts`) | RSC fetcher select / 정렬 | 쓰기 |
-| --- | --- | --- | --- | --- |
-| transactions | transactions | `*, categories(name, color), accounts(name)` / occurred_at desc | 같음 | upsert. 카테고리 이름 → id 해석(없으면 lazy-create) |
-| subscriptions | subscriptions | `*, categories(name, color)` / next_billing_at asc | `*` (조인 없음) / created_at desc | upsert. kind=subscription 카테고리 해석 |
-| events | calendar_events | `*` / starts_at asc | 같음 | upsert |
-| memos | notes | `*` / created_at desc | 같음 | upsert |
-| stickyNotes | sticky_notes | `*` / created_at asc | 같음 | upsert |
-| checklist | checklist_items | `*` / position asc | 같음 | upsert |
-| pinnedInfo | pinned_info | `*` / position asc | 같음 | upsert |
-| dailyLog | daily_logs | `*` / date desc | 같음 | upsert onConflict `user_id,date`. 삭제는 user_id + date 로 매칭 |
+| repo | 테이블 | select / 기본 정렬 (`supabase.ts`) | 쓰기 |
+| --- | --- | --- | --- |
+| transactions | transactions | `*, categories(name, color), accounts(name)` / occurred_at desc | upsert. 카테고리 이름 → id 해석(없으면 lazy-create) |
+| subscriptions | subscriptions | `*, categories(name, color)` / next_billing_at asc | upsert. kind=subscription 카테고리 해석 |
+| events | calendar_events | `*` / starts_at asc | upsert |
+| memos | notes | `*` / created_at desc | upsert |
+| stickyNotes | sticky_notes | `*` / created_at asc | upsert |
+| checklist | checklist_items | `*` / position asc | upsert |
+| pinnedInfo | pinned_info | `*` / position asc | upsert |
+| dailyLog | daily_logs | `*` / date desc | upsert onConflict `user_id,date`. 삭제는 user_id + date 로 매칭 |
 
-- RSC prefetch 를 쓰는 페이지: `/dashboard`(6개 도메인), memo, ledger, txns, subs, calendar. `fetchUserPlan` 은 정의만 있고 prefetch 하는 페이지가 없다.
 - 환경설정 동기화: `usePreferencesSync`(`src/data/preferences.ts`, dashboard layout 에서 마운트). 로그인하면 `profiles.preferences` 를 읽어 서버 값을 우선해 머지한다. 서버 값이 비어 있으면 로컬 값을 한 번 push 한다. 이후 변경은 600ms debounce 뒤 blob 전체를 update 한다. ephemeral 키 `authed`·`forceMobile`·`authPreview` 는 주고받지 않는다.
 - `accounts` 에는 쓰기 경로가 없다. transactions·subscriptions 의 `account_id` 는 항상 null 로 저장된다.
 
@@ -254,7 +250,7 @@ Supabase env 가 비어 있으면 `useAuth` 는 localStorage(`dayflow.auth.mock`
 | subscriptions | `toRow` 가 `next_billing_at` 을 매번 "올해·이번 달 + day(없으면 오늘)"로 다시 계산 | 구독 upsert 호출부는 추가용 `AddSubSheet`(모바일·PC `SubsClient` 공용) 하나뿐이고 수정 호출부가 없어, 지금은 추가 시에만 영향. 추가 시에도 이번 달 날짜로 계산(연간 구독 포함). 수정 경로가 생기면 덮어씀. day 가 이번 달에 없는 날짜(예: 11월 31일)면 date 로 변환되지 않는 문자열이 됨 |
 | subscriptions | DB `weekly` 를 도메인 `월` 로 매핑. 도메인에는 월·년만 있음 | 주 단위 정보 손실 |
 | checklist | `due_at`·`date`·`position` 을 쓰지 않음 | 주석: "입력은 별도 시간 picker로 처리 예정". position 이 모두 0 이라 `order(position)` 결과의 순서가 정해지지 않음 |
-| memos·sticky·checklist | uuid id 를 `as unknown as number` 로 캐스팅 | 도메인 타입이 number |
+| memos·sticky·checklist | UUID 문자열 유지 | `RecordId`로 숫자 시드도 지원 |
 | sticky_notes | DB 에 개수 제한 없음 | 3개 제한은 클라이언트 `useStickyNotes` 의 `MAX_STICKY = 3` soft-cap 뿐 |
 | pinned_info | `is_secret` 은 boolean 만 저장하고 `value` 는 평문 | 암호화 코드 없음 |
 
@@ -275,8 +271,9 @@ Supabase env 가 비어 있으면 `useAuth` 는 localStorage(`dayflow.auth.mock`
 
 ### 10.2 `/api/checkout` (`app/api/checkout/route.ts`)
 
-- `billing` 은 `month`/`year` 만 받고 기본값은 `year` 다. variant 는 서버 env 로만 정한다. year 는 `LEMONSQUEEZY_VARIANT_ID_YEARLY`, 없으면 `LEMONSQUEEZY_VARIANT_ID` 로 폴백.
-- 응답: 401 비로그인 · 501 `not_configured`(API 키·스토어·variant 중 하나라도 없음) · 502 LS 오류 · 200 `{ url }`.
+- `billing` 은 `month`/`year` 만 받고 값이 없거나 유효하지 않으면 400을 반환한다. 연간은 `LEMONSQUEEZY_VARIANT_ID_YEARLY`만 사용한다.
+- 서버는 로그인과 무료 플랜을 확인한 뒤 결제사에 요청한다. 로그인 필요 시 401, 다른 출처에서 요청하면 403, 기존 Pro 또는 다른 결제 진행 중이면 409, JSON 이외의 요청이면 415, 설정 누락은 501, 결제사 오류는 502, 플랜 확인 실패는 503을 반환한다.
+- 같은 서버 프로세스에서 사용자·주기·복귀 주소가 모두 같은 요청이 동시에 진행 중이면 하나의 응답을 공유한다. 별도 인스턴스나 이미 응답한 체크아웃에는 이 처리가 적용되지 않는다.
 - 화면에 보이는 가격은 `src/lib/payments/pricing.ts`(월 3,900원 / 연 39,000원, 체험 3일)에 있고 표시용일 뿐이다. 실제 청구액은 LS variant 설정으로 정해진다. 둘을 대조하는 명령은 `pnpm verify:pricing`(`scripts/verify-pricing.ts`).
 
 ### 10.3 웹훅 라우트
@@ -285,13 +282,13 @@ Supabase env 가 비어 있으면 `useAuth` 는 localStorage(`dayflow.auth.mock`
 | --- | --- | --- |
 | 파일 | `app/api/webhooks/lemonsqueezy/route.ts` | `app/api/webhooks/toss/route.ts` |
 | 서명 | `x-signature` = HMAC-SHA256(raw body) hex | `toss-signature` = HMAC-SHA256(raw body) hex |
-| 이벤트 → 플랜 | `order_created` → pro. `subscription_*` → `data.attributes.status` 가 active·on_trial·past_due 면 pro, 아니면 free (이벤트 이름은 보지 않음). 그 외 이벤트는 no-op | `PAYMENT.DONE` → pro. `PAYMENT.CANCELED`·`SUBSCRIPTION.CANCELED` → free. 그 외 no-op |
+| 이벤트 → 플랜 | 설정한 상품의 결제 완료 주문과 active·on_trial·past_due 구독은 pro. cancelled는 ends_at까지 pro. expired·unpaid·paused는 free. 청구서와 알 수 없는 상태는 무시 | `PAYMENT.DONE` → pro. `PAYMENT.CANCELED`·`SUBSCRIPTION.CANCELED` → free. 그 외 no-op |
 | user_id 위치 | `meta.custom_data.user_id` | `data.metadata.user_id` |
 | event_id | `meta.webhook_id`, 없으면 sha256(raw body) | `eventId`, 없으면 sha256 |
 | 발생 시각 (워터마크) | `data.attributes.updated_at` | `createdAt` (주석: 오프셋 포함 포맷인지 실연동 때 확인할 것) |
 | 체크아웃(발신부) | `/api/checkout` 에 구현됨 | 없음 (주석: "Toss 는 stub") |
 
-LS 대시보드가 어떤 이벤트를 이 웹훅으로 보내는지는 확인 불가다. 어떤 이벤트든 `subscription_` 으로 시작하면 위 status 규칙을 탄다.
+LS 대시보드가 어떤 이벤트를 이 웹훅으로 보내는지는 확인 불가다. 구독 변경은 `data.type=subscriptions`인 경우에만 처리한다.
 
 서명 검증은 두 라우트 모두 `src/lib/webhooks/verify.ts` 의 `verifyHmacSha256` 을 쓴다. raw body 의 HMAC-SHA256 을 `timingSafeEqual` 로 상수시간 비교하고, 시크릿이나 서명이 빈 값이거나 디코딩한 길이가 다르면 false 를 돌려준다(→ 401).
 
@@ -301,24 +298,25 @@ LS 대시보드가 어떤 이벤트를 이 웹훅으로 보내는지는 확인 �
 | --- | --- |
 | 서명 시크릿 env 없음 | 503 |
 | 서명 불일치 | 401 |
-| JSON 파싱 실패 | 400 |
+| JSON 파싱 실패 · 잘못된 발생 시각 | 400 |
+| 중복 확인 불가 · 서비스 역할 키 누락 | 503 |
 | 플랜과 무관한 이벤트 | 200, 선점하지 않음 |
 | 중복 전달 (선점 insert 가 23505) | 200 `{ received: true, duplicate: true }` |
-| 반영 성공 · stale · no_user · not_configured | 200 (뒤의 셋은 플랜을 바꾸지 않고 로그만 남김) |
+| 반영 성공 · stale · no_user | 200 (stale과 no_user는 플랜 변경 없음) |
 | db_error | 선점을 해제하고 500 (재전송 유도) |
 
 ### 10.4 멱등과 순서 방어
 
-- **dedup** (`src/lib/webhooks/dedup.ts`): 처리 전에 `webhook_events` 에 insert 한다. 성공하면 `claimed`, 23505 면 `duplicate`. 테이블 없음(42P01·PGRST205), service-role 미설정, 그 밖의 오류는 모두 `unavailable` 이고 멱등 없이 진행한다. 그래서 0012 를 적용하지 않아도 웹훅은 동작한다.
-- **발생 시각 파싱** (`src/lib/webhooks/event-time.ts` 의 `parseEventTime`): 두 라우트가 §10.3 표의 발생 시각 필드를 이 함수로 Date 로 바꿔 `setUserPlan` 의 `eventAt` 으로 넘긴다. 값이 문자열이 아니거나 빈 문자열이거나 파싱에 실패하면 null 이고, 그러면 아래 워터마크 없이 latest-wins + `now()` 로 처리된다. 주석 경고: 오프셋 없는 ISO 문자열은 서버 TZ 의 로컬 시각으로 해석된다.
-- **워터마크** (`src/lib/payments/plan-sync.ts`): `eventAt` 이 있으면 조건부 UPDATE 를 한 번 실행한다 — `set plan, plan_updated_at = eventAt where id = … and (plan_updated_at is null or plan_updated_at <= eventAt)`. 갱신된 행이 0개면 profile 을 다시 조회해 stale 인지 no_user 인지 구분한다. `eventAt` 이 없으면 `now()` 를 넣고 마지막 이벤트가 이긴다(latest-wins).
+- 두 웹훅은 `src/lib/webhooks/apply-plan.ts`에서 발생 시각과 사용자 ID를 확인한다. 시간대가 없는 값이나 유효하지 않은 발생 시각은 400으로 거부한다.
+- `webhook_events`에 먼저 저장한다. 중복이면 200으로 종료한다. 테이블 누락이나 일시적 저장 장애는 플랜을 변경하지 않고 503을 반환한다. 운영 전 마이그레이션 0012 적용을 확인한다.
+- `plan_updated_at`이 없거나 이벤트 발생 시각 이하인 경우에만 플랜을 갱신한다. 0행이면 프로필을 다시 조회해 지연 이벤트와 누락 계정을 구분한다.
 - 그래서 `plan_updated_at` 은 이제 "현재 플랜을 만든 이벤트의 발생 시각"을 뜻한다. 0011 의 컬럼 코멘트("webhook 처리 시 now()")는 낡았고, `src/data/plan/types.ts` 주석도 이를 인정한다.
 - 보존 정리: 0012 주석에 90일 정리 쿼리가 있지만, 이를 주기적으로 실행하는 코드나 스케줄은 저장소에 없다.
 
 ### 10.5 플랜 읽기
 
 - `parsePlanRow`(`src/data/plan/types.ts`): free·pro 가 아닌 값은 free 로 본다. 비로그인이나 Supabase 미설정이면 free.
-- 클라이언트 `useUserPlan`: staleTime 5분, `NEXT_PUBLIC_*` 가 없으면 비활성. 사용처는 `settings/sections/Account.tsx`, `mobile/screens/Profile.tsx`.
+- 클라이언트 플랜 조회의 staleTime은 5분이다. 계정과 플랜이 확인된 무료 사용자에게만 결제 화면을 열고 서버에서 다시 확인한다. `requirePlanRow`는 누락된 프로필과 알 수 없는 플랜을 거부한다.
 
 ---
 
@@ -326,11 +324,13 @@ LS 대시보드가 어떤 이벤트를 이 웹훅으로 보내는지는 확인 �
 
 | 변수 | 쓰는 곳 | 비어 있을 때 |
 | --- | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` / `_ANON_KEY` | `src/lib/supabase/*`, `proxy.ts`, `useUserPlan` | proxy 통과, useAuth·DataSource 는 mock, 클라이언트 플랜은 free. `server.ts`·`client.ts` 는 값을 `!` 로 단언하고, `@supabase/ssr` 0.12.0 의 `createServerClient` 는 URL·Key 가 없으면 throw 한다(`node_modules/@supabase/ssr/dist/module/createServerClient.js:8-10`). 그래서 `/api/checkout` 과 `/auth/callback`(code 가 있을 때)은 401/501 이 아니라 처리되지 않은 예외(500)로 끝난다. RSC fetcher 도 throw 하지만 `prefetch()` 의 `prefetchQuery` 가 오류를 삼켜 화면은 깨지지 않는다(`src/server/prefetch.ts:18-22`) |
+| `NEXT_PUBLIC_SUPABASE_URL` / `_ANON_KEY` | Supabase 클라이언트와 서버 | 실제 계정 연동 비활성, 체크아웃 501 |
 | `VITE_SUPABASE_URL` / `_ANON_KEY` | `src/lib/supabase/index.ts` 폴백 전용 | .env.example: "Phase 5 종료 후 제거" |
-| `SUPABASE_SERVICE_ROLE_KEY` | `src/lib/supabase/admin.ts` | 웹훅은 200 으로 받고 로그만 남김. 플랜 미반영, dedup 미적용 |
+| `SUPABASE_SERVICE_ROLE_KEY` | `src/lib/supabase/admin.ts` | 플랜 변경 웹훅 503, 체크아웃 501 |
+| `DAYFLOW_PASSWORD_RECOVERY_SECRET` | 복구 쿠키 서명 | 서버 전용 서비스 역할 키 사용. 둘 다 없으면 복구 비활성 |
+| `LEMONSQUEEZY_TEST_MODE` | 결제 생성과 웹훅 모드 확인 | 기본 운영(0), 테스트 환경은 1 |
 | `LEMONSQUEEZY_WEBHOOK_SECRET` / `TOSS_WEBHOOK_SECRET` | 웹훅 라우트 | 503 |
-| `LEMONSQUEEZY_API_KEY` / `_STORE_ID` / `_VARIANT_ID` / `_VARIANT_ID_YEARLY` | `src/lib/payments/lemonsqueezy.ts`, `scripts/verify-pricing.ts`(`pnpm verify:pricing`, 53-55·229-230행) | `/api/checkout` 501 → UI 에 "결제 준비 중이에요". `verify:pricing` 은 API 키·스토어가 없으면 "대조 불가"로 exit 2, variant 가 없으면 FAIL 로 세고 exit 1. 연간은 `_VARIANT_ID_YEARLY` 만 보고, 체크아웃처럼 `_VARIANT_ID` 로 폴백하지 않는다 |
+| `LEMONSQUEEZY_API_KEY` / `_STORE_ID` / `_VARIANT_ID` / `_VARIANT_ID_YEARLY` | `src/lib/payments/lemonsqueezy.ts`, `scripts/verify-pricing.ts`(`pnpm verify:pricing`, 53-55·229-230행) | `/api/checkout` 501 → UI 에 "결제 준비 중이에요". `verify:pricing` 은 API 키·스토어가 없으면 "대조 불가"로 exit 2, variant 가 없으면 FAIL 로 세고 exit 1. 연간은 `_VARIANT_ID_YEARLY` 만 보고, 체크아웃도 같은 규칙을 적용한다 |
 | (Edge) `SUPABASE_URL` / `SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | `delete-account` | 500 |
 
 배포 환경(Vercel, Supabase secrets)에 실제로 어떤 값이 들어 있는지는 확인 불가.
@@ -342,11 +342,8 @@ LS 대시보드가 어떤 이벤트를 이 웹훅으로 보내는지는 확인 �
 | # | 내용 | 근거 |
 | --- | --- | --- |
 | 1 | 사용자가 자기 profiles 행의 `plan`·`plan_updated_at` 을 클라이언트에서 직접 바꿀 수 있다. `profiles_update_own`(그리고 delete 후 `_insert_own`)은 행만 검사하고, 마이그레이션에는 컬럼 권한 제한이나 트리거가 없다. 0011 주석은 "행 단위로 이미 보호하므로 별도 정책 불필요"라고 판단했다. 운영 DB 에 GRANT 를 따로 조정했는지는 확인 불가 | 0006, 0011 |
-| 2 | `db.types.ts` 에 `profiles.preferences`·`plan`·`plan_updated_at` 과 `webhook_events` 가 없다. 이 컬럼들을 다루는 코드는 타입 제네릭 없는 클라이언트를 써서 타입 검사를 받지 않는다 | `db.types.ts`, `src/lib/supabase/*` |
 | 3 | `plan_updated_at` 컬럼 코멘트가 실제 의미와 다르다 | 0011 ↔ `plan-sync.ts` |
-| 4 | RSC subscriptions fetcher 는 categories 를 조인하지 않아서 매퍼가 `cat` 을 '기타'로 채운다. 클라이언트 repo 와 select·정렬도 다르다 | `src/server/subscriptions.ts` ↔ `src/data/source/supabase.ts` |
 | 5 | 실제 동작보다 뒤처진 주석. 목록은 §12.1 | 각 파일 |
-| 6 | `.env.example` 의 웹훅 시크릿이 빈 값이 아니라 `xxxxxxxx` 다. 그대로 복사하면 주석에 적힌 503 대신 서명 불일치 401 이 난다 | `.env.example` |
 | 7 | 쓰이지 않는 `signInAction` 은 next 가 `/` 로 시작하는지만 본다(`//host` 통과). callback route 는 `//` 를 막는다 | `app/(auth)/_actions.ts` |
 | 8 | `VITE_*` 는 클라이언트 번들에 주입되지 않는다. Next 가 브라우저 번들에 정적으로 넣는 env 는 `NEXT_PUBLIC_*` 와 next.config 의 `env` 키(`NEXT_PUBLIC_APP_VERSION` 하나)뿐이다. 그래서 `index.ts` 의 `VITE_*` 폴백은 브라우저에서 동작하지 않는다. `VITE_*` 만 두면 브라우저 `supabase` 가 null 이 되어 useAuth·DataSource·hasPassword 가 모두 mock 으로 가고, proxy 도 통과시킨다. 서버 렌더에서는 `VITE_*` 가 읽혀 `isSupabaseConfigured` 가 true 가 되므로, SSR 과 브라우저에서 이 값이 다를 수 있다(`useAuth` 의 초기 상태가 이 값으로 정해짐) | `src/lib/supabase/index.ts:15-30`, `next.config.ts:10-12`, `node_modules/next/dist/lib/static-env.js`(`getNextPublicEnvironmentVariables`·`getNextConfigEnv`), `src/data/auth.ts:96-101`, `proxy.ts:12-15` |
 
@@ -379,7 +376,6 @@ LS 대시보드가 어떤 이벤트를 이 웹훅으로 보내는지는 확인 �
 | 항목 | 근거 |
 | --- | --- |
 | 0012 를 운영 DB 에 적용했는지 확인. 적용 전까지 dedup 은 `unavailable` 로 동작한다 | 3fcb458 커밋(제목 "⚠️ 마이그레이션 승인 대기", 본문 "파일만 추가. 실제 적용은 별도 승인 후"), `dedup.ts` |
-| 0009·0011·0012 를 반영해 `db.types.ts` 재생성 | §12-2 |
 | `plan_updated_at` 컬럼 코멘트를 고치는 마이그레이션 | `src/data/plan/types.ts` "다음 마이그레이션에서 갱신할 것", 7ef0125 |
 | `webhook_events` 보존 정리 쿼리 주기 실행 | 0012 주석 "운영에서 주기 실행할 정리 쿼리" |
 | profiles·`set_updated_at`·`handle_new_user` 트리거 DDL 을 저장소로 가져오기. 지금은 저장소만으로 스키마를 재현할 수 없다 | §2.1. 이전 판 문서의 `0001_init_profiles.sql`·마이그레이션 버전 관리 목표 |
@@ -410,7 +406,6 @@ LS 대시보드가 어떤 이벤트를 이 웹훅으로 보내는지는 확인 �
 | B2 — subscriptions `next_billing_at` 덮어쓰기 | §9.2 |
 | B5 — checklist `due_at` 입력 | `mappers/checklist.ts` 주석 |
 | B6 — subscriptions `weekly` 매핑 | §9.2 |
-| B7 — uuid → number 캐스팅 | §9.2 |
 
 ### 13.5 이전 판 문서(2026-05-06)의 목표 중 소스에 없는 것
 

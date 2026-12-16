@@ -1,7 +1,24 @@
 # Supabase live 모드 수동 검증 체크리스트
 
-> 전면 재작성: 2026-12-14 · 기준: 소스 코드 (커밋 33a7cf4 + 작업 브랜치)
+> 이 문서는 실환경 수동 검증용이다. 2026-12-15에 추가된 자동 테스트는 외부 API 응답을 모의한다. 아래 실환경 확인란은 별도로 관리한다.
+
+> 기존 기준일: 2026-12-14 · 기준: 소스 코드 (커밋 33a7cf4 + 작업 브랜치)
 > 데이터 모드 live 상태에서 실제 Supabase 프로젝트에 붙은 앱을 브라우저로 직접 조작하고, 화면 결과와 DB 결과를 함께 확인하는 체크리스트다. 아래 체크박스는 모두 아직 확인하지 않은 상태다.
+
+## 2026-12-16 변경 후 우선 검증
+
+기존 본문은 12월 14일 기준이다. 변경된 흐름은 아래 기대 결과를 우선한다. 테스트용 프로젝트와 결제 테스트 상점에서 실행한다. 모의 응답으로 통과한 항목도 실제 브라우저와 DB에서 확인하기 전에는 체크하지 않는다.
+
+| 확인 | 재현 순서 | 기대 결과 | 로컬 회귀 테스트 |
+| --- | --- | --- | --- |
+| [ ] 로그인 복귀 | 로그아웃 후 메모 상세 링크를 열고 가입 화면을 거쳐 로그인한다. Google 로그인 취소 후에도 다시 시도한다. | 원래 메모 ID와 경로를 유지한다. 취소 시 재시도 안내가 보인다. | `tests/auth-flow.test.ts` |
+| [ ] 복구 메일 | 메모에서 로그인으로 이동해 재설정을 신청하고 같은 브라우저에서 완료한다. 별도 요청은 다른 브라우저에서 토큰 해시 링크로 연다. | 같은 브라우저에서는 원래 경로로, 복귀 정보가 없는 브라우저에서는 대시보드로 이동한다. | `tests/auth-recovery.test.ts` |
+| [ ] 거래 누락 | 조회 상한보다 거래가 많은 계정으로 로그인한다. 동일 시각 거래를 경계에 두고 DB와 전체 CSV의 행 수·부호 포함 합계를 비교한다. | 각 거래가 한 번씩 포함된다. 두 번째 페이지 오류 시 부분 목록으로 교체하지 않고 오류를 표시한다. | `tests/persistence.test.ts` |
+| [ ] 분류 충돌 | 같은 계정의 두 탭에서 새 지출 분류를 사용한 거래를 각각 저장한다. | 분류는 하나이고 두 거래가 모두 남는다. 먼저 정한 분류 색과 순서를 유지한다. | `tests/persistence.test.ts` |
+| [ ] 계정 전환 | 테스트 DB에 A와 B의 고정 정보와 같은 날짜의 일일 기록을 준비한다. A → B → A로 로그인하며 조회 응답을 비교한다. | 각 계정에서 자기 기록만 보인다. A의 기록을 삭제해도 B의 기록이 남는다. | `tests/persistence.test.ts`, `tests/account-switch.test.ts` |
+| [ ] 구독 | 월 31일 구독을 저장하고 다시 로그인해 연 5월 7일로 바꾼 뒤 일시정지한다. | 월 31일이 없는 달은 건너뛴다. 수정 후 분류와 연 결제일이 유지되고 활성 합계에서 빠진다. | `tests/subscriptions.test.ts`, `tests/persistence.test.ts` |
+| [ ] 모바일 입력 | 내일 23시 30분 일정을 저장하고 날짜를 옮긴다. 거래의 금액을 바꾸고 메모를 지운 뒤 다시 연다. | 저장한 날짜로 캘린더가 이동한다. 종료 시각만 입력하면 저장을 막는다. 거래 금액이 갱신되고 메모는 비어 있다. | `e2e/mobile-flows.spec.ts` |
+| [ ] 결제 복귀 | Free 계정으로 테스트 결제 후 모바일 홈으로 돌아간다. 웹훅이 늦게 도착하는 동안 설정 화면을 열지 않는다. | 복귀 직후와 2·5·10·20·30초에 플랜을 재조회하고 Pro 확인 시 중단한다. 이미 Pro이면 결제를 다시 생성하지 않는다. | `tests/checkout-return.test.ts`, `tests/server/payment-flow.test.ts` |
 
 ## 0. 읽는 법
 
@@ -12,10 +29,18 @@
 | `(경로)` | 근거가 되는 소스. 경로는 레포 루트 기준 |
 | "현재 동작" | 미완성이지만 코드가 의도적으로 그렇게 동작함. 결함으로 올리지 말고 §9.2와 대조한다 |
 
-- **실패해도 화면에 에러가 뜨지 않는 경우가 많다.** 저장 호출부 대부분이 `mutateAsync`의 reject를 처리하지 않는다 (`src/data/useRepositoryQuery.ts`). 거래·일정 모달은 저장 결과와 상관없이 바로 닫힌다 (`src/screens/ledger/TxnModal.tsx`, `src/screens/calendar/EventModal.tsx`). 단계마다 DevTools Network의 `/rest/v1/<테이블>` 응답 코드와 Console을 함께 본다.
-- 저장에 성공하면 해당 도메인 쿼리가 invalidate되어 테이블 전체를 다시 조회한다 (`useRepositoryQuery.ts` `onSettled`). 수정이 실패하면 거래·일정·체크리스트는 낙관적으로 바꿔 둔 화면 값이 원래대로 되돌아간다.
+- 거래·일정 모달에서 저장 실패 시 입력이 유지되고 재시도할 수 있어야 한다. 각 단계에서 화면, 응답 코드, DB 값을 함께 확인한다.
+- 저장·삭제 후 Network에서 같은 목록의 추가 GET이 없는지 확인한다. 저장한 값은 다시 로그인한 후에도 일치해야 한다. 수정이 실패하면 거래·일정·체크리스트는 낙관적으로 바꿔 둔 화면 값이 원래대로 되돌아간다.
 - 결함 수정 위치: `src/data/source/supabase.ts`, `src/data/source/mappers/*`.
 - 범위 밖 항목: `/tools/*`와 연봉·대출 계산기(Supabase를 쓰지 않음), Supabase env가 없을 때 쓰는 localStorage mock 인증(`src/data/auth.ts`).
+
+### 공개 전 우선 확인할 흐름
+
+- [ ] 가입 동의 화면에서 이용약관과 개인정보처리방침 원문을 열 수 있다. 현재 저장소에 승인된 문서와 링크가 없다.
+- [ ] 실제 복구 메일로 비밀번호를 재설정할 수 있고 만료된 링크와 일반 로그인 세션은 복구 화면에서 구분된다.
+- [ ] PC 전역 검색에서 거래·일정을 고르면 해당 편집창이 열린다. 메모 링크를 PC와 모바일에서 각각 열어 같은 기록인지 확인한다.
+- [ ] 테스트 계정으로 메모·홈 스티커를 연달아 편집한다. 저장 중 연결을 끊었다가 복구하고 재시도한 뒤 새로고침해 최신 입력을 확인한다.
+- [ ] 플랜 조회 중이거나 조회가 실패한 상태, 이미 Pro인 상태에서 PC와 모바일 모두 구매를 시작하지 않는다.
 
 ## 1. 사전 준비
 
@@ -25,7 +50,7 @@
 | --- | --- | --- |
 | 실행 | `pnpm install` → `pnpm dev` → http://localhost:3000 | `package.json` |
 | 필수 env | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`. 라우트 가드는 이 두 값만 읽는다. `VITE_*` 폴백은 브라우저 클라이언트에서만 쓴다 | `proxy.ts`, `src/lib/supabase/index.ts` |
-| 결제·탈퇴·webhook env | `SUPABASE_SERVICE_ROLE_KEY`, `LEMONSQUEEZY_API_KEY` / `_STORE_ID` / `_VARIANT_ID` / `_VARIANT_ID_YEARLY`, `LEMONSQUEEZY_WEBHOOK_SECRET`, `TOSS_WEBHOOK_SECRET`. `.env.example`의 webhook 시크릿 두 칸에는 `xxxxxxxx`가 들어 있어서, 그대로 복사하면 "미설정(503)" 상태가 아니다 | `.env.example` |
+| 결제·탈퇴·webhook env | `SUPABASE_SERVICE_ROLE_KEY`, `LEMONSQUEEZY_API_KEY` / `_STORE_ID` / `_VARIANT_ID` / `_VARIANT_ID_YEARLY`, `LEMONSQUEEZY_WEBHOOK_SECRET`, `TOSS_WEBHOOK_SECRET`. 웹훅 시크릿을 비워 두면 503을 반환한다 | `.env.example` |
 | 데이터 모드 | 기본값은 `live`이고 저장되지 않는다(새로고침하면 다시 live). 데모(mock) 전환은 dev 서버의 Tweaks 패널에서만 할 수 있고, production 빌드에는 패널이 없다 | `src/store/dataMode.ts`, `app/dashboard/layout.tsx` |
 | 화면 폭 | 폭이 768px 이하이거나 Tweaks의 '모바일 강제'를 켜면 `/dashboard/*`의 어느 주소에서든 모바일 앱 하나만 렌더된다. 설정 페이지와 계정 삭제는 PC 폭에서만 열린다 | `app/dashboard/layout.tsx` |
 | DB 조회 | RLS를 우회할 수 있는 SQL 콘솔(대시보드 SQL Editor 등). 앱 화면은 RLS가 적용된 결과다 | — |
@@ -33,7 +58,7 @@
 
 ### 1.2 DB 스키마 의존성
 
-저장소에 있는 마이그레이션은 `0003`~`0012`다. `0001`·`0002`는 없어서 `profiles` 테이블 DDL, `set_updated_at()`, `handle_new_user` 최초본을 저장소에서는 확인할 수 없다. `0004`는 `handle_new_user`를 "확장"으로 다시 정의하고, `0006`은 `profiles` 정책을 다시 작성한다. **대상 DB에 어디까지 적용됐는지는 저장소에서 확인할 수 없으므로** 테스트 전에 직접 확인한다.
+저장소에 있는 마이그레이션은 `0003`~`0013`다. `0001`·`0002`는 없어서 `profiles` 테이블 DDL, `set_updated_at()`, `handle_new_user` 최초본을 저장소에서는 확인할 수 없다. `0004`는 `handle_new_user`를 "확장"으로 다시 정의하고, `0006`은 `profiles` 정책을 다시 작성한다. **대상 DB에 어디까지 적용됐는지는 저장소에서 확인할 수 없으므로** 테스트 전에 직접 확인한다.
 
 | 마이그레이션 | 미적용 시 영향 |
 | --- | --- |
@@ -46,6 +71,7 @@
 | `0010` | 일정 저장 전체. `toRow`가 `cat`/`place`/`alarm`을 항상 보낸다 (`mappers/events.ts`) |
 | `0011` | 플랜 조회와 webhook의 플랜 갱신 |
 | `0012` | webhook 중복 차단. 없으면 경고 로그를 남기고 멱등성 없이 진행한다 (`src/lib/webhooks/dedup.ts`) |
+| `0013` | 일반 사용자 요청에서 profiles.plan 및 plan_updated_at 변경 방지 |
 
 ### 1.3 저장소 밖 설정 (확인 불가 — 직접 확인)
 
@@ -108,9 +134,10 @@
 | --- | --- | --- |
 | `/forgot` (PC·모바일) | `resetPasswordForEmail(email, { redirectTo: origin + "/auth/callback?next=/reset-password" })` 호출 후 "메일을 보냈어요" 화면. 60초 뒤 다시 보내기 가능 | `src/screens/auth/PcForgot.tsx`, `MobileForgot.tsx`(`mode="request"`), `src/data/auth.ts` |
 | 메일 링크로 복귀 | `/auth/callback` 이 `code`(PKCE) 또는 `token_hash` 를 세션으로 바꾸고 `/reset-password` 로 보낸다. 실패하면 `/forgot?error=link_expired \| other_browser` | `app/auth/callback/route.ts` |
-| `/reset-password` | 세션이 있으면 새 비밀번호 폼(8자 이상, 확인 일치) → `supabase.auth.updateUser({ password })` → 완료 화면에서 `/dashboard`. 세션이 없으면 "링크가 만료됐어요" + 다시 요청 | `app/(auth)/reset-password/page.tsx`, `PcForgot`/`MobileForgot`(`mode="reset"`) |
+| `/reset-password` | 복구 전용 쿠키와 검증한 세션이 일치하면 새 비밀번호 폼(8자 이상, 확인 일치) → `supabase.auth.updateUser({ password })` → 완료 화면에서 `/dashboard`. 일반 로그인 세션만 있거나 복구 기한이 지나면 "링크가 만료됐어요" + 다시 요청 | `app/(auth)/reset-password/page.tsx`, `PcForgot`/`MobileForgot`(`mode="reset"`) |
 
-점검할 것: (1) 메일이 실제로 오는지(SMTP·시간당 한도), (2) 링크가 운영 도메인의 `/auth/callback` 으로 돌아오는지(Redirect URLs), (3) 요청한 브라우저가 아닌 곳에서 열었을 때 안내가 뜨는지.
+- [ ] 복구 서명 키를 설정한 뒤 SMTP와 리다이렉트 주소를 확인한다. PKCE는 메일을 요청한 브라우저, `token_hash` 형식은 다른 브라우저에서도 확인한다.
+- [ ] 복구 성공 후 같은 링크를 다시 열거나 다른 계정으로 전환해도 새 비밀번호를 입력할 수 없는지 확인한다. 복구 콜백을 마치고 10분이 지나면 링크 재요청을 안내해야 한다.
 
 ### 2.5 로그아웃 · 계정 전환 · 데이터 모드
 
@@ -138,7 +165,7 @@
 
 - [ ] 거래 모달 빠른 입력(지출)에 `스타벅스 5000 식비`를 넣고 저장하면 목록에 나타나고, 새로고침해도 남아 있다.
   - DB: `kind='expense'`, `amount=5000`(양수로 저장, 화면은 음수), `description='스타벅스'`, `category_id`가 `('expense','식비')`를 가리키고, `account_id`는 null이다.
-- [ ] **확인 포인트 — 날짜·시간**: 빠른 입력과 상세 입력(3단계)은 시간 없이 저장되고(`00:00`), 날짜는 `toISOString()` 기준 UTC 날짜다 (`TxnModal.tsx`). transactions 매퍼 `toDomain`은 `occurred_at`을 문자열로 잘라서 읽는다 (`mappers/transactions.ts`). 일정 매퍼 주석에 따르면 이렇게 읽으면 "KST 기준 9시간(자정 전후엔 날짜까지) 어긋난다"(`mappers/events.ts`)고 해서 일정 쪽만 로컬 변환으로 바뀌어 있다. 다음 세 가지를 기록한다: KST 브라우저에서 저장 직후와 새로고침 후 날짜가 오늘인지(전날 15:00으로 보이는지), 같은 거래를 수정 저장할 때마다 시간이 밀리는지, KST 00~09시 사이에 입력하면 날짜가 전날로 저장되는지.
+- [ ] 한국 시간 월초 08:30 거래를 추가하고 수정·새로고침·재로그인 후에도 날짜와 시각이 같은지 확인한다.
 - [ ] 수입 빠른 입력에 `월급 3200000`을 넣으면 `categories`에 `('income','월급')` 행이 새로 생긴다. 가입 시드의 수입 카테고리는 급여·부수입·환불뿐이라, 모달의 수입 카테고리(월급·보너스·부수입·환급·기타) 중 시드에 없는 이름은 저장할 때 생성된다 (`mappers/categories.ts` `resolveCategoryId`).
 - [ ] 목록 항목을 클릭해 수정 모달을 연다. 금액·수입/지출·카테고리·내용·메모를 바꿔 저장하면 새로고침 후에도 유지된다. **날짜·시간·결제수단 칸은 바꿔도 저장되지 않는 것이 현재 동작이다**(uncontrolled 입력이고 저장 payload에 없음).
 - [ ] 수정 모달에서 삭제를 확인하면 목록과 DB에서 사라진다.
@@ -211,7 +238,7 @@
 - [ ] 홈 체크리스트의 추가·토글·삭제가 저장된다. 단 토글해도 `completed_at`이 기록되지 않는다 (`src/screens/mobile/tabs/Home.tsx` `toggle`).
 - [ ] 홈·가계부 탭에서 거래 행을 스와이프해 삭제하면 DB에서 지워진다.
 - [ ] 홈·가계부 탭에서 + 거래 추가 시트의 저장 버튼은 시트만 닫는다. DB가 바뀌지 않는 것이 현재 동작이다 (`AddTxnSheet.tsx`).
-- [ ] **확인 포인트 — 일정 추가 시트**: 캘린더 탭에서 + 일정 추가 시트로 저장한다. 시트는 id로 `ev-<timestamp>` 문자열을 넘기고, 매퍼는 문자열 id를 그대로 보낸다. uuid 컬럼이라 insert가 실패할 것으로 예상된다 (`AddEventSheet.tsx`, `mappers/events.ts`). 시트가 닫히지 않고 Network에 4xx가 보이면 재현된 것이다.
+- [ ] 모바일 캘린더에서 23:30 일정을 저장하고 새로고침 후 확인한다. 신규 일정의 id는 DB가 생성한다.
 - [ ] 메뉴 > 구독 > +로 연 구독 추가 시트가 저장된다(3.8과 같음).
 - [ ] 메뉴 > 프로필에서 이름을 편집하면 화면에만 반영되고, 새로고침하면 원래 이름으로 돌아간다 (`EditProfileSheet` → `setName`만 호출).
 - [ ] 메뉴 > 프로필 > 비밀번호 변경은 재설정 메일을 보낸다 (`ChangePasswordSheet.tsx`). Google 전용 계정에는 provider 계정 설정 안내가 나온다.
@@ -238,7 +265,7 @@
 
 | 시점 | 동작 (`src/data/preferences.ts`) |
 | --- | --- |
-| 로그인 후 대시보드 진입 | 서버 blob을 조회한다. 비어 있지 않으면 로컬에 머지(서버 우선)하고, 비어 있으면 로컬 값을 서버에 한 번 저장한다 |
+| 로그인 후 대시보드 진입 | 서버 설정을 읽고 해당 계정의 미저장 변경분만 합친다. 조회 실패 시 서버에 쓰지 않는다 |
 | 값 변경 | 600ms 디바운스 뒤 blob 전체를 update한다 |
 | 제외 키 | `authed`, `forceMobile`, `authPreview` |
 | 실패 | 에러 없이 무시하고 로컬(`localStorage` `dayflow.preferences`) 값만 유지한다 |
@@ -250,12 +277,12 @@
 - [ ] 다른 브라우저에서 같은 계정으로 로그인하면 다크·포인트 컬러·월급일이 그대로 적용된다. 이미 열려 있던 탭은 새로고침해야 반영된다.
 - [ ] Tweaks에서 '모바일 강제'를 켜도 DB blob에 `forceMobile`이 들어가지 않는다.
 - [ ] PC 외관의 기본 글꼴·글자 크기 select는 바꿔도 저장되지 않는다(onChange 없음, '준비중' 표시도 없음) (`src/screens/settings/sections/Appearance.tsx`).
-- [ ] **확인 포인트 — 계정 전환**: 같은 브라우저에서 A가 로그아웃하고 새 계정 B가 처음 로그인하면(서버 blob이 `{}`), A가 남긴 로컬 환경설정이 B의 `profiles.preferences`로 저장된다(빈 서버 → 로컬 push). 서버 조회가 실패해도(네트워크 오류, `0009` 미적용) 같은 push 경로를 타므로, 일시적 조회 실패 때 서버 값이 로컬 값으로 덮일 수 있다 (`fetchRemotePreferences`가 오류 시 `null`). 둘 다 의도된 동작인지 판단해 기록한다.
+- [ ] 같은 기기에서 A 로그아웃 후 B로 로그인한다. A의 설정이 B에 저장되지 않고, 조회 실패 시 서버에 로컬 값이 올라가지 않는지 확인한다.
 
 ### 5.4 데이터
 
 - [ ] 가계부 내보내기를 누르면 `dayflow-ledger-YYYY-MM-DD.csv`가 받아진다(BOM 포함, 헤더: 날짜·시간·구분·내용·카테고리·결제수단·금액·메모).
-- [ ] 전체 내보내기를 누르면 `dayflow-export-YYYY-MM-DD.json`이 받아진다(`version: 1`, transactions·events·memos·stickyNotes·checklist·subscriptions·pinnedInfo가 들어 있고 **daily_logs는 빠져 있음**) (`src/screens/settings/sections/Data.tsx`, `exportData.ts`). 파일명의 날짜는 UTC 기준이다.
+- [ ] 전체 내보내기를 누르면 `dayflow-export-YYYY-MM-DD.json`이 받아진다(`version: 1`, transactions·events·memos·stickyNotes·checklist·subscriptions·pinnedInfo가 들어 있고 **daily_logs는 빠져 있음**) (`src/screens/settings/sections/Data.tsx`, `src/lib/exportData.ts`). 파일명의 날짜는 로컬 날짜 기준이다.
 - 계정 삭제는 §7에서 다룬다.
 
 ## 6. 플랜·결제
@@ -266,27 +293,27 @@
 | --- | --- | --- |
 | 표시 가격 | 월 3,900원 / 년 39,000원, 무료 체험 3일. 표시용 값이고 실제 청구액은 LemonSqueezy variant가 정한다 | `src/lib/payments/pricing.ts` |
 | 시작 | PC 설정 > 계정·결제는 연간으로 고정. 모바일 프로필 > 업그레이드 시트는 월·년 중 선택(기본 년) | `sections/Account.tsx`, `UpgradeSheet.tsx` |
-| `POST /api/checkout` | 비로그인이면 401, LS env가 없으면 501, LS API가 실패하면 502, 성공하면 hosted checkout URL을 돌려준다. `custom.user_id`에 Supabase user id를 넣는다. 연간 variant가 없으면 월간 variant로 폴백한다. `redirect_url = <origin>/dashboard?upgraded=1` | `app/api/checkout/route.ts`, `src/lib/payments/lemonsqueezy.ts` |
+| `POST /api/checkout` | 비로그인이면 401, 이미 Pro이면 409, 플랜 확인 실패는 503, LS env가 없으면 501, LS API가 실패하면 502, 성공하면 hosted checkout URL을 돌려준다. `custom.user_id`에 Supabase user id를 넣는다. 연간 variant가 없거나 두 주기에 같은 ID가 설정되면 연간 요청은 501이다. `redirect_url = <설정한 사이트 주소>/dashboard?upgraded=1` | `app/api/checkout/route.ts`, `src/lib/payments/lemonsqueezy.ts` |
 | 복귀 | `?upgraded=1`을 감지하면 플랜 쿼리를 무효화하고 파라미터를 지운다 | `src/components/UpgradeReturnWatcher.tsx` |
-| webhook | LS: `order_created`는 pro, `subscription_*`는 status로 판단(`active`/`on_trial`/`past_due`면 pro, 나머지는 free). Toss: `PAYMENT.DONE`은 pro, `PAYMENT.CANCELED`/`SUBSCRIPTION.CANCELED`는 free | `app/api/webhooks/{lemonsqueezy,toss}/route.ts` |
+| webhook | LS는 설정한 모드·스토어·상품과 일치하는 결제 완료 주문과 구독 상태만 반영한다. 청구서 이벤트는 무시한다. Toss: `PAYMENT.DONE`은 pro, `PAYMENT.CANCELED`/`SUBSCRIPTION.CANCELED`는 free | `app/api/webhooks/{lemonsqueezy,toss}/route.ts` |
 | 중복·순서 | `webhook_events`의 `(provider, event_id)`를 먼저 선점하고, `plan_updated_at` 워터마크보다 오래된 이벤트는 무시한다 | `src/lib/webhooks/dedup.ts`, `src/lib/payments/plan-sync.ts` |
-| 플랜 사용처 | 설정 계정·결제 카드와 모바일 프로필에서만 읽는다. 기능 제한(게이팅)에 plan을 쓰는 코드는 없다 | `src/data/plan/useUserPlan.ts` 사용처 |
+| 플랜 사용처 | PC와 모바일의 플랜 표시, 업그레이드 버튼과 서버의 체크아웃 허용 여부에 사용한다 | `src/data/plan/useUserPlan.ts` 사용처 |
 
 ### 6.2 화면 흐름
 
 - [ ] LS env가 비어 있을 때 업그레이드를 누르면 "결제 준비 중이에요. 곧 열릴 예정이에요."가 뜬다 (`src/lib/payments/useCheckout.ts`).
 - [ ] LS env를 설정한 상태에서 PC 업그레이드를 누르면 LS 결제 페이지(연간)로 이동한다. 모바일 시트에서 월간을 고르면 월간 variant로 이동한다.
-- [ ] (LS 테스트 모드) 결제를 마치면 `/dashboard?upgraded=1`로 돌아오고, 주소에서 `upgraded`가 사라진다. 설정 계정·결제가 Pro로 바뀌는지 확인한다. webhook이 늦게 오면 새로고침한다(플랜 쿼리는 5분 동안 신선한 것으로 취급됨).
+- [ ] (`LEMONSQUEEZY_TEST_MODE=1`, 테스트 전용 DB와 상점) 결제를 마치면 `/dashboard?upgraded=1`로 돌아오고, 주소에서 `upgraded`가 사라진다. 설정 계정·결제가 Pro로 바뀌는지 확인한다. 웹훅이 늦게 오면 30초 동안의 재조회 후에도 무료로 표시되는지 확인한다.
 - [ ] DB: `profiles.plan='pro'`이고 `plan_updated_at`이 이벤트의 `data.attributes.updated_at`이다. `webhook_events`에 `provider='lemonsqueezy'` 행이 있다.
-- [ ] Pro 계정은 모바일 프로필에 Pro 배지가 보이고 업그레이드 배너가 숨겨진다. 사이드바 하단·설정 프로필 상단·모바일 메뉴의 '무료 플랜' 문구는 플랜과 상관없는 고정 문자열이라 그대로 남는 것이 현재 동작이다 (`Shell.tsx`, `sections/Profile.tsx`, `mobile/tabs/Menu.tsx`).
+- [ ] Pro 계정은 모바일 프로필에 Pro 배지가 보이고 업그레이드 배너가 숨겨진다. 사이드바·설정 프로필·모바일 메뉴에서도 조회된 플랜이 일치한다 (`Shell.tsx`, `sections/Profile.tsx`, `mobile/tabs/Menu.tsx`).
 - [ ] 가격을 바꿨을 때나 배포 전에 `pnpm verify:pricing`을 실행한다. 종료 코드 0은 일치, 1은 불일치, 2는 env 또는 API 오류다 (`scripts/verify-pricing.ts`).
 
 ### 6.3 webhook 직접 호출 (로컬)
 
-LemonSqueezy가 로컬 서버로 실제 webhook을 보낼 방법(터널 등)은 저장소에 없다. 그래서 서명한 요청을 직접 보낸다. `.env`에 `LEMONSQUEEZY_WEBHOOK_SECRET`과 `SUPABASE_SERVICE_ROLE_KEY`를 넣고 `pnpm dev`를 띄운 뒤, 셸에도 같은 시크릿을 변수로 둔다. Toss 예시는 `README.md`의 "결제 webhook 테스트"에 있다(헤더 `Toss-Signature`).
+LemonSqueezy가 로컬 서버로 실제 webhook을 보낼 방법(터널 등)은 저장소에 없다. 그래서 서명한 요청을 직접 보낸다. `.env`에 `LEMONSQUEEZY_WEBHOOK_SECRET`과 `SUPABASE_SERVICE_ROLE_KEY`를 넣고 `pnpm dev`를 띄운 뒤, 셸에도 같은 시크릿을 변수로 둔다. 테스트 전용 앱에 `LEMONSQUEEZY_TEST_MODE=1`을 설정한다. 아래 예제의 11과 21은 테스트 스토어와 상품 ID로 교체한다. Toss 예시는 `README.md`의 "결제 webhook 테스트"에 있다(헤더 `Toss-Signature`).
 
 ```bash
-BODY='{"meta":{"event_name":"subscription_updated","custom_data":{"user_id":"<UID>"}},"data":{"attributes":{"status":"active","updated_at":"2026-12-14T00:00:00Z"}}}'
+BODY='{"meta":{"event_name":"subscription_updated","custom_data":{"user_id":"<UID>"}},"data":{"type":"subscriptions","attributes":{"test_mode":true,"store_id":11,"variant_id":21,"status":"active","updated_at":"2026-12-14T00:00:00Z"}}}'
 SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$LEMONSQUEEZY_WEBHOOK_SECRET" | awk '{print $2}')
 curl -i -X POST http://localhost:3000/api/webhooks/lemonsqueezy \
   -H "Content-Type: application/json" -H "X-Signature: $SIG" -d "$BODY"
@@ -295,12 +322,13 @@ curl -i -X POST http://localhost:3000/api/webhooks/lemonsqueezy \
 | 요청 | 기대 응답 | DB · 서버 로그 |
 | --- | --- | --- |
 | 위 요청 (`active`) | 200 `{"received":true}` | `plan='pro'`, `plan_updated_at`=2026-12-14 00:00 UTC. `webhook_events`에 1행이 생기고, `meta.webhook_id`가 없으면 `event_id`는 `sha256:<hex>` |
-| 같은 BODY 재전송 | 200 `{"received":true,"duplicate":true}` | 변화 없음. `0012`가 없으면 200 `{"received":true}`와 함께 "dedup 미적용" 경고 로그 |
-| `cancelled` + 더 이른 `updated_at` | 200 | plan 유지, "stale" 로그 |
-| `cancelled` + 더 늦은 `updated_at` | 200 | `plan='free'` |
-| `custom_data.user_id` 없음 | 200 | plan 변화 없음(`webhook_events`에는 1행이 생김), `skipped: no_user` 로그 |
-| `SUPABASE_SERVICE_ROLE_KEY` 없음 | 200 | 변화 없음(dedup도 건너뜀), `skipped: not_configured` 로그 |
-| 플랜과 무관한 `event_name` | 200 | `(no-op)` 로그, `webhook_events` 행 없음 |
+| 같은 BODY 재전송 | 200 `{"received":true,"duplicate":true}` | 변화 없음. `0012`가 없으면 플랜 변경 없이 503 |
+| `expired` + 더 이른 `updated_at` | 200 | plan 유지, "stale" 로그 |
+| `cancelled` + 미래의 `ends_at` | 200 | 유예 기간 동안 Pro 유지 |
+| `expired` + 더 늦은 `updated_at` | 200 | `plan='free'` |
+| `custom_data.user_id` 없음 | 200 | plan 변화 없음(`webhook_events` 선점 없음), `skipped: no_user` 로그 |
+| `SUPABASE_SERVICE_ROLE_KEY` 없음 | 503 | 유효한 구독 이벤트를 선점하지 않고 재전송을 기다림 |
+| 플랜과 무관한 `event_name` | 200 | `webhook_events` 행 없음 |
 | 서명 불일치 | 401 | — |
 | 시크릿 미설정 | 503 | — |
 | 서명은 맞지만 JSON이 아님 | 400 | — |
@@ -330,12 +358,15 @@ from public.webhook_events order by received_at desc limit 5;
 
 ## 8. 데이터 격리 (RLS)
 
+- [ ] [읽기 전용 구조 점검](../supabase/checks/release.sql)을 대상 프로젝트 SQL Editor에서 실행한다. 12행이 모두 `expected structure`인지 확인한다. 이 검사는 테이블과 RLS, 정책 개수와 명령, 웹훅 기본키, 플랜 보호 트리거의 존재를 확인한다.
+- [ ] `details`에서 프로필은 `id`, 도메인 테이블은 `user_id`와 `auth.uid()`가 일치해야 한다. UPDATE의 기존 행 조건과 변경 후 조건을 모두 확인한다. 웹훅 테이블의 일반 사용자 정책은 없어야 한다. 구조 확인 후에도 아래 두 계정으로 실제 접근을 확인한다.
+
 근거: `0003`·`0004`에서 만든 `auth.uid() = user_id` 정책을 `0006`이 `(select auth.uid())` 형태로 다시 작성했다(`profiles`와 도메인 테이블 10개). `webhook_events`는 RLS가 켜져 있고 정책이 없어 일반 사용자는 전부 차단된다 (`0012`).
 
 - [ ] UI: A와 B가 각각 같은 종류의 데이터를 만든다. 서로의 화면에 보이지 않아야 한다.
 - [ ] REST: B 토큰으로 `notes`를 조회하면 B의 행만 나온다.
 - [ ] REST: B 토큰으로 `webhook_events`를 조회하면 `[]`가 나온다.
-- [ ] **확인 포인트 — 플랜 자가 변경**: B 토큰으로 자기 `profiles` 행의 `plan`을 `pro`로 PATCH해 본다. `profiles_update_own` 정책에는 컬럼 제한이 없고, 저장소의 마이그레이션에는 `plan` 변경을 막는 장치가 없다. 성공하면 결함이다(대시보드에서 컬럼 권한을 따로 막았는지는 확인 불가). 시험한 뒤에는 원래 값으로 돌려놓는다.
+- [ ] 테스트 DB에 0013을 적용한 뒤 일반 계정의 프로필 저장으로 plan과 plan_updated_at이 변경되지 않는지 확인한다.
 
 ```bash
 # access token 을 얻는 방법은 저장소에 정의돼 있지 않다
@@ -350,7 +381,7 @@ curl -i -X PATCH "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/profiles?id=eq.<B_UID>" \
 
 ## 9. 현재 상태 요약
 
-### 9.1 확인 포인트 모음 (코드 판독상 의심, 브라우저 확인 필요)
+### 9.1 확인 포인트 모음 (코드 판독상 의심, 브라우저 확인 필요) (2026-12-14 당시 기록, 현재 동작은 위 검증 절차 우선)
 
 | # | 내용 | 근거 | 절 |
 | --- | --- | --- | --- |
@@ -363,7 +394,7 @@ curl -i -X PATCH "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/profiles?id=eq.<B_UID>" \
 | S7 | 서버 blob이 비었거나 조회가 실패하면 로컬 환경설정(이전 사용자 것일 수 있음)이 서버로 push됨 | `src/data/preferences.ts`, `src/data/source/preferences-remote.ts` | 5.3 |
 | S8 | 사용자가 자기 `profiles.plan`을 직접 바꿀 수 있는지 | `0006`, `0011` | 8 |
 
-### 9.2 남은 일 (미연결·준비중 — 근거 있는 것만)
+### 9.2 남은 일 (미연결·준비중 — 근거 있는 것만) (2026-12-14 당시 기록, 현재 동작은 위 검증 절차 우선)
 
 | 영역 | 현재 상태 | 근거 | 출처 |
 | --- | --- | --- | --- |
@@ -372,7 +403,7 @@ curl -i -X PATCH "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/profiles?id=eq.<B_UID>" \
 | 체크리스트 시간 | `due_at`을 쓰지 않아 live에서 시간 라벨이 빔 | `mappers/checklist.ts` 주석 "별도 시간 picker로 처리 예정" | 이전 문서 B5 · 코드 주석 |
 | 구독 다음 결제일 | `next_billing_at`을 항상 '이번 달 결제일'로 계산(연간 포함). 수정 경로가 없어서 지금은 추가할 때만 영향 | `mappers/subscriptions.ts` | 이전 문서 B2 |
 | 구독 주기 | DB의 `weekly`가 도메인에서 '월'로 매핑됨 | `mappers/subscriptions.ts` | 이전 문서 B6 |
-| 도메인 id 타입 | memos·sticky·checklist 도메인 id를 `number`로 강제 캐스팅 | `mappers/{memos,sticky-notes,checklist}.ts` | 이전 문서 B7 |
+| 도메인 id 타입 | 저장 후 다시 로그인해도 같은 UUID로 수정·삭제되는지 확인 | `mappers/{memos,sticky-notes,checklist}.ts` | 모의 테스트 통과 |
 | 구독 수정·삭제 | 수정 모달의 저장·삭제가 모달 닫기뿐. 매퍼가 `active` boolean만 쓰므로 '해지' 상태를 표현할 수 없음 | `SubsPage.tsx` `SubEditModal`, `mappers/subscriptions.ts` | 이전 문서(구독 add/edit 미연결) |
 | 구독 사용량 | 정적 시드 | `src/data/subscriptions.ts` "Static-for-now; supabase swap point" | 코드 주석 |
 | 메모 폴더·휴지통 | 기존 메모의 폴더를 옮길 UI가 없음. 휴지통 폴더는 항상 빈 목록이고 삭제는 영구 삭제 | `MemoPage.tsx`, `src/data/memos.ts` | 이전 문서의 미결 질문 |
@@ -402,4 +433,4 @@ curl -i -X PATCH "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/profiles?id=eq.<B_UID>" \
   | B4 | calendar_events의 place/cat/alarm/repeat 컬럼 부재 또는 매퍼 누락 | 코드상 해소: `0010` 컬럼 + events 매퍼 + 모달 controlled 전환. DB 적용 여부는 확인 불가 |
   | B5 | 체크리스트 새 항목의 시간 라벨이 사라짐 | 남음 |
   | B6 | 구독 `weekly`가 '월'로 매핑됨 | 남음 |
-  | B7 | memos/sticky/checklist id를 `number`로 강제 캐스팅 | 남음 (§3.7 새 메모 선택 문제와 관련) |
+  | B7 | 메모·스티커·체크리스트 UUID 타입 | 2026-12-16에 강제 캐스팅 제거. 실환경 확인 필요 |

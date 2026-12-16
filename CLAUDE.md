@@ -17,10 +17,11 @@ UI 는 2026-12 "Paper 2.0" 리디자인 기준이다. 토큰·공용 컴포넌�
 - `pnpm start` — production 서버.
 - `pnpm typecheck` — `tsc --noEmit`.
 - `pnpm lint` — `eslint . --ext .js,.jsx,.ts,.tsx --max-warnings 0`.
-- `pnpm verify` — typecheck + lint + build 일괄 실행. **커밋 전 게이트로 이걸 돌릴 것.** (스크립트가 `pnpm` 을 직접 부르므로 `corepack enable` 로 pnpm 이 PATH 에 있어야 한다.)
+- `pnpm verify` — typecheck + lint + test + build 일괄 실행. **커밋 전 게이트로 이걸 돌릴 것.** (스크립트가 `pnpm` 을 직접 부르므로 `corepack enable` 로 pnpm 이 PATH 에 있어야 한다.)
 - `pnpm verify:pricing` — 표시가 ↔ LemonSqueezy 실청구액 대조 (수동 실행).
 
-> 테스트 러너 없음. 검증은 `pnpm verify` + 데모 모드 화면 확인.
+- `pnpm test` — Node 내장 테스트 러너와 tsx로 회귀 테스트를 실행한다.
+- `pnpm dev:demo` — 로컬 설정 파일을 유지하면서 Supabase 연결 없이 데모 데이터로 개발 서버를 띄운다.
 
 Path alias `@/*` → `src/*`. `app/`, `proxy.ts` 는 레포 루트에 위치.
 
@@ -33,7 +34,7 @@ Path alias `@/*` → `src/*`. `app/`, `proxy.ts` 는 레포 루트에 위치.
 - 선택: `NEXT_PUBLIC_SITE_URL` (기본 `https://www.dayflow.cloud`), `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_*`, `TOSS_WEBHOOK_SECRET`, `NEXT_PUBLIC_APP_VERSION`.
 - `NEXT_PUBLIC_SHOW_TWEAKS=1` — production 빌드에서도 Tweaks 패널(데모 데이터 전환)을 띄운다. QA·미리보기 빌드용.
 
-Supabase env 미설정 시: `proxy.ts` 는 통과, 클라 `useAuth` 는 'guest', Tweaks 패널에서 "데모(시드)" 를 고르면 in-memory 시드(mock 모드)로 동작한다. **env 가 있으면 `/dashboard/*` 는 로그인 없이 못 들어가므로**, 로그인 없이 화면을 확인하려면 env 를 비우고 띄운다.
+시드 데이터로 화면을 확인할 때는 `pnpm dev:demo`를 쓴다. 일반 `pnpm dev`에서 Supabase 키가 비어 있으면 모의 로그인 후 빈 임시 저장소를 사용한다. 실 연동 중 초기화가 실패하면 재시도 화면을 표시한다.
 
 `WLD (4)/` 디렉토리는 시안 모음 — `tsconfig` exclude + `.eslintrc.cjs` ignorePatterns. **읽거나 grep 하지 말 것.**
 
@@ -56,8 +57,8 @@ app/
 ├ tools/ crop/ pdf/     — 로그인 없이 쓰는 무료 도구
 ├ dashboard/
 │  ├ layout.tsx        — 인증 확인 → PC 셸(AppFrame+Sidebar) 또는 MobileApp. 모달·검색·Tweaks 마운트
-│  ├ page.tsx          — 홈. RSC prefetch → HydrationBoundary → HomeClient
-│  ├ txns/ calendar/ memo/ subs/ : page.tsx (RSC prefetch) + *Client.tsx
+│  ├ page.tsx          — 홈의 HomeClient 진입점
+│  ├ txns/ calendar/ memo/ subs/ : page.tsx 에서 *Client.tsx 를 내보낸다
 │  ├ ledger/           — /dashboard/txns 로 redirect (가계부·거래내역 통합)
 │  ├ settings/         — 단일 라우트, 8개 섹션을 탭으로 전환
 │  └ salary/ loan/ cash/ — 계산기 (클라 전용)
@@ -84,10 +85,11 @@ app/
 ### 데이터 레이어 (3-tier)
 
 ```
-component → useXxx() (TanStack Query) → Repository → Store (useSyncExternalStore) → DataSource (mock | supabase)
+DataSource (mock | supabase) → Repository.store → useSyncExternalStore → useXxx() → component
 ```
 
-- 서버(RSC): `src/server/` — 도메인 fetcher, `_session.ts`(요청당 1회 세션), `keys.ts`(RSC ↔ 클라 query key), `prefetch.ts`.
+- 대시보드 레이아웃에서 인증과 클라이언트 저장소 초기화를 마친 뒤 화면을 마운트한다. PC와 모바일이 같은 저장소 스냅샷을 구독한다.
+- `src/server/keys.ts` 의 플랜 캐시 키는 플랜 조회와 결제 복귀 확인에서 공유한다.
 - 클라: `src/data/` — `store.ts`(불변 스냅샷 store), `source/{types,mock,supabase,index}.ts`, `source/mappers/*`(row ↔ 도메인), `useRepositoryQuery.ts`, 도메인 훅 파일들.
 - 모든 도메인 훅은 `upsert` / `remove` 를 돌려준다. **폼·모달의 저장·삭제 버튼은 반드시 이 둘로 끝나야 한다** (`onClose` 만 부르면 입력이 사라진다).
 
