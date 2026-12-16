@@ -362,34 +362,37 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
         {page}
       </main>
 
-      <nav className={styles.dfmTabbar} aria-label="탭" inert={memoDetailsOpen}>
-        {TAB_ITEMS.slice(0, 2).map((t) => (
-          <TabButton
-            key={t.key}
-            item={t}
-            active={!stackTop && tab === t.key}
-            onSelect={navigate}
-          />
-        ))}
-        <div className={styles.dfmFabCell}>
-          <button
-            type="button"
-            className={styles.dfmFab}
-            onClick={fabAction.run}
-            aria-label={fabAction.label}
-          >
-            <Icon name="plus" size={24} />
-          </button>
-        </div>
-        {TAB_ITEMS.slice(2).map((t) => (
-          <TabButton
-            key={t.key}
-            item={t}
-            active={!stackTop && tab === t.key}
-            onSelect={navigate}
-          />
-        ))}
-      </nav>
+      <div className={styles.dfmBottom}>
+        <nav className={styles.dfmTabbar} aria-label="탭" inert={memoDetailsOpen}>
+          {TAB_ITEMS.slice(0, 2).map((t) => (
+            <TabButton
+              key={t.key}
+              item={t}
+              active={!stackTop && tab === t.key}
+              onSelect={navigate}
+            />
+          ))}
+          <div className={styles.dfmFabCell}>
+            <button
+              type="button"
+              className={styles.dfmFab}
+              onClick={fabAction.run}
+              aria-label={fabAction.label}
+            >
+              <Icon name="plus" size={24} />
+            </button>
+          </div>
+          {TAB_ITEMS.slice(2).map((t) => (
+            <TabButton
+              key={t.key}
+              item={t}
+              active={!stackTop && tab === t.key}
+              onSelect={navigate}
+            />
+          ))}
+        </nav>
+        <ToastHost />
+      </div>
 
       <SheetSlot open={txnDetail.open}>
         {(shown) =>
@@ -477,8 +480,6 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
           onClose={closeMemo}
         />
       )}
-
-      <ToastHost />
     </div>
   );
 };

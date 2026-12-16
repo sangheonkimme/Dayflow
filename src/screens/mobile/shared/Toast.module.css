@@ -2,7 +2,7 @@
 .host {
   position: absolute;
   right: 0;
-  bottom: calc(var(--dfm-tabbar-h, 64px) + var(--dfm-safe-bottom, 0px) + var(--space-3));
+  bottom: calc(100% + var(--space-3));
   left: 0;
   z-index: 60;
   display: flex;
