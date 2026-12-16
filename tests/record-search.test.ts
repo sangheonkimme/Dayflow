@@ -31,3 +31,12 @@ test("검색 결과가 많아도 표시할 행만 만들고 더 보기로 끝까
   assert.deepEqual(first.hits, [0, 1, 2, 3, 4]);
   assert.equal(searchGroup(items, 2500, String).hits.at(-1), "2499");
 });
+
+test("PC와 모바일에서 표시된 금액 기호와 일정 날짜·시간을 함께 검색한다", () => {
+  const txn: Txn = { id: 1, label: "간식", date: "2026-12-16", amount: -3200, type: "out", cat: "식비" };
+  for (const q of ["3,200", "−₩3,200 · 식비", "₩3,200"]) assert.ok(matchesTransaction(q, txn));
+  assert.equal(matchesTransaction("+₩3,200", txn), false);
+  const event = { id: "1", title: "회의", date: txn.date, startTime: "09:30" };
+  assert.ok(matchesEvent("2026-12-16 09:30", event));
+  assert.ok(matchesEvent("2026-12-16 · 종일", { ...event, allDay: true }));
+});

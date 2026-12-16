@@ -1,3 +1,4 @@
+import { formatAmount } from "@/lib/format";
 import type { CalendarEvent, MemoDoc, Txn } from "@/types";
 import { memoPlainText } from "./memos";
 
@@ -7,13 +8,25 @@ export function matches(query: string, ...fields: SearchValue[]) {
   return fields.some((value) => value != null && String(value).toLowerCase().includes(query));
 }
 
+export function transactionSummary(txn: Txn) {
+  const money = formatAmount(txn.amount, { type: txn.type });
+  return txn.cat ? `${money} · ${txn.cat}` : money;
+}
+
+export function eventSummary(event: CalendarEvent) {
+  if (event.allDay) return `${event.date} · 종일`;
+  return event.startTime ? `${event.date} ${event.startTime}` : event.date;
+}
+
 export function matchesTransaction(query: string, txn: Txn) {
-  return matches(query, txn.label, txn.cat, txn.note, txn.memo, txn.pay, txn.date, Math.abs(txn.amount));
+  return matches(query, txn.label, txn.cat, txn.note, txn.memo, txn.pay, txn.date, Math.abs(txn.amount)) ||
+    (/[₩,+−]/.test(query) && matches(query, transactionSummary(txn)));
 }
 
 export function matchesEvent(query: string, event: CalendarEvent) {
   return matches(query, event.title, event.place, event.memo, event.cat, event.date, event.startTime,
-    event.allDay ? "종일" : undefined);
+    event.allDay ? "종일" : undefined) ||
+    (query.includes(" ") && matches(query, eventSummary(event)));
 }
 
 export function matchesMemo(query: string, memo: MemoDoc) {

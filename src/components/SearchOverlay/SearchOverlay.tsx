@@ -9,13 +9,12 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { Icon } from "@/components/Icon";
-import { matches, matchesEvent, matchesMemo, matchesTransaction, searchGroup } from "@/data/recordSearch";
-import { Button, EmptyState, formatAmount } from "@/components/ui";
-import { useTransactions } from "@/data/transactions";
-import { useEvents } from "@/data/events";
-import { useMemos, memoExcerpt } from "@/data/memos";
+import { eventSummary, matches, searchGroup, transactionSummary } from "@/data/recordSearch";
+import { Button, EmptyState } from "@/components/ui";
+import { useRecordSearch } from "@/hooks/useRecordSearch";
+import { memoExcerpt } from "@/data/memos";
 import { IMAGE_TOOLS_PUBLIC } from "@/lib/feature-flags";
-import type { CalendarEvent, Txn, TxnType } from "@/types";
+import type { CalendarEvent, Txn } from "@/types";
 import { useDialog } from "@/hooks/useDialog";
 import type { NavKey } from "@/lib/nav";
 import styles from "./SearchOverlay.module.css";
@@ -77,39 +76,15 @@ const GROUP_LABELS: Record<SearchEntryType, string> = {
   memo: "메모",
 };
 
-function formatTxnSub(amount: number, type: TxnType, cat?: string): string {
-  const money = formatAmount(amount, { type });
-  return cat ? `${money} · ${cat}` : money;
-}
-
-function formatEventSub(date: string, startTime?: string, allDay?: boolean): string {
-  if (allDay) return `${date} · 종일`;
-  return startTime ? `${date} ${startTime}` : date;
-}
-
 export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps) {
   const [q, setQ] = useState("");
   const [cursor, setCursor] = useState(0);
   const panel = useDialog(open, onClose);
   const results = useRef<HTMLDivElement>(null);
 
-  // 실데이터 — open=false 일 땐 컴포넌트 자체가 unmount 라 hook 호출 순서 안전.
-  const { all: txnsAll } = useTransactions();
-  const { data: events } = useEvents();
-  const { all: memosAll } = useMemos();
-
   const [limits, setLimits] = useState<Partial<Record<SearchEntryType, number>>>({});
   const ql = q.trim().toLowerCase();
-  const matchesByType = useMemo(() => {
-    if (!ql) return null;
-    return {
-      page: PAGE_INDEX.filter((p) => matches(ql, p.label, p.sub, p.label + " " + p.sub)),
-      txn: txnsAll.filter((t) => matchesTransaction(ql, t) ||
-        (/[₩,+−]/.test(ql) && matches(ql, formatTxnSub(t.amount, t.type, t.cat)))),
-      event: events.filter((e) => matchesEvent(ql, e) || matches(ql, formatEventSub(e.date, e.startTime, e.allDay))),
-      memo: memosAll.filter((m) => matchesMemo(ql, m)),
-    };
-  }, [ql, txnsAll, events, memosAll]);
+  const { txnHits, eventHits, memoHits } = useRecordSearch(ql);
 
   const { groups, flatResults, total } = useMemo(() => {
     const groups = new Map<SearchEntryType, { hits: SearchEntry[]; total: number; start: number }>();
@@ -122,25 +97,28 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
       flatResults.push(...group.hits);
       total += group.total;
     }
-    add("page", matchesByType?.page ?? PAGE_INDEX.slice(0, 6), (page) => page);
-    if (matchesByType) {
-      add("txn", matchesByType.txn, (txn) => ({
+    const pages = ql
+      ? PAGE_INDEX.filter((p) => matches(ql, p.label, p.sub, p.label + " " + p.sub))
+      : PAGE_INDEX.slice(0, 6);
+    add("page", pages, (page) => page);
+    if (ql) {
+      add("txn", txnHits, (txn) => ({
         type: "txn", id: "txns", txn, icon: txn.icon || "cash",
         label: txn.label || txn.note || txn.cat || "(이름 없음)",
-        sub: formatTxnSub(txn.amount, txn.type, txn.cat),
+        sub: transactionSummary(txn),
       }));
-      add("event", matchesByType.event, (event) => ({
+      add("event", eventHits, (event) => ({
         type: "event", id: "calendar", event, icon: "cal",
         label: event.title || "(제목 없음)",
-        sub: formatEventSub(event.date, event.startTime, event.allDay),
+        sub: eventSummary(event),
       }));
-      add("memo", matchesByType.memo, (memo) => ({
+      add("memo", memoHits, (memo) => ({
         type: "memo", id: "memo", memoId: String(memo.id), icon: "note",
         label: memo.title || "(제목 없음)", sub: memoExcerpt(memo, 60),
       }));
     }
     return { groups, flatResults, total };
-  }, [limits, matchesByType]);
+  }, [limits, ql, txnHits, eventHits, memoHits]);
 
   // cursor 가 결과 범위 밖이면 클램프.
   useEffect(() => {

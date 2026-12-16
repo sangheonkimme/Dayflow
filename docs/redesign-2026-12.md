@@ -402,7 +402,7 @@ nav.ts 의 export 는 NAV_KEYS, type NavKey, navKeyToHref(key)(기존과 동일)
 
 - **빠른 기록 전달**: `useModalStore().openTxn(undefined, text)` 를 부르면 거래 모달이 빠른 기록 모드로 열리고 입력칸에 `text` 가 들어간 채 시작한다. (`src/store/modal.ts`, `ModalState.quickText`, `TxnModal` 의 `initialQuickText` → `TxnQuick` 의 `initialText`)
 - **검색 열기**: `useSearchStore((s) => s.setOpen)(true)` (`src/store/search.ts`). dashboard layout 과 `HomeClient` 는 이미 이 store 를 쓴다.
-- **금액 포맷**: `formatWon` / `formatSignedWon` 은 `ko-KR` 로 고정됐다. 금액 표시는 공용 `Amount` 를 우선 쓴다.
+- **금액 포맷**: `formatWon` / `formatAmount` 은 `ko-KR` 로 고정됐다. 금액 표시는 공용 `Amount` 를 우선 쓴다.
 
 ### 8.6 문서 대조에서 확인된 기능 결함 — 해당 화면 작업자가 함께 고친다
 

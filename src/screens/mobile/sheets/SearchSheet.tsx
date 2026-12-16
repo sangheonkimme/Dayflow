@@ -1,14 +1,14 @@
 "use client";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/Icon";
-import { matches, matchesEvent, matchesMemo, matchesTransaction, searchGroup } from "@/data/recordSearch";
+import { matches, searchGroup } from "@/data/recordSearch";
 import { Amount, Button, EmptyState, Field } from "@/components/ui";
 import { useChecklist } from "@/data/checklist";
-import { useEvents } from "@/data/events";
-import { memoPlainText, useMemos } from "@/data/memos";
+import { useRecordSearch } from "@/hooks/useRecordSearch";
+import { memoPlainText } from "@/data/memos";
 import { useStickyNotes } from "@/data/sticky-notes";
 import { formatBillingRule, useSubscriptions } from "@/data/subscriptions";
-import { inferIcon, useTransactions } from "@/data/transactions";
+import { inferIcon } from "@/data/transactions";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
 import type {
   CalendarEvent,
@@ -83,12 +83,14 @@ export function SearchSheet({ open, onClose, onPick }: SearchSheetProps) {
     return () => window.clearTimeout(t);
   }, [open]);
 
-  const { all: txns } = useTransactions();
-  const { data: events } = useEvents();
+  const { txnHits, eventHits, memoHits } = useRecordSearch(query, "newest");
   const { all: subs } = useSubscriptions();
-  const { all: memos } = useMemos();
   const { data: stickies } = useStickyNotes();
   const { data: todos } = useChecklist();
+
+  const subHits = useMemo(() => query ? subs.filter((s) => matches(query, s.name, s.cat, s.price)) : [], [query, subs]);
+  const stickyHits = useMemo(() => query ? stickies.filter((n) => matches(query, n.title, n.text)) : [], [query, stickies]);
+  const todoHits = useMemo(() => query ? todos.filter((t) => matches(query, t.text)) : [], [query, todos]);
 
   const groups = useMemo<Group[]>(() => {
     if (!query) return [];
@@ -96,17 +98,6 @@ export function SearchSheet({ open, onClose, onPick }: SearchSheetProps) {
       label,
       ...searchGroup(items, limits[label] ?? PER_GROUP, toHit),
     });
-
-    const txnHits = txns
-      .filter((t) => matchesTransaction(query, t))
-      .sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? ""));
-    const eventHits = events
-      .filter((e) => matchesEvent(query, e))
-      .sort((a, b) => b.date.localeCompare(a.date));
-    const subHits = subs.filter((s) => matches(query, s.name, s.cat, s.price));
-    const memoHits = memos.filter((m) => matchesMemo(query, m));
-    const stickyHits = stickies.filter((n) => matches(query, n.title, n.text));
-    const todoHits = todos.filter((t) => matches(query, t.text));
 
     return [
       group("거래", txnHits, (t) => ({
@@ -154,7 +145,7 @@ export function SearchSheet({ open, onClose, onPick }: SearchSheetProps) {
         pick: { kind: "todo", task: t },
       })),
     ].filter((g) => g.total > 0);
-  }, [query, txns, events, subs, memos, stickies, todos, limits]);
+  }, [query, txnHits, eventHits, subHits, memoHits, stickyHits, todoHits, limits]);
 
   const total = groups.reduce((a, g) => a + g.total, 0);
 
