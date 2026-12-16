@@ -7,9 +7,14 @@ type Page<Row> = {
 };
 
 export async function readAll<Row extends { id: string }>(
-  query: { range(from: number, to: number): PromiseLike<Page<Row>> },
+  query: {
+    range(from: number, to: number): PromiseLike<Page<Row>>;
+    abortSignal(signal: AbortSignal): unknown;
+  },
   assertActive?: () => void,
+  signal?: AbortSignal,
 ): Promise<Row[]> {
+  if (signal) query.abortSignal(signal);
   const rows: Row[] = [];
   const ids = new Set<string>();
   const size = 1000;

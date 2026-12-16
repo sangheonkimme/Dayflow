@@ -113,6 +113,7 @@ test("a sign-out invalidates pending mutations even when the same account signs 
   assert.equal(controller.isDataSourceReady(session), false);
   assert.equal(controller.isCurrentRepository(oldTransactions), false);
   assert.equal(controller.invalidateLiveSession(session.userId), false);
+  await assert.rejects(controller.retryDataSource(), /superseded/);
   await oldWrite;
   assert.deepEqual(requests, []);
 

@@ -32,13 +32,14 @@ export async function loadCategoryCache(
   client: SupabaseClient<Database>,
   userId: string,
   assertActive?: () => void,
+  signal?: AbortSignal,
 ): Promise<CategoryCache> {
   const query = client
     .from("categories")
     .select("*", { count: "exact" })
     .eq("user_id", userId)
     .order("id");
-  const data = await readAll(query, assertActive);
+  const data = await readAll(query, assertActive, signal);
   const cache: CategoryCache = { byId: new Map(), byKey: new Map() };
   for (const row of data) {
     cache.byId.set(row.id, row);

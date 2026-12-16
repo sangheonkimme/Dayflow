@@ -73,6 +73,50 @@ test("a live repository failure prevents access until a fresh initialization suc
   assert.equal(requests.length, requestsBeforeSignOut);
 });
 
+test("a stalled initial read is aborted so the dashboard can retry with a fresh source", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const readStarted = deferred();
+  const readAborted = deferred();
+  let stallNotes = true;
+  const client = createClient<Database>("https://dayflow-test.invalid", "test-key", {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: {
+      fetch: async (input, options) => {
+        const request = new Request(input, options);
+        if (new URL(request.url).pathname === "/rest/v1/notes" && stallNotes) {
+          readStarted.resolve();
+          await new Promise<never>((_, reject) => {
+            request.signal.addEventListener("abort", () => {
+              readAborted.resolve();
+              reject(request.signal.reason);
+            }, { once: true });
+          });
+        }
+        return Response.json([]);
+      },
+    },
+  });
+  const controller = createDataSourceController(
+    (userId, assertActive, signal) => createSupabaseSource(client, userId, assertActive, signal),
+    100,
+  );
+  const live = { mode: "live", userId: "user-a" } as const;
+  controller.configureDataSource(live);
+
+  const failure = assert.rejects(controller.getReadyPromise(), /timed out/);
+  await readStarted.promise;
+  t.mock.timers.tick(100);
+  await Promise.all([failure, readAborted.promise]);
+  assert.equal(controller.isDataSourceReady(live), false);
+  assert.throws(controller.getDataSource, /not ready/);
+
+  stallNotes = false;
+  await controller.retryDataSource();
+  assert.equal(controller.isDataSourceReady(live), true);
+  t.mock.timers.tick(100);
+  await controller.getDataSource().memos.init();
+});
+
 test("a superseded initialization cannot publish after sign-out and re-login", async () => {
   const started = deferred();
   const finish = deferred();

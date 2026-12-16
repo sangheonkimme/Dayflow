@@ -64,6 +64,7 @@ function makeRepo<T extends Identifiable, K extends RecordTable>(
   client: Client,
   userId: string,
   assertActive: () => void,
+  signal: AbortSignal | undefined,
   store: Store<T>,
   cfg: {
     table: K;
@@ -85,7 +86,7 @@ function makeRepo<T extends Identifiable, K extends RecordTable>(
           ascending: cfg.orderBy.ascending ?? false,
         });
       await refreshStore(store, async () =>
-        (await readAll(q.order("id"), assertActive)).map(cfg.toDomain),
+        (await readAll(q.order("id"), assertActive, signal)).map(cfg.toDomain),
       );
     },
     upsert: async (input) => {
@@ -116,10 +117,11 @@ export async function createSupabaseSource(
   client: Client,
   userId: string,
   assertActive: () => void,
+  signal?: AbortSignal,
 ): Promise<DataSource> {
   // 거래 목록과 분류를 병렬로 읽는다. 구독과 거래가 같은 분류 캐시를 사용한다.
   let categories: ReturnType<typeof loadCategoryCache> | undefined;
-  const getCategories = () => categories ??= loadCategoryCache(client, userId, assertActive);
+  const getCategories = () => categories ??= loadCategoryCache(client, userId, assertActive, signal);
 
   function guard<T extends Identifiable>(repo: Repository<T>): Repository<T> {
     return {
@@ -163,7 +165,7 @@ export async function createSupabaseSource(
         .order("occurred_at", { ascending: false })
         .order("id");
       await refreshStore(txnStore, async () => {
-        const [rows] = await Promise.all([readAll(query, assertActive), getCategories()]);
+        const [rows] = await Promise.all([readAll(query, assertActive, signal), getCategories()]);
         assertActive();
         return rows.map(TxnMap.toDomain);
       });
@@ -215,7 +217,7 @@ export async function createSupabaseSource(
         .order("next_billing_at", { ascending: true })
         .order("id");
       await refreshStore(subStore, async () =>
-        (await readAll(query, assertActive)).map(SubMap.toDomain),
+        (await readAll(query, assertActive, signal)).map(SubMap.toDomain),
       );
     },
     upsert: async (input) => {
@@ -267,7 +269,7 @@ export async function createSupabaseSource(
     transactions: guard(transactions),
     subscriptions: guard(subscriptions),
     events: guard(
-      makeRepo(client, userId, assertActive, eventStore, {
+      makeRepo(client, userId, assertActive, signal, eventStore, {
         table: "calendar_events",
         toDomain: EventMap.toDomain,
         toRow: EventMap.toRow,
@@ -275,7 +277,7 @@ export async function createSupabaseSource(
       }),
     ),
     memos: guard(
-      makeRepo(client, userId, assertActive, memoStore, {
+      makeRepo(client, userId, assertActive, signal, memoStore, {
         table: "notes",
         toDomain: MemoMap.toDomain,
         toRow: MemoMap.toRow,
@@ -283,7 +285,7 @@ export async function createSupabaseSource(
       }),
     ),
     stickyNotes: guard(
-      makeRepo(client, userId, assertActive, stickyStore, {
+      makeRepo(client, userId, assertActive, signal, stickyStore, {
         table: "sticky_notes",
         toDomain: StickyMap.toDomain,
         toRow: StickyMap.toRow,
@@ -291,7 +293,7 @@ export async function createSupabaseSource(
       }),
     ),
     checklist: guard(
-      makeRepo(client, userId, assertActive, checklistStore, {
+      makeRepo(client, userId, assertActive, signal, checklistStore, {
         table: "checklist_items",
         toDomain: ChecklistMap.toDomain,
         toRow: ChecklistMap.toRow,
@@ -299,7 +301,7 @@ export async function createSupabaseSource(
       }),
     ),
     pinnedInfo: guard(
-      makeRepo(client, userId, assertActive, pinnedStore, {
+      makeRepo(client, userId, assertActive, signal, pinnedStore, {
         table: "pinned_info",
         toDomain: PinnedMap.toDomain,
         toRow: PinnedMap.toRow,
@@ -318,7 +320,7 @@ export async function createSupabaseSource(
           .order("date", { ascending: false })
           .order("id");
         await refreshStore(dailyStore, async () =>
-          (await readAll(query, assertActive)).map(DailyMap.toDomain),
+          (await readAll(query, assertActive, signal)).map(DailyMap.toDomain),
         );
       },
       upsert: async (input) => {
