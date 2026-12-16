@@ -356,7 +356,6 @@ export type Database = {
           account_id: string | null;
           active: boolean;
           amount: number;
-          billing_day: number | null;
           category_id: string | null;
           created_at: string;
           cycle: string;
@@ -369,7 +368,6 @@ export type Database = {
           account_id?: string | null;
           active?: boolean;
           amount: number;
-          billing_day?: number | null;
           category_id?: string | null;
           created_at?: string;
           cycle: string;
@@ -382,7 +380,6 @@ export type Database = {
           account_id?: string | null;
           active?: boolean;
           amount?: number;
-          billing_day?: number | null;
           category_id?: string | null;
           created_at?: string;
           cycle?: string;

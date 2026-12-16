@@ -226,8 +226,8 @@
 ### 3.8 정기구독 (`subscriptions`)
 
 - [ ] PC와 모바일에서 이름, 금액, 분류, 주기, 결제일을 입력해 구독을 추가한다. 새로고침 후에도 값이 유지되는지 확인한다.
-  - `cycle`은 `monthly` 또는 `yearly`다. `next_billing_at`은 오늘을 포함한 다음 결제일이다. 월 31일 구독은 31일이 없는 달을 건너뛴다.
-- [ ] 0014 적용 후 연간 2월 29일 구독을 저장한다. 평년에는 2월 28일이 다음 결제일이어도 `billing_day=29`이고 편집 화면에는 29일이 표시된다. 윤년에는 29일로 계산한다. 기존 NULL 행은 저장된 날짜를 유지한다.
+  - `cycle`은 `monthly` 또는 `yearly`다. 월간 `next_billing_at`은 `2000-01-DD` 형식의 기준일이다. 월 31일 구독은 31일이 없는 달을 건너뛴다.
+- [ ] 연간 2월 29일 구독을 저장하고 금액을 수정한 뒤 다시 로그인한다. DB 기준일은 `2000-02-29`이고 편집 화면에는 29일이 표시된다. 평년 결제 예정일은 28일, 윤년은 29일이다.
 - [ ] 금액을 수정하고 새로고침한다. 삭제를 취소하면 구독이 남고, 삭제를 확정하면 새로고침한 후에도 사라진다.
 - 화면에 나오는 사용량·절약 분석 데이터는 정적 시드다 (`src/data/subscriptions.ts` `SUBSCRIPTION_USAGE_SEEDS`).
 
@@ -388,7 +388,7 @@ curl -i -X PATCH "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/profiles?id=eq.<B_UID>" \
 | S1 | 거래 `occurred_at`을 문자열로 잘라 읽어 KST에서 날짜·시간이 어긋나고, 수정 저장할 때마다 누적될 수 있음 | `mappers/transactions.ts` (`mappers/events.ts` 주석과 비교) | 3.1 |
 | S2 | 거래 빠른·상세 입력의 날짜가 UTC 날짜(KST 00~09시면 전날) | `TxnModal.tsx` | 3.1 |
 | S3 | 모바일 일정 추가가 `ev-…` id를 uuid 컬럼에 보냄 → insert 실패 예상 | `AddEventSheet.tsx`, `mappers/events.ts` | 4 |
-| S4 | 월말과 윤일 결제일 보존 확인 | `mappers/subscriptions.ts`, 0014 | 3.8 |
+| S4 | 월말과 윤일 결제일 보존 확인 | `mappers/subscriptions.ts` | 3.8 |
 | S5 | 체크리스트·핀 `position`이 항상 0이라 순서가 불안정 | `mappers/checklist.ts`, `StickyNotes.tsx` `addPin` | 3.4, 3.6 |
 | S6 | 새 메모의 임시 id와 DB uuid가 달라 다른 메모가 열림 | `MemoPage.tsx` | 3.7 |
 | S7 | 서버 blob이 비었거나 조회가 실패하면 로컬 환경설정(이전 사용자 것일 수 있음)이 서버로 push됨 | `src/data/preferences.ts`, `src/data/source/preferences-remote.ts` | 5.3 |
@@ -401,7 +401,7 @@ curl -i -X PATCH "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/profiles?id=eq.<B_UID>" \
 | 거래 결제수단 | 결제수단이 `account_id`로 연결되지 않음. 모달 select와 모바일 시트 선택 모두 저장 안 됨 | `supabase.ts` transactions `upsert`가 `accountId`를 넘기지 않음 | 이전 문서 B3 |
 | 거래 수정 | 수정 모달의 날짜·시간 입력이 저장되지 않음 | `TxnModal.tsx` (uncontrolled) | 코드 |
 | 체크리스트 시간 | `due_at`을 쓰지 않아 live에서 시간 라벨이 빔 | `mappers/checklist.ts` 주석 "별도 시간 picker로 처리 예정" | 이전 문서 B5 · 코드 주석 |
-| 구독 다음 결제일 | 월간은 유효한 다음 날짜로 이동한다. 연간 선택일 보존에는 0014가 필요하다. | `mappers/subscriptions.ts` | 이전 문서 B2 |
+| 구독 다음 결제일 | 월간은 유효한 다음 날짜로 이동한다. 연간 선택일은 윤년 기준 날짜로 보존한다. | `mappers/subscriptions.ts` | 이전 문서 B2 |
 | 구독 주기 | DB의 `weekly`가 도메인에서 '월'로 매핑됨 | `mappers/subscriptions.ts` | 이전 문서 B6 |
 | 도메인 id 타입 | 저장 후 다시 로그인해도 같은 UUID로 수정·삭제되는지 확인 | `mappers/{memos,sticky-notes,checklist}.ts` | 모의 테스트 통과 |
 | 구독 수정·삭제 | 편집 후 재조회와 삭제 취소·확정을 검증한다. | `tests/persistence.test.ts` | 3.8 |

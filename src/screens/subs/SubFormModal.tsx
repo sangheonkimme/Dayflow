@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { billingRule } from "@/lib/subscription-billing";
+import { useSubscriptionBilling } from "@/hooks/useSubscriptionBilling";
 import { useSubscriptionPrice } from "@/hooks/useSubscriptionPrice";
 import { Modal } from "@/components/Modal";
 import {
@@ -51,10 +51,8 @@ export function SubFormModal({ sub, onClose }: SubFormModalProps) {
 
   const [name, setName] = useState(sub?.name ?? "");
   const { amount: priceNum, formatted, error: invalidPrice, setPrice } = useSubscriptionPrice(sub?.price);
-  const [cycle, setCycle] = useState<SubCycle>(sub?.cycle ?? "월");
-  const billing = sub && billingRule(sub);
-  const [day, setDay] = useState(billing?.day ?? today.getDate());
-  const [month, setMonth] = useState(billing?.month ?? today.getMonth() + 1);
+  const { cycle, setCycle, month, setMonth, day, setDay, next, limit, hint } =
+    useSubscriptionBilling(sub);
   const [cat, setCat] = useState(sub?.cat ?? "기타");
   const [status, setStatus] = useState<SubStatus>(sub?.status ?? "active");
   const [confirmDel, setConfirmDel] = useState(false);
@@ -64,11 +62,6 @@ export function SubFormModal({ sub, onClose }: SubFormModalProps) {
   const nameError = submitted && !name.trim() ? "서비스 이름을 적어 주세요." : "";
   const priceError = submitted ? invalidPrice : "";
   const yearly = cycle === "월" ? priceNum * 12 : priceNum;
-  const billingHint = day <= 28
-    ? undefined
-    : cycle === "월"
-      ? `${day}일이 없는 달은 건너뛰어요.`
-      : "선택한 날짜가 없는 해에는 해당 월 말일에 결제돼요.";
 
   const handleSave = (event: React.FormEvent) => {
     event.preventDefault();
@@ -82,7 +75,7 @@ export function SubFormModal({ sub, onClose }: SubFormModalProps) {
       price: priceNum,
       cycle,
       day,
-      next: cycle === "년" ? `${pad2(month)}.${pad2(day)}` : undefined,
+      next,
       cat,
       // 색·머리글자는 카테고리와 이름을 따라간다.
       color: undefined,
@@ -168,9 +161,9 @@ export function SubFormModal({ sub, onClose }: SubFormModalProps) {
                 </select>
               </Field>
             )}
-            <Field label="결제일" hint={billingHint}>
+            <Field label="결제일" hint={hint}>
               <select value={day} onChange={(e) => setDay(Number(e.target.value))}>
-                {DAYS.map((d) => (
+                {DAYS.slice(0, limit).map((d) => (
                   <option key={d} value={d}>
                     {d}일
                   </option>

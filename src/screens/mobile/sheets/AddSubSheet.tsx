@@ -6,12 +6,12 @@ import {
   subscriptionCategoryOptions,
   useSubscriptions,
 } from "@/data/subscriptions";
-import { billingRule } from "@/lib/subscription-billing";
+import { useSubscriptionBilling } from "@/hooks/useSubscriptionBilling";
 import { useSubscriptionPrice } from "@/hooks/useSubscriptionPrice";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
 import { SheetFormActions } from "@/screens/mobile/sheets/SheetFormActions";
 import { DELETE_FAILED, SAVE_FAILED, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
-import type { SubCycle, SubStatus, Subscription } from "@/types";
+import type { SubStatus, Subscription } from "@/types";
 import f from "./forms.module.css";
 
 // 정기구독 추가·수정 시트. 저장 → useSubscriptions().upsert({ ...sub, ...변경 }),
@@ -38,8 +38,6 @@ const PRESETS: ReadonlyArray<{ name: string; price: number; cat: string }> = [
   { name: "쿠팡 와우", price: 7890, cat: "쇼핑" },
 ];
 
-const pad2 = (n: number) => String(n).padStart(2, "0");
-
 export interface AddSubSheetProps {
   open: boolean;
   onClose: () => void;
@@ -53,14 +51,11 @@ export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
   const { error, run, runDelete, close } = action;
   const formId = useId();
   const isEdit = editing != null;
-  const today = new Date();
-  const billing = editing && billingRule(editing);
 
   const [name, setName] = useState(editing?.name ?? "");
   const { amount: price, formatted, error: invalidPrice, setPrice } = useSubscriptionPrice(editing?.price);
-  const [cycle, setCycle] = useState<SubCycle>(editing?.cycle ?? "월");
-  const [day, setDay] = useState(billing?.day ?? today.getDate());
-  const [month, setMonth] = useState(billing?.month ?? today.getMonth() + 1);
+  const { cycle, setCycle, month, setMonth, day, setDay, next, limit, hint } =
+    useSubscriptionBilling(editing);
   const [cat, setCat] = useState(editing?.cat ?? SUB_CATEGORY_OPTIONS[0].id);
   const [status, setStatus] = useState<SubStatus>(editing?.status ?? "active");
 
@@ -85,7 +80,7 @@ export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
           price,
           cycle,
           day,
-          next: cycle === "년" ? `${pad2(month)}.${pad2(day)}` : undefined,
+          next,
           cat,
           status,
           // 이름·분류를 바꾸면 머리글자·색은 새 값에서 다시 정해지게 비운다.
@@ -200,14 +195,12 @@ export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
         )}
         <NumberGrid
           label={cycle === "년" ? `결제일 · 매년 ${month}월 ${day}일` : `결제일 · 매월 ${day}일`}
-          count={31}
+          count={limit}
           unit="일"
           value={day}
           onChange={setDay}
         />
-        {cycle === "월" && day > 28 && (
-          <p className={f.hint}>{day}일이 없는 달은 건너뛰고 다음 달에 결제돼요.</p>
-        )}
+        {hint && <p className={f.hint}>{hint}</p>}
 
         <div className={f.group} role="group" aria-labelledby={`${formId}-cat`}>
           <span id={`${formId}-cat`} className={f.groupLabel}>
