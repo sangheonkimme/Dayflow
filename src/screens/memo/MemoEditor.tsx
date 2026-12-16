@@ -15,6 +15,8 @@ export interface MemoEditorProps {
   onDeleted?: (id: MemoDoc["id"]) => void;
   /** 저장(upsert)이 끝날 때마다 저장된 메모로 호출된다. */
   onSaved?: (memo: MemoDoc) => void;
+  /** 필터가 바뀌어도 저장 대기 중인 편집기를 유지한다. */
+  onPendingChange?: (id: MemoDoc["id"] | null) => void;
   flushBeforeLeave?: RefObject<(() => Promise<boolean>) | null>;
   className?: string;
 }

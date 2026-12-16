@@ -33,6 +33,7 @@ function MemoPage() {
   const searchParams = useSearchParams();
   const linkedId = searchParams.get("id");
   const [activeId, setActiveId] = useState(linkedId);
+  const [pendingId, setPendingId] = useState<MemoDoc["id"] | null>(null);
   const selectMemo = (id: string | null) => {
     setActiveId(id);
     const url = new URL(window.location.href);
@@ -110,8 +111,9 @@ function MemoPage() {
 
   const filtered = useMemo(() => filterMemos(memos, folder, search, sort), [memos, folder, search, sort]);
 
+  // 자동 선택한 첫 행도 저장에 실패하면 검색·정렬 중 재시도할 수 있어야 한다.
   const active = activeId == null
-    ? filtered[0]
+    ? (pendingId == null ? undefined : memos.find((m) => m.id === pendingId)) ?? filtered[0]
     : memos.find((m) => String(m.id) === activeId);
 
   const selectFromList = async (id: MemoDoc["id"]) => {
@@ -240,7 +242,12 @@ function MemoPage() {
         {/* 3열 — 에디터 */}
         <section className={styles.editorCol} aria-label="메모 편집">
           {active ? (
-            <MemoEditor memo={active} onDeleted={onDeleted} flushBeforeLeave={flushEditor} />
+            <MemoEditor
+              memo={active}
+              onDeleted={onDeleted}
+              flushBeforeLeave={flushEditor}
+              onPendingChange={setPendingId}
+            />
           ) : (
             <EmptyState
               className={styles.editorEmpty}

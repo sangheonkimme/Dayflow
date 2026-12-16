@@ -184,7 +184,7 @@
 ### 3.3 스티커 메모 (`sticky_notes`)
 
 - [ ] 색을 고르고 추가하면 제목 '새 메모' 카드가 생기고 새로고침해도 남는다. 3개가 되면 추가 버튼이 비활성화된다 (`src/data/sticky-notes.ts`, `src/screens/home/StickyNotes.tsx`).
-- [ ] 제목·본문을 입력하는 동안에는 요청이 없고, 포커스가 빠질 때 한 번 upsert된다 (`src/lib/useDraftField.ts`). 새로고침 후 한글이 자모 분리 없이 보인다(NFC 정규화).
+- [ ] 제목·본문을 입력하는 동안에는 요청이 없고, 포커스가 빠질 때 한 번 upsert된다 (`src/hooks/useQueuedPatch.ts`). 새로고침 후 한글이 자모 분리 없이 보인다(NFC 정규화).
 - [ ] 닫기 버튼을 누르면 삭제된다.
 
 ### 3.4 체크리스트 (`checklist_items`)

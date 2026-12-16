@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
@@ -13,9 +13,8 @@ import { Icon } from "@/components/Icon";
 import { Button, IconButton } from "@/components/ui";
 import { memoFolderLabel, MEMO_REAL_FOLDERS, useMemos, memoUpdatedLabel } from "@/data/memos";
 import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
-import { useDraftField } from "@/lib/useDraftField";
-import type { MemoDoc } from "@/types";
-import { createSaveQueue, type SaveStatus } from "@/lib/saveQueue";
+import { getDataSource } from "@/data/source";
+import { createMemoEdits } from "./memoEdits";
 import styles from "./MemoEditor.module.css";
 
 import type { MemoEditorProps } from "./MemoEditor";
@@ -26,50 +25,38 @@ export default function RichTextEditor({
   onDeleted,
   onSaved,
   flushBeforeLeave,
+  onPendingChange,
   className,
 }: MemoEditorProps) {
   const { all, upsert, remove } = useMemos();
-  const active = all.find((m) => m.id === memo.id) ?? memo;
-
-  // 디바운스·언마운트 flush 에서 오래된 값으로 덮어쓰지 않도록 최신 메모와 콜백을 ref 로 든다.
-  const latestRef = useRef<MemoDoc>(active);
+  const stored = all.find((m) => m.id === memo.id) ?? memo;
   const onSavedRef = useRef(onSaved);
   const deletedRef = useRef(false);
   const deleting = useRef(false);
   const mounted = useRef(true);
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
-  const [bodyPending, setBodyPending] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [deletePending, setDeletePending] = useState(false);
-  useEffect(() => {
-    latestRef.current = active;
-  }, [active]);
   useEffect(() => {
     onSavedRef.current = onSaved;
   }, [onSaved]);
 
-  const upsertRef = useRef(upsert);
-  useEffect(() => {
-    upsertRef.current = upsert;
-  }, [upsert]);
-  const [writeQueue] = useState(() => createSaveQueue<Partial<MemoDoc>>(
-    async (patch) => {
-      const saved = await upsertRef.current({ ...latestRef.current, ...patch });
-      latestRef.current = saved;
+  // MemoEditor가 메모 ID별로 마운트한다. 이전 계정의 작업은 처음 연결한 저장소에만 남긴다.
+  const [edits] = useState(() => {
+    const { store } = getDataSource().memos;
+    return createMemoEdits(async (patch) => {
+      const latest = store.getSnapshot().find((row) => row.id === memo.id);
+      if (!latest) throw new Error("저장할 메모를 찾을 수 없어요.");
+      const saved = await upsert({ ...latest, ...patch });
       if (mounted.current) onSavedRef.current?.(saved);
-    },
-    (status) => {
-      if (mounted.current) setSaveStatus(status);
-    },
-  ));
-  const save = (patch: Partial<MemoDoc>) => {
-    if (!deletedRef.current && !deleting.current) void writeQueue.save(patch);
-  };
-
-  const titleField = useDraftField<string>({
-    value: active.title,
-    onCommit: (title) => save({ title }),
+    });
   });
+  const { patch, dirty, status: saveStatus } = useSyncExternalStore(
+    edits.subscribe, edits.getSnapshot, edits.getSnapshot,
+  );
+  const active = { ...stored, ...patch };
+  const save = (change: Parameters<typeof edits.save>[0]) => {
+    if (!deletedRef.current && !deleting.current) void edits.save(change);
+  };
 
   // ── 태그 ──
   const [tagInputOpen, setTagInputOpen] = useState(false);
@@ -79,12 +66,12 @@ export default function RichTextEditor({
     const next = tagDraft.trim().replace(/^#+/, "");
     setTagDraft("");
     setTagInputOpen(false);
-    const tags = latestRef.current.tags;
+    const tags = edits.getSnapshot().patch.tags ?? stored.tags;
     if (!next || tags.includes(next)) return;
     save({ tags: [...tags, next] });
   };
   const removeTag = (t: string) => {
-    save({ tags: latestRef.current.tags.filter((x) => x !== t) });
+    save({ tags: (edits.getSnapshot().patch.tags ?? stored.tags).filter((x) => x !== t) });
   };
   const openTagInput = () => {
     setTagInputOpen(true);
@@ -96,21 +83,14 @@ export default function RichTextEditor({
   // 한국어 IME 는 ProseMirror 가 자체 처리한다. 본문은 HTML 로 저장한다(getHTML).
   // markdown 은 빈 문단을 표현하지 못해 자동저장 왕복에서 빈 줄이 사라졌었다.
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingBodyRef = useRef<string | null>(null);
-  const flushBody = useCallback(() => {
+  const flushEdits = useCallback(() => {
     if (flushTimerRef.current) {
       clearTimeout(flushTimerRef.current);
       flushTimerRef.current = null;
     }
-    if (deletedRef.current) return Promise.resolve(false);
-    if (pendingBodyRef.current !== null) {
-      const body = pendingBodyRef.current;
-      pendingBodyRef.current = null;
-      if (mounted.current) setBodyPending(false);
-      return writeQueue.save({ body });
-    }
-    return writeQueue.flush();
-  }, [writeQueue]);
+    if (deletedRef.current || deleting.current) return Promise.resolve(false);
+    return edits.flush();
+  }, [edits]);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -141,28 +121,47 @@ export default function RichTextEditor({
       },
     },
     onUpdate: ({ editor: ed }) => {
-      pendingBodyRef.current = ed.getHTML();
-      setBodyPending(true);
+      if (deleting.current || deletedRef.current) return;
+      edits.stage("body", ed.getHTML());
       if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
-      flushTimerRef.current = setTimeout(flushBody, 800);
+      flushTimerRef.current = setTimeout(() => edits.commit("body"), 800);
     },
   });
 
-  // 언마운트(메모 전환 포함) 때 남은 본문을 저장한다.
+  // 언마운트(메모 전환 포함) 때 남은 제목과 본문을 저장한다.
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      void flushBody();
+      void flushEdits();
     };
-  }, [flushBody]);
+  }, [flushEdits]);
   useEffect(() => {
     if (!flushBeforeLeave) return;
-    flushBeforeLeave.current = flushBody;
+    flushBeforeLeave.current = flushEdits;
     return () => {
       flushBeforeLeave.current = null;
     };
-  }, [flushBeforeLeave, flushBody]);
+  }, [flushBeforeLeave, flushEdits]);
+
+  const pending = dirty || saveStatus === "saving" || saveStatus === "error";
+  useEffect(() => {
+    onPendingChange?.(pending ? memo.id : null);
+    if (!pending) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    const saveWhenHidden = () => {
+      if (document.visibilityState === "hidden") void flushEdits();
+    };
+    window.addEventListener("beforeunload", warn);
+    document.addEventListener("visibilitychange", saveWhenHidden);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("visibilitychange", saveWhenHidden);
+    };
+  }, [pending, onPendingChange, memo.id, flushEdits]);
 
   // 툴바 눌림 상태를 위해 선택·트랜잭션마다 다시 그린다.
   const [, setTick] = useState(0);
@@ -292,8 +291,7 @@ export default function RichTextEditor({
     setDeleteError("");
     setDeletePending(true);
     try {
-      await flushBody();
-      await remove(active.id);
+      if (!(await edits.removeAfterSave(() => remove(active.id)))) return;
       deletedRef.current = true;
       onDeleted?.(active.id);
     } catch {
@@ -325,7 +323,7 @@ export default function RichTextEditor({
       ];
 
   return (
-    <div className={`${styles.editor}${className ? ` ${className}` : ""}`}>
+    <div inert={deletePending} className={`${styles.editor}${className ? ` ${className}` : ""}`}>
       <div className={styles.head}>
         <div className={styles.meta}>
           <label htmlFor={folderSelectId} className={styles.srOnly}>
@@ -412,7 +410,7 @@ export default function RichTextEditor({
               title="닫기"
               disabled={deletePending}
               onClick={async () => {
-                if (await flushBody()) onClose();
+                if (await flushEdits()) onClose();
               }}
             >
               <Icon name="close" size={16} />
@@ -472,14 +470,14 @@ export default function RichTextEditor({
           ),
         )}
         <span className={styles.saveStatus} role="status">
-          {saveStatus === "error" ? "저장 실패" : bodyPending || saveStatus === "saving"
+          {saveStatus === "error" ? "저장 실패" : pending
             ? "저장 중…" : saveStatus === "saved" ? "저장했어요" : "자동 저장"}
         </span>
       </div>
       {saveStatus === "error" && (
         <div className={styles.saveError}>
           <span role="alert">{SAVE_FAILED}</span>
-          <Button size="sm" variant="secondary" onClick={() => void flushBody()}>
+          <Button size="sm" variant="secondary" onClick={() => void flushEdits()}>
             다시 저장
           </Button>
         </div>
@@ -489,13 +487,13 @@ export default function RichTextEditor({
       <div className={styles.paper}>
         <input
           className={styles.titleInput}
-          value={titleField.value}
-          onChange={(e) => titleField.setDraft(e.target.value)}
-          onBlur={titleField.commit}
+          value={active.title}
+          onChange={(e) => edits.stage("title", e.target.value)}
+          onBlur={() => edits.commit("title")}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              titleField.commit();
+              edits.commit("title");
               editor?.commands.focus("start");
             }
           }}
