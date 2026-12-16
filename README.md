@@ -240,7 +240,7 @@ Vercel 프로젝트 환경 변수에 `NEXT_PUBLIC_SUPABASE_*` 와 결제 키를 
 
 코드만으로는 끝나지 않는 항목이다. Supabase 대시보드에서 직접 맞춘다.
 
-- **Auth → URL Configuration**: Site URL 을 `https://www.dayflow.cloud` 로. Redirect URLs 에 `https://www.dayflow.cloud/**`, 로컬 개발 주소(`http://localhost:3000/**`), Preview 주소 패턴을 추가. 목록에 없는 주소로는 로그인·메일 링크가 돌아오지 못하고 Site URL 로 떨어진다.
+- **Auth → URL Configuration**: Site URL 을 `https://www.dayflow.cloud` 로. Redirect URLs 에 `https://www.dayflow.cloud/**`, 로컬 개발 주소(`http://localhost:3000/**`), Preview 주소 패턴을 추가. Google 로그인 후 `https://www.dayflow.cloud/auth/callback`과 `?next=…`가 붙은 복귀 주소가 허용되는지 확인한다. [허용되지 않은 주소](https://supabase.com/docs/guides/auth/redirect-urls)는 사이트 루트로 돌아올 수 있다. 이때 프록시가 랜딩을 렌더링하기 전에 인증 코드를 콜백으로 전달한다. 원래 경로가 누락되면 대시보드로 이동한다.
 - **Auth → SMTP**: 기본 메일러는 프로젝트 전체에 시간당 몇 통만 보낸다. 가입 확인·비밀번호 재설정 메일을 쓰려면 SMTP 를 연결한다.
 - **Auth → Email Templates** (권장): 링크를 `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password` (재설정), `…&type=signup` (가입 확인) 형태로 바꾸면 메일을 다른 브라우저에서 열어도 동작한다.
 - **마이그레이션**: `supabase/migrations/` 의 새 파일은 자동 적용되지 않는다. `supabase db push` 또는 SQL Editor 로 적용한다. `0013_protect_profile_plan.sql` 은 사용자가 자기 플랜을 직접 바꾸지 못하게 막으므로 결제를 열기 전에 반드시 적용한다.

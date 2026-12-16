@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import { NextRequest } from "next/server";
 import { proxy } from "../proxy";
 import {
@@ -16,7 +16,7 @@ import { mobileLocation } from "@/screens/mobile/navigation";
 
 const ORIGIN = "https://dayflow.test";
 
-test("a protected mobile deep link survives login and the OAuth callback", async (t) => {
+function configureProxy(t: TestContext) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   t.after(() => {
@@ -31,6 +31,47 @@ test("a protected mobile deep link survives login and the OAuth callback", async
     throw new Error("Unexpected network call");
   });
 
+  return fetch;
+}
+
+test("Google 인증 코드가 루트로 돌아와도 랜딩 대신 서버 콜백에서 한 번만 교환한다", async (t) => {
+  const fetch = configureProxy(t);
+  const exchangeCodeForSession = t.mock.fn(async () => ({ error: null }));
+  for (const next of [null, "/", "/dashboard/memo?id=42#detail"]) {
+    const url = new URL("/?code=google-code&utm_source=test", ORIGIN);
+    if (next) url.searchParams.set("next", next);
+    const response = await proxy(new NextRequest(url, {
+      headers: { cookie: "sb-supabase-auth-token-code-verifier=test-verifier" },
+    }));
+    assert.equal(response.status, 307);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    const callback = new URL(response.headers.get("location")!);
+    assert.equal(callback.origin, ORIGIN);
+    assert.equal(callback.pathname, "/auth/callback");
+    assert.equal(callback.searchParams.has("utm_source"), false);
+    const target = await completeAuthCallback(callback, async () => ({
+      exchangeCodeForSession, verifyOtp: async () => assert.fail("unexpected OTP"),
+    }));
+    assert.equal(target.href, new URL(next && next !== "/" ? next : DEFAULT_AFTER_AUTH, ORIGIN).href);
+    assert.equal(target.searchParams.has("code"), false);
+  }
+  assert.deepEqual(exchangeCodeForSession.mock.calls.map((call) => call.arguments), [
+    ["google-code"], ["google-code"], ["google-code"],
+  ]);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("일반 랜딩 방문과 Google 인증 취소를 구분한다", async (t) => {
+  const fetch = configureProxy(t);
+  const landing = await proxy(new NextRequest(ORIGIN + "/?utm_source=test"));
+  assert.equal(landing.headers.get("location"), null);
+  const cancel = await proxy(new NextRequest(ORIGIN + "/?error=access_denied&error_description=private"));
+  assert.equal(cancel.headers.get("location"), ORIGIN + "/auth/callback?error=access_denied");
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("a protected mobile deep link survives login and the OAuth callback", async (t) => {
+  const fetch = configureProxy(t);
   const target = "/dashboard/settings?tab=appearance&upgraded=1";
   const request = new NextRequest(new URL(target, ORIGIN));
   const response = await proxy(request);

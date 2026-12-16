@@ -4,10 +4,9 @@
 
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { authLoginUrl } from "@/lib/auth/flow";
+import { AUTH_CALLBACK_PATH, authLoginUrl, DEFAULT_AFTER_AUTH } from "@/lib/auth/flow";
 
 const PROTECTED_PREFIX = "/dashboard";
-const HOME_PATH = "/dashboard";
 // Supabase 세션 쿠키: sb-<project-ref>-auth-token (크면 .0/.1 로 쪼개짐).
 // OAuth 진행 중에만 있는 -code-verifier 쿠키는 세션이 아니므로 제외.
 const SESSION_COOKIE = /^sb-.+-auth-token(\.\d+)?$/;
@@ -22,6 +21,21 @@ export async function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
   const isLanding = pathname === "/";
+  // Supabase가 OAuth redirectTo 대신 사이트 루트로 돌려보낸 경우,
+  // 랜딩의 브라우저 클라이언트보다 먼저 기존 콜백에서 코드를 한 번만 교환한다.
+  // 복구 요청 쿠키도 /auth/callback 경로에만 전송되므로 실제로 이동한다.
+  if (isLanding && request.method === "GET") {
+    const params = request.nextUrl.searchParams;
+    if (params.get("code") || params.get("token_hash") || params.get("error_code") || params.get("error")) {
+      const callback = new URL(AUTH_CALLBACK_PATH, request.url);
+      for (const name of ["code", "token_hash", "type", "error", "error_code", "next"]) {
+        const value = params.get(name);
+        if (value) callback.searchParams.set(name, value);
+      }
+      return NextResponse.redirect(callback, { headers: { "Cache-Control": "no-store" } });
+    }
+  }
+
   // 쿠키 없는 랜딩 방문자는 Supabase 왕복 없이 통과 — 랜딩 응답 속도 보존.
   if (
     isLanding &&
@@ -63,7 +77,7 @@ export async function proxy(request: NextRequest) {
 
   if (isLanding) {
     // 만료·위조 쿠키면 user 가 없으므로 랜딩을 그대로 보여 줌.
-    return user ? redirectTo(new URL(HOME_PATH, request.url)) : response;
+    return user ? redirectTo(new URL(DEFAULT_AFTER_AUTH, request.url)) : response;
   }
 
   if (pathname.startsWith(PROTECTED_PREFIX) && !user) {
