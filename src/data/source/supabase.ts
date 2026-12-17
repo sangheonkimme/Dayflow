@@ -12,7 +12,13 @@ import { readAll } from "@/data/source/read-all";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createStore, type Store, type Identifiable } from "@/data/store";
-import type { DataSource, Repository } from "@/data/source/types";
+import type { DataSource, Repository, TransactionRepository } from "@/data/source/types";
+import {
+  appendImportedTransactions,
+  compareTransactions,
+  removeImportedTransactions,
+  transactionImportIds,
+} from "@/data/source/transaction-import";
 import type { Database, Tables, TablesInsert } from "@/data/source/db.types";
 import type {
   Txn,
@@ -57,6 +63,9 @@ async function refreshStore<T extends Identifiable>(
 }
 
 type Client = SupabaseClient<Database>;
+
+// DELETE의 UUID 필터는 URL에 실리므로 길이를 제한한다.
+const IMPORT_DELETE_BATCH_SIZE = 100;
 
 type RecordTable = "calendar_events" | "notes" | "sticky_notes" | "checklist_items" | "pinned_info";
 
@@ -141,9 +150,7 @@ export async function createSupabaseSource(
     };
   }
 
-  const txnStore = createStore<Txn>([], (a, b) =>
-    b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? ""),
-  );
+  const txnStore = createStore<Txn>([], compareTransactions);
   const eventStore = createStore<CalendarEvent>([], (a, b) =>
     a.date.localeCompare(b.date) || (a.startTime ?? "").localeCompare(b.startTime ?? ""),
   );
@@ -155,9 +162,10 @@ export async function createSupabaseSource(
   const dailyStore = createStore<DailyLog>([], (a, b) => b.date.localeCompare(a.date));
 
   // transactions — async FK resolve가 필요하므로 별도 처리
-  const transactions: Repository<Txn> = {
+  const transactions: TransactionRepository = {
     store: txnStore,
     init: async () => {
+      assertActive();
       const query = client
         .from("transactions")
         .select("*, categories(name, color), accounts(name)", { count: "exact" })
@@ -171,6 +179,7 @@ export async function createSupabaseSource(
       });
     },
     upsert: async (input) => {
+      assertActive();
       const kind: "income" | "expense" =
         input.type === "in" ? "income" : "expense";
       const categoryId = await resolveCategoryId(
@@ -195,6 +204,7 @@ export async function createSupabaseSource(
       return item;
     },
     remove: async (id) => {
+      assertActive();
       const { error } = await client
         .from("transactions")
         .delete()
@@ -203,6 +213,45 @@ export async function createSupabaseSource(
       assertActive();
       if (error) throw error;
       txnStore.remove(id);
+    },
+    importMany: async (items) => {
+      assertActive();
+      const ids = transactionImportIds(items);
+      if (ids.length === 0) return [];
+      const categories = await getCategories();
+      const rows: TablesInsert<"transactions">[] = [];
+      const saved: Txn[] = [];
+      for (const [index, item] of items.entries()) {
+        const kind = item.type === "in" ? "income" : "expense";
+        const categoryId = await resolveCategoryId(client, userId, categories, item.cat, kind, assertActive);
+        const row = { ...TxnMap.toRow(item, { userId, categoryId }), id: ids[index] };
+        rows.push(row);
+        saved.push(TxnMap.toDomain({
+          ...row,
+          categories: categoryId && item.cat ? { name: item.cat, color: null } : null,
+        }));
+      }
+      assertActive();
+      // 요청 본문에 이미 UUID가 있다. 응답 행 제한에 영향받지 않도록 목록을 요청하지 않는다.
+      const { error } = await client.from("transactions").insert(rows);
+      assertActive();
+      if (error) throw error;
+      appendImportedTransactions(txnStore, saved);
+      return saved;
+    },
+    undoImport: async (items) => {
+      assertActive();
+      const ids = transactionImportIds(items);
+      for (let offset = 0; offset < ids.length; offset += IMPORT_DELETE_BATCH_SIZE) {
+        assertActive();
+        const batch = ids.slice(offset, offset + IMPORT_DELETE_BATCH_SIZE);
+        const { error } = await client.from("transactions").delete()
+          .eq("user_id", userId)
+          .in("id", batch);
+        assertActive();
+        if (error) throw error;
+        removeImportedTransactions(txnStore, batch);
+      }
     },
   };
 
@@ -254,7 +303,7 @@ export async function createSupabaseSource(
   };
 
   return {
-    transactions: guard(transactions),
+    transactions,
     subscriptions: guard(subscriptions),
     events: guard(
       makeRepo(client, userId, assertActive, signal, eventStore, {

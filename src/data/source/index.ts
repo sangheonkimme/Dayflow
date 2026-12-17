@@ -103,7 +103,7 @@ export function createDataSourceController(
         if (!userId) throw new Error("Live data requires an authenticated user");
         source = await createLiveSource(userId, assertActive, signal);
       } else {
-        source = createMockSource({ seed: mode === "mock" });
+        source = createMockSource({ seed: mode === "mock", assertActive });
       }
 
       assertActive();
