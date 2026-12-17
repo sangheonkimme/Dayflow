@@ -7,7 +7,7 @@
 }
 
 .sectionTitle {
-  margin: var(--space-3) 0 var(--space-2);
+  margin: 0;
   font-size: var(--text-md);
   font-weight: var(--weight-semibold);
   color: var(--ink);
@@ -207,6 +207,14 @@
 }
 
 /* ── 내역 ── */
+.historyControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
 .chips {
   display: flex;
   gap: var(--space-2);

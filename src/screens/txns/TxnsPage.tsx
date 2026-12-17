@@ -18,6 +18,7 @@ import type { Txn, TxnDraft } from "@/types";
 import { buildTransactionsCsv, triggerDownload } from "@/lib/exportData";
 import { MonthNavigation } from "@/screens/calendar/MonthNavigation";
 import { createTransactionIndex, monthKeyOf, monthLabel, shiftMonth } from "./summary";
+import { TransactionImport } from "./TransactionImport";
 import { TxnDetail } from "./TxnDetail";
 import { TxnsAnalysis } from "./TxnsAnalysis";
 import styles from "./TxnsPage.module.css";
@@ -97,6 +98,7 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
   const searchInput = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
+  const [importOpen, setImportOpen] = useState(false);
   const [exportError, setExportError] = useState(false);
   const [detailError, setDetailError] = useState("");
   const [savingMemo, setSavingMemo] = useState(false);
@@ -142,7 +144,12 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
     setPay("all");
     setQ("");
     resetPage();
-    searchInput.current?.focus();
+  };
+  const showImportedMonth = (importedMonth: string) => {
+    setMonth(importedMonth);
+    setTab("list");
+    setActiveId(null);
+    resetFilters();
   };
   const changeMonth = (delta: number) => {
     setMonth((m) => shiftMonth(m, delta));
@@ -188,6 +195,10 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
             >
               <Icon name="download" size={16} />
               CSV 내보내기
+            </Button>
+            <Button onClick={() => setImportOpen(true)} aria-haspopup="dialog">
+              <Icon name="upload" size={16} />
+              거래 가져오기
             </Button>
             <Button variant="primary" onClick={() => onAdd?.()}>
               <Icon name="plus" size={16} />
@@ -337,7 +348,12 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
                   }
                   action={
                     monthTxns.length > 0 ? (
-                      <Button size="sm" onClick={resetFilters}>검색 및 필터 초기화</Button>
+                      <Button size="sm" onClick={() => {
+                        resetFilters();
+                        searchInput.current?.focus();
+                      }}>
+                        검색 및 필터 초기화
+                      </Button>
                     ) : onAdd && (
                       <Button size="sm" onClick={() => onAdd()}>거래 기록하기</Button>
                     )
@@ -446,6 +462,9 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
         </>
       ) : (
         <TxnsAnalysis index={index} month={month} />
+      )}
+      {importOpen && (
+        <TransactionImport onClose={() => setImportOpen(false)} onImported={showImportedMonth} />
       )}
     </div>
   );

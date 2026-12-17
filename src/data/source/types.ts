@@ -28,8 +28,15 @@ export interface Repository<T extends Identifiable> {
   remove(id: T["id"]): Promise<void>;
 }
 
+export const TRANSACTION_IMPORT_LIMIT = 500;
+
+export interface TransactionRepository extends Repository<Txn> {
+  importMany(items: readonly Txn[]): Promise<Txn[]>;
+  undoImport(items: readonly Txn[]): Promise<void>;
+}
+
 export interface DataSource {
-  transactions: Repository<Txn>;
+  transactions: TransactionRepository;
   events: Repository<CalendarEvent>;
   memos: Repository<MemoDoc>;
   stickyNotes: Repository<StickyNote>;

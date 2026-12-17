@@ -15,8 +15,12 @@ export interface TxnJoinedRow extends Row {
   accounts?: { name: string } | null;
 }
 
+type TxnDomainRow = Partial<TxnJoinedRow> & Pick<
+  Row, "id" | "occurred_at" | "kind" | "amount" | "description" | "memo"
+>;
+
 /** DB row → 도메인. amount는 항상 양수로 저장되며, kind에서 type을 derive. */
-export function toDomain(row: TxnJoinedRow): Txn {
+export function toDomain(row: TxnDomainRow): Txn {
   // occurred_at은 timestamptz다. 저장할 때 사용한 로컬 날짜·시각으로 복원한다.
   const occurred = new Date(row.occurred_at);
   const date = toLocalYmd(occurred);
@@ -46,7 +50,7 @@ export interface TxnToRowContext {
   accountId?: string | null;
 }
 
-export function toRow(input: Partial<Txn>, ctx: TxnToRowContext): Insert {
+export function toRow(input: Partial<Txn>, ctx: TxnToRowContext) {
   const date = input.date ?? toLocalYmd(new Date());
   const time = input.time ?? "00:00";
   const occurred_at = new Date(`${date}T${time}:00`).toISOString();
@@ -64,5 +68,5 @@ export function toRow(input: Partial<Txn>, ctx: TxnToRowContext): Insert {
     // 상세 패널에서 memo만 수정할 수 있어 이전 note보다 우선한다.
     memo: input.memo ?? input.note ?? null,
     occurred_at,
-  };
+  } satisfies Insert;
 }

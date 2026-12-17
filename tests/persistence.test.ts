@@ -6,6 +6,7 @@ import { repositoryActions } from "@/data/repositoryActions";
 import { createDataSourceController } from "@/data/source";
 import type { Database } from "@/data/source/db.types";
 import { createSupabaseSource } from "@/data/source/supabase";
+import type { Txn } from "@/types";
 
 // 이 파일은 별도 테스트 프로세스에서 한국 시간 기준으로 실행한다.
 process.env.TZ = "Asia/Seoul";
@@ -14,9 +15,14 @@ type Row = { id: string; user_id: string } & Record<string, unknown>;
 
 const createdAt = "2026-11-29T15:00:00.000Z";
 
-function createPersistenceFixture(pageSize = 1000, beforeResponse?: (table: string) => Promise<void>) {
+function createPersistenceFixture(
+  pageSize = 1000,
+  beforeResponse?: (table: string, method: string) => Promise<void>,
+) {
   const requests: string[] = [];
   let failOffset: number | undefined;
+  let failBatchDelete: number | undefined;
+  let batchDeletes = 0;
   const tables: Record<string, Row[]> = {};
   let sessionUser: string | null = null;
 
@@ -32,9 +38,11 @@ function createPersistenceFixture(pageSize = 1000, beforeResponse?: (table: stri
         assert.ok(sessionUser);
         assert.equal(request.headers.get("authorization"), `Bearer ${sessionUser}`);
 
+        const idFilter = url.searchParams.get("id");
+        const batchIds = idFilter?.startsWith("in.(") ? idFilter.slice(4, -1).split(",") : undefined;
         const selected = (row: Row) => row.user_id === sessionUser &&
           (url.searchParams.get("date") == null || url.searchParams.get("date") === `eq.${row.date}`) &&
-          (url.searchParams.get("id") == null || url.searchParams.get("id") === `eq.${row.id}`);
+          (batchIds ? batchIds.includes(row.id) : idFilter == null || idFilter === `eq.${row.id}`);
         const join = (row: Row) => table === "transactions" || table === "subscriptions"
           ? {
               ...row,
@@ -57,14 +65,25 @@ function createPersistenceFixture(pageSize = 1000, beforeResponse?: (table: stri
             const offset = Number(url.searchParams.get("offset"));
             if (offset === failOffset) return Response.json({ message: "page failed" }, { status: 400 });
             const page = all.slice(offset, offset + pageSize).map(join);
-            await beforeResponse?.(table);
+            await beforeResponse?.(table, request.method);
             const count = request.headers.get("prefer")?.includes("count=exact") ? all.length : "*";
             return Response.json(page, {
               headers: { "content-range": `${page.length ? offset + "-" + (offset + page.length - 1) : "*"}/${count}` },
             });
           }
           case "POST": {
-            const body = (await request.json()) as Omit<Row, "id"> & { id?: string };
+            const body = (await request.json()) as (Omit<Row, "id"> & { id?: string }) | Row[];
+            if (Array.isArray(body)) {
+              assert.equal(table, "transactions");
+              assert.ok(!request.headers.get("prefer")?.includes("resolution="));
+              for (const row of body) assert.equal(row.user_id, sessionUser);
+              if (body.some(({ id }) => rows.some((row) => row.id === id))) {
+                return Response.json({ code: "23505", message: "duplicate transaction" }, { status: 409 });
+              }
+              rows.push(...body.map((row) => ({ created_at: createdAt, ...row })));
+              await beforeResponse?.(table, request.method);
+              return new Response(null, { status: 201 });
+            }
             assert.equal(body.user_id, sessionUser);
             assert.equal(request.headers.get("accept"), "application/vnd.pgrst.object+json");
             if (table === "categories" && rows.some((row) => row.user_id === sessionUser &&
@@ -91,6 +110,12 @@ function createPersistenceFixture(pageSize = 1000, beforeResponse?: (table: stri
           case "DELETE":
             assert.equal(url.searchParams.get("user_id"), `eq.${sessionUser}`);
             assert.ok(url.searchParams.get(table === "daily_logs" ? "date" : "id"));
+            if (batchIds) {
+              assert.ok(batchIds.length <= 100);
+              if (++batchDeletes === failBatchDelete) {
+                return Response.json({ message: "delete failed" }, { status: 400 });
+              }
+            }
             tables[table] = rows.filter((row) => !selected(row));
             return new Response(null, { status: 204 });
           default:
@@ -121,8 +146,102 @@ function createPersistenceFixture(pageSize = 1000, beforeResponse?: (table: stri
     return signIn(userId);
   }
 
-  return { tables, requests, signIn, signOut, reload, failPage: (offset: number) => { failOffset = offset; } };
+  return {
+    tables, requests, signIn, signOut, reload,
+    failPage: (offset: number) => { failOffset = offset; },
+    failDeleteBatch: (batch: number) => { failBatchDelete = batch; },
+  };
 }
+
+function importedTxn(index: number): Txn {
+  return {
+    id: randomUUID(), date: "2026-12-05", time: "09:00",
+    label: `가져온 거래 ${index}`, cat: "카페", note: "우리은행", type: "out", amount: -(1000 + index),
+  };
+}
+
+test("bulk import makes one insert, restores on re-login, and undoes only imported IDs", async () => {
+  const { tables, requests, signIn, reload, failDeleteBatch } = createPersistenceFixture();
+  const userId = randomUUID();
+  const { transactions } = await signIn(userId);
+  const existing = await transactions.upsert(importedTxn(0));
+  requests.length = 0;
+  const items = Array.from({ length: 210 }, (_, index) => importedTxn(index + 1));
+  const saved = await transactions.importMany(items);
+  assert.deepEqual(requests, ["POST transactions"]);
+  assert.equal(saved.length, items.length);
+  assert.equal(saved[0].memo, "우리은행");
+  assert.equal(saved[0].cat, "카페");
+  assert.equal(tables.transactions.length, 211);
+  assert.deepEqual(transactions.store.getSnapshot(), [existing, ...saved]);
+
+  const reloaded = (await reload(userId)).transactions;
+  assert.deepEqual(reloaded.store.getSnapshot(), [existing, ...saved]);
+  requests.length = 0;
+  failDeleteBatch(2);
+  await assert.rejects(reloaded.undoImport(saved), { message: "delete failed" });
+  assert.deepEqual(reloaded.store.getSnapshot(), [existing, ...saved.slice(100)]);
+  await reloaded.undoImport(saved);
+  assert.deepEqual(requests, Array.from({ length: 5 }, () => "DELETE transactions"));
+  assert.deepEqual((await reload(userId)).transactions.store.getSnapshot(), [existing]);
+});
+
+test("a duplicate ID rejects an entire bulk insert without overwriting", async () => {
+  const { tables, signIn } = createPersistenceFixture();
+  const { transactions } = await signIn(randomUUID());
+  const existing = await transactions.upsert(importedTxn(0));
+  await assert.rejects(
+    transactions.importMany([importedTxn(1), { ...existing, label: "overwrite" }]),
+    { code: "23505" },
+  );
+  assert.equal(tables.transactions.length, 1);
+  assert.equal(tables.transactions[0].description, existing.label);
+  assert.deepEqual(transactions.store.getSnapshot(), [existing]);
+});
+
+test("late imports cannot publish or be undone by a superseded repository", async () => {
+  let release!: () => void;
+  let started!: () => void;
+  const paused = new Promise<void>((resolve) => { release = resolve; });
+  const writing = new Promise<void>((resolve) => { started = resolve; });
+  const { signIn, reload } = createPersistenceFixture(1000, async (table, method) => {
+    if (table === "transactions" && method === "POST") {
+      started();
+      await paused;
+    }
+  });
+  const user = randomUUID();
+  const { transactions } = await signIn(user);
+  const items = [importedTxn(1)];
+  const result = assert.rejects(transactions.importMany(items), /superseded/);
+  await writing;
+  const other = (await reload(randomUUID())).transactions;
+  release();
+  await result;
+  await assert.rejects(transactions.undoImport(items), /superseded/);
+  assert.deepEqual(transactions.store.getSnapshot(), []);
+  assert.deepEqual(other.store.getSnapshot(), []);
+  assert.equal((await reload(user)).transactions.store.getSnapshot()[0].id, items[0].id);
+});
+
+test("demo import keeps existing rows on conflict and rejects use after a mode change", async () => {
+  const source = createDataSourceController();
+  source.configureDataSource({ mode: "mock", userId: null });
+  await source.getReadyPromise();
+  const { transactions } = source.getDataSource();
+  const seedIds = transactions.store.getSnapshot().map(({ id }) => id);
+  const item = importedTxn(1);
+  await assert.rejects(transactions.importMany(Array(501).fill(item)), /500건/);
+  await assert.rejects(transactions.undoImport([{ ...item, id: 1 }]), /ID가 올바르지/);
+  const saved = await transactions.importMany([item]);
+  await assert.rejects(transactions.importMany([{ ...item, label: "overwrite" }]), /이미 저장된/);
+  assert.equal(transactions.store.getSnapshot().find(({ id }) => id === item.id)?.label, item.label);
+  await transactions.undoImport(saved);
+  assert.deepEqual(new Set(transactions.store.getSnapshot().map(({ id }) => id)), new Set(seedIds));
+  source.configureDataSource({ mode: "live", userId: "mock-user" });
+  await assert.rejects(transactions.importMany([item]), /superseded/);
+  await assert.rejects(transactions.undoImport(saved), /superseded/);
+});
 
 test("live transaction add, edit, and delete survive re-login", async () => {
   const { tables, signIn, reload } = createPersistenceFixture();

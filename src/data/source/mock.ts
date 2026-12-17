@@ -9,6 +9,11 @@
 
 import { createStore, type Store, type Identifiable } from "@/data/store";
 import type { DataSource, Repository } from "@/data/source/types";
+import {
+  appendImportedTransactions,
+  removeImportedTransactions,
+  transactionImportIds,
+} from "@/data/source/transaction-import";
 import { TRANSACTION_SEEDS } from "@/data/transactions";
 import { EVENT_SEEDS } from "@/data/events";
 import { MEMO_SEEDS } from "@/data/memos";
@@ -48,11 +53,31 @@ function makeMockRepo<T extends Identifiable>(
   };
 }
 
-export function createMockSource(opts: { seed?: boolean } = {}): DataSource {
+export function createMockSource(opts: { seed?: boolean; assertActive?: () => void } = {}): DataSource {
   const seed = opts.seed ?? true;
   const pick = <T>(s: T[]): T[] => (seed ? s : []);
+  const transactions = makeMockRepo(pick(TRANSACTION_SEEDS));
   return {
-    transactions: makeMockRepo(pick(TRANSACTION_SEEDS)),
+    transactions: {
+      ...transactions,
+      importMany: async (items) => {
+        opts.assertActive?.();
+        const ids = transactionImportIds(items);
+        if (ids.length === 0) return [];
+        const existing = new Set(transactions.store.getSnapshot().map(({ id }) => id));
+        if (ids.some((id) => existing.has(id))) {
+          throw new Error("이미 저장된 거래 ID가 있어요.");
+        }
+        const saved = items.map((item, index) => ({ ...item, id: ids[index] }));
+        appendImportedTransactions(transactions.store, saved);
+        return saved;
+      },
+      undoImport: async (items) => {
+        opts.assertActive?.();
+        const ids = transactionImportIds(items);
+        if (ids.length > 0) removeImportedTransactions(transactions.store, ids);
+      },
+    },
     events: makeMockRepo(pick(EVENT_SEEDS)),
     memos: makeMockRepo(pick(MEMO_SEEDS)),
     stickyNotes: makeMockRepo(pick(STICKY_NOTE_SEEDS)),
