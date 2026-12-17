@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { DOW, MONTHS, toLocalYmd } from "@/lib/date";
 import {
   useTransactions,
@@ -14,6 +14,8 @@ import { MobileListState } from "@/screens/mobile/shared/MobileScreenState";
 import { SwipeRow } from "@/screens/mobile/shared/SwipeRow";
 import { showToast } from "@/screens/mobile/shared/Toast";
 import { paydayBadge, type MonthBudget } from "@/screens/mobile/shared/budget";
+import { monthLabel } from "@/screens/txns/summary";
+import { TransactionImport } from "@/screens/txns/TransactionImport";
 import type { Txn, TxnType } from "@/types";
 import {
   groupLedgerHistory,
@@ -39,6 +41,9 @@ export interface MobileLedgerProps {
 export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps) => {
   const [scope, setScope] = useState<LedgerScope>("all");
   const [page, setPage] = useState(1);
+  const [historyMonth, setHistoryMonth] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const importButton = useRef<HTMLButtonElement>(null);
   const { all: ledgerTxns, status, remove: removeTxn } = useTransactions();
   const deleteTxn = (t: Txn) =>
     removeTxn(t.id).then(() => showToast("거래를 삭제했어요"));
@@ -96,8 +101,12 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
   const r = 42;
   const C = 2 * Math.PI * r;
 
-  const counts = useMemo(() => ledgerFilterCounts(ledgerTxns), [ledgerTxns]);
-  const history = useMemo(() => groupLedgerHistory(ledgerTxns, scope), [ledgerTxns, scope]);
+  const historyTxns = useMemo(
+    () => historyMonth ? ledgerTxns.filter((txn) => txn.date.slice(0, 7) === historyMonth) : ledgerTxns,
+    [historyMonth, ledgerTxns],
+  );
+  const counts = useMemo(() => ledgerFilterCounts(historyTxns), [historyTxns]);
+  const history = useMemo(() => groupLedgerHistory(historyTxns, scope), [historyTxns, scope]);
   const todayKey = toLocalYmd(new Date());
   const { days, hasMore } = useMemo(() => {
     const visible = ledgerHistoryPage(history, page);
@@ -122,6 +131,11 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
 
   const man = (v: number) => `${Math.round(v / 10000).toLocaleString()}만`;
   const hasBudget = budget.tone !== "empty" && budget.tone !== "noIncome";
+  const showImportedMonth = (importedMonth: string) => {
+    setHistoryMonth(importedMonth);
+    setScope("all");
+    setPage(1);
+  };
 
   return (
     <div className={styles.wrap}>
@@ -274,9 +288,25 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
 
       {/* 내역 */}
       <section aria-labelledby="m-led-list">
-        <h2 id="m-led-list" className={styles.sectionTitle}>
-          내역
-        </h2>
+        <div className={styles.historyControls}>
+          <h2 id="m-led-list" className={styles.sectionTitle}>내역</h2>
+          <Button ref={importButton} onClick={() => setImportOpen(true)} aria-haspopup="dialog">
+            <Icon name="upload" size={16} />
+            거래 가져오기
+          </Button>
+        </div>
+        {historyMonth && (
+          <div className={styles.historyControls}>
+            <span>{monthLabel(historyMonth)} 내역</span>
+            <Button variant="ghost" onClick={() => {
+              setHistoryMonth(null);
+              setPage(1);
+              importButton.current?.focus();
+            }}>
+              모든 달 보기
+            </Button>
+          </div>
+        )}
         <div className={styles.chips} role="group" aria-label="거래 필터">
           {chips.map(([key, label, count]) => (
             <Chip
@@ -371,6 +401,9 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
           </Button>
         )}
       </section>
+      {importOpen && (
+        <TransactionImport onClose={() => setImportOpen(false)} onImported={showImportedMonth} />
+      )}
     </div>
   );
 };
