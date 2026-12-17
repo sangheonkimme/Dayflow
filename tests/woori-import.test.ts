@@ -104,3 +104,7 @@ test("인식할 수 없는 형식과 500행 초과 거래는 한국어 오류로
   assert.equal(parseWoori([pipeHeader, ...lines].join("\n")).rows.length, 500);
   assert.throws(() => parseWoori([pipeHeader, ...lines, lines[0]].join("\n")), /500행까지/);
 });
+
+test("CSV 열 제목이 없으면 천 단위 금액을 잘못 저장하지 않는다", () => {
+  assert.throws(() => parseWoori("1,2026.04.01 11:00,카드,주유,35,000,0,0,가상점"), /열 제목/);
+});

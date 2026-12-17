@@ -94,7 +94,8 @@ function detectFormat(lines: string[]): Format | undefined {
       if (columns) return { index: index + 1, delimiter, columns, fieldCount: fields.length };
 
       const offset = /^\d+\.?$/.test(fields[0]) ? 1 : 0;
-      if (fields.length >= offset + 5 && DATE_TIME.test(fields[offset])) {
+      // 헤더 없이는 금액의 천 단위 쉼표와 열 구분자를 구별할 수 없다.
+      if (delimiter !== "," && fields.length >= offset + 5 && DATE_TIME.test(fields[offset])) {
         return {
           index,
           delimiter,
@@ -153,7 +154,7 @@ function parseRow(fields: string[], columns: Columns): Omit<WooriImportResult["r
 export function parseWoori(text: string): WooriImportResult {
   const lines = text.replace(/^\uFEFF/, "").split(/\r\n|\n|\r/);
   const format = detectFormat(lines);
-  if (!format) throw new Error("우리은행 거래 내역 형식을 확인해 주세요.");
+  if (!format) throw new Error("우리은행 거래 내역 형식을 확인해 주세요. CSV는 열 제목을 포함해야 해요.");
 
   const result: WooriImportResult = { rows: [], errors: [] };
   let columns = format.columns;
