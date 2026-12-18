@@ -7,8 +7,19 @@ type Delimiter = "|" | "\t" | ",";
 type Columns = { date: number; kind: number; detail: number; debit: number; credit: number; party?: number; sender?: number; recipient?: number };
 type Format = { index: number; delimiter: Delimiter; columns: Columns; fieldCount: number };
 
+/** 이체 의심 거래 중 안내를 달리할 종류. autopay 는 적요가 자동이체, cash 는 ATM·현금 입출금. */
+export type TransferType = "autopay" | "cash";
+
 export interface WooriImportResult {
-  rows: { line: number; txn: Omit<Txn, "id">; transfer: boolean; sourceLabel?: string }[];
+  rows: {
+    line: number;
+    txn: Omit<Txn, "id">;
+    transfer: boolean;
+    sourceLabel?: string;
+    /** 이체 의심 거래의 원문(적요 · 기재내용). 미리보기에서 확인용으로만 보여 주고 저장하지 않는다. */
+    source?: string;
+    transferType?: TransferType;
+  }[];
   errors: { line: number; message: string }[];
 }
 
@@ -131,7 +142,11 @@ function parseAmount(value: string): number | null {
 }
 
 // 은행 접두사 다음에 이름이 있는 경우에만 분리한다. 상호와 명세는 원문으로 확인할 수 있다.
-const BANK_PREFIX = /^(?:NH농협|농협|KB국민|국민|우리|하나|신한|IBK기업|기업|카카오뱅크|케이뱅크|토스뱅크|수협|새마을금고|우체국)(?:은행)?[ :·-]*/i;
+// 토스는 "토스페이먼츠" 같은 상호와 구별하도록 뒤에 띄어쓰기나 구분 기호가 올 때만 접두사로 본다.
+const BANK_PREFIX = /^(?:NH농협|농협|KB국민|국민|우리|하나|신한|IBK기업|기업|카카오뱅크|케이뱅크|토스뱅크|토스(?=[ :·-])|수협|새마을금고|우체국)(?:은행)?[ :·-]*/i;
+// ATM·현금 입출금은 기재내용이 "현금인출"처럼 사람 이름 모양이어도 상대방이 아니다.
+const CASH_KIND = /ATM|CD/i;
+const CASH_DETAIL = /현금\s*(?:인출|출금|입금)/;
 
 export function statementCategory(label: string, type: Txn["type"]) {
   const cat = parseQuickTxn(label, type).cat;
@@ -159,12 +174,14 @@ function parseRow(fields: string[], columns: Columns): Omit<WooriImportResult["r
   const cat = statementCategory(label, type);
   const partyColumn = type === "in" ? columns.sender : columns.recipient;
   const explicit = fields[partyColumn ?? -1] || fields[columns.party ?? -1];
+  const cash = CASH_KIND.test(kind) || CASH_DETAIL.test(detail);
   const name = detail.replace(BANK_PREFIX, "");
-  const bankName = name !== detail && PERSON_NAME.test(name) && !/카드|체크/.test(kind) && cat === "기타";
+  const bankName = !cash && name !== detail && PERSON_NAME.test(name) && !/카드|체크/.test(kind) && cat === "기타";
   const transferKind = /이체|송금|오픈뱅킹/.test(kind);
-  const namedTransfer = bankName || (PERSON_NAME.test(detail) && cat === "기타" &&
-    (transferKind || /모바일|인터넷|ATM|타행|입금|출금/i.test(kind)));
-  const transfer = !!explicit || transferKind || namedTransfer || cat === "이체";
+  const namedTransfer = bankName || (!cash && PERSON_NAME.test(detail) && cat === "기타" &&
+    (transferKind || /모바일|인터넷|타행|입금|출금/i.test(kind)));
+  const transfer = !!explicit || transferKind || namedTransfer || cash || cat === "이체";
+  const transferType = cash ? "cash" : /자동\s*이체/.test(kind) ? "autopay" : undefined;
   const counterparty = explicit || (bankName ? name : namedTransfer ? detail : undefined);
   const partyOnly = counterparty && (counterparty === name || counterparty === detail || !detail || /^(이체|송금)$/.test(detail));
   const txn: Omit<Txn, "id"> = {
@@ -172,7 +189,12 @@ function parseRow(fields: string[], columns: Columns): Omit<WooriImportResult["r
     cat: partyOnly || (transfer && cat === "기타") ? "이체" : cat,
     ...(counterparty ? { counterparty } : {}),
   };
-  return { txn, transfer, ...(partyOnly ? { sourceLabel: label } : {}) };
+  return {
+    txn, transfer,
+    ...(partyOnly ? { sourceLabel: label } : {}),
+    ...(transfer ? { source: [kind, detail].filter(Boolean).join(" · ") } : {}),
+    ...(transferType ? { transferType } : {}),
+  };
 }
 
 export function parseWoori(text: string): WooriImportResult {

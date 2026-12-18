@@ -119,3 +119,22 @@ test("은행 이름과 겹치는 짧은 이름과 카드 상호는 잘라내지 
   assert.equal(rows[1].txn.label, "농협마트");
   assert.equal(rows[1].transfer, false);
 });
+
+test("토스 이체 이름과 현금 입출금, 자동이체를 구분하고 이체 원문을 남긴다", () => {
+  const { rows } = parseWoori([
+    pipeHeader,
+    `1|${sampleDate}|오픈뱅킹|토스 최유나|45,000|0`,
+    `2|${sampleDate}|체크카드|토스페이먼츠|9,900|0`,
+    `3|${sampleDate}|ATM|현금인출|50,000|0`,
+    `4|${sampleDate}|자동이체|SKT통신요금|69,000|0`,
+    `5|${sampleDate}|카드|샘플 카페|4,500|0`,
+  ].join("\n"));
+  assert.deepEqual(rows.map(({ txn, transfer, source, transferType }) =>
+    [txn.label, txn.counterparty, transfer, source, transferType]), [
+    ["이체", "최유나", true, "오픈뱅킹 · 토스 최유나", undefined],
+    ["토스페이먼츠", undefined, false, undefined, undefined],
+    ["현금인출", undefined, true, "ATM · 현금인출", "cash"],
+    ["SKT통신요금", undefined, true, "자동이체 · SKT통신요금", "autopay"],
+    ["샘플 카페", undefined, false, undefined, undefined],
+  ]);
+});
