@@ -23,6 +23,7 @@ function createPersistenceFixture(
   let failOffset: number | undefined;
   let failBatchDelete: number | undefined;
   let batchDeletes = 0;
+  let hasCounterpartyColumn = true;
   const tables: Record<string, Row[]> = {};
   let sessionUser: string | null = null;
 
@@ -46,7 +47,10 @@ function createPersistenceFixture(
         const join = (row: Row) => table === "transactions" || table === "subscriptions"
           ? {
               ...row,
-              ...(table === "transactions" ? { accounts: tables.accounts?.find(({ id }) => id === row.account_id) ?? null } : {}),
+              ...(table === "transactions" ? {
+                accounts: tables.accounts?.find(({ id }) => id === row.account_id) ?? null,
+                ...(hasCounterpartyColumn ? { counterparty: row.counterparty ?? null } : {}),
+              } : {}),
               categories: tables.categories?.find(({ id }) => id === row.category_id) ?? null,
             }
           : row;
@@ -73,6 +77,11 @@ function createPersistenceFixture(
           }
           case "POST": {
             const body = (await request.json()) as (Omit<Row, "id"> & { id?: string }) | Row[];
+            if (table === "transactions" && !hasCounterpartyColumn &&
+                ((Array.isArray(body) ? body : [body]).some((row) => "counterparty" in row) ||
+                 url.searchParams.get("columns")?.includes('"counterparty"'))) {
+              return Response.json({ code: "PGRST204", message: "missing counterparty column" }, { status: 400 });
+            }
             if (Array.isArray(body)) {
               assert.equal(table, "transactions");
               assert.ok(!request.headers.get("prefer")?.includes("resolution="));
@@ -150,6 +159,7 @@ function createPersistenceFixture(
     tables, requests, signIn, signOut, reload,
     failPage: (offset: number) => { failOffset = offset; },
     failDeleteBatch: (batch: number) => { failBatchDelete = batch; },
+    useLegacyTransactionSchema: () => { hasCounterpartyColumn = false; },
   };
 }
 
@@ -160,6 +170,53 @@ function importedTxn(index: number): Txn {
   };
 }
 
+test("transaction counterparty survives re-login and unrelated edits and can be cleared", async () => {
+  const { tables, signIn, reload } = createPersistenceFixture();
+  const userId = randomUUID();
+  const { transactions } = await signIn(userId);
+  const saved = await transactions.upsert({ ...importedTxn(1), counterparty: "  거래처 A  " });
+  assert.equal(saved.counterparty, "거래처 A");
+  assert.equal(tables.transactions[0].counterparty, "거래처 A");
+
+  const current = (await reload(userId)).transactions;
+  const [stored] = current.store.getSnapshot();
+  assert.equal(stored.counterparty, "거래처 A");
+  const actions = repositoryActions(current, () => true, true);
+  await actions.upsert({ ...stored, counterparty: undefined, label: "수정된 거래" });
+  assert.equal(current.store.getSnapshot()[0].counterparty, "거래처 A");
+  await actions.upsert({ ...stored, counterparty: "거래처 B" });
+  assert.equal(current.store.getSnapshot()[0].counterparty, "거래처 B");
+  await actions.upsert({ ...stored, counterparty: "  " });
+  assert.equal(tables.transactions[0].counterparty, null);
+  assert.equal((await reload(userId)).transactions.store.getSnapshot()[0].counterparty, undefined);
+});
+
+test("empty counterparty can be saved and imported before the migration", async () => {
+  const { tables, signIn, reload, useLegacyTransactionSchema } = createPersistenceFixture();
+  useLegacyTransactionSchema();
+  const userId = randomUUID();
+  const { transactions } = await signIn(userId);
+  const saved = await transactions.upsert({ ...importedTxn(1), counterparty: "" });
+  await transactions.upsert({ ...saved, counterparty: "  " });
+  await transactions.importMany([{ ...importedTxn(2), counterparty: "" }, importedTxn(3)]);
+  assert.equal(tables.transactions.length, 3);
+  assert.ok(tables.transactions.every((row) => !("counterparty" in row)));
+  assert.ok((await reload(userId)).transactions.store.getSnapshot().every((row) => row.counterparty === undefined));
+});
+
+test("demo transactions preserve counterparty on import and update and clear blank values", async () => {
+  const source = createDataSourceController();
+  source.configureDataSource({ mode: "mock", userId: null });
+  await source.getReadyPromise();
+  const { transactions } = source.getDataSource();
+  const [saved] = await transactions.importMany([{ ...importedTxn(1), counterparty: "  거래처 A  " }]);
+  assert.equal(saved.counterparty, "거래처 A");
+  const edited = await transactions.upsert({ ...saved, counterparty: undefined, label: "수정된 거래" });
+  assert.equal(edited.counterparty, "거래처 A");
+  const cleared = await transactions.upsert({ ...edited, counterparty: "" });
+  assert.equal(cleared.counterparty, undefined);
+});
+
 test("bulk import makes one insert, restores on re-login, and undoes only imported IDs", async () => {
   const { tables, requests, signIn, reload, failDeleteBatch } = createPersistenceFixture();
   const userId = randomUUID();
@@ -167,11 +224,13 @@ test("bulk import makes one insert, restores on re-login, and undoes only import
   const existing = await transactions.upsert(importedTxn(0));
   requests.length = 0;
   const items = Array.from({ length: 210 }, (_, index) => importedTxn(index + 1));
+  items[0].counterparty = "  거래 상대  ";
   const saved = await transactions.importMany(items);
   assert.deepEqual(requests, ["POST transactions"]);
   assert.equal(saved.length, items.length);
   assert.equal(saved[0].memo, "우리은행");
   assert.equal(saved[0].cat, "카페");
+  assert.equal(saved[0].counterparty, "거래 상대");
   assert.equal(tables.transactions.length, 211);
   assert.deepEqual(transactions.store.getSnapshot(), [existing, ...saved]);
 
