@@ -128,13 +128,22 @@ test("토스 이체 이름과 현금 입출금, 자동이체를 구분하고 이
     `3|${sampleDate}|ATM|현금인출|50,000|0`,
     `4|${sampleDate}|자동이체|SKT통신요금|69,000|0`,
     `5|${sampleDate}|카드|샘플 카페|4,500|0`,
+    `6|${sampleDate}|자동이체|우리카드대금|320,000|0`,
+    `7|${sampleDate}|자동이체|주택청약|100,000|0`,
+    `8|${sampleDate}|자동이체|한국전력|42,000|0`,
+    `9|${sampleDate}|자동이체|김지현|550,000|0`,
   ].join("\n"));
   assert.deepEqual(rows.map(({ txn, transfer, source, transferType }) =>
-    [txn.label, txn.counterparty, transfer, source, transferType]), [
-    ["이체", "최유나", true, "오픈뱅킹 · 토스 최유나", undefined],
-    ["토스페이먼츠", undefined, false, undefined, undefined],
-    ["현금인출", undefined, true, "ATM · 현금인출", "cash"],
-    ["SKT통신요금", undefined, true, "자동이체 · SKT통신요금", "autopay"],
-    ["샘플 카페", undefined, false, undefined, undefined],
+    [txn.label, txn.counterparty, txn.cat, transfer, source, transferType]), [
+    ["이체", "최유나", "이체", true, "오픈뱅킹 · 토스 최유나", undefined],
+    ["토스페이먼츠", undefined, "기타", false, undefined, undefined],
+    ["현금인출", undefined, "이체", true, "ATM · 현금인출", "cash"],
+    // 요금 자동이체는 지출이라 '이체'로 분류하지 않는다.
+    ["SKT통신요금", undefined, "기타", true, "자동이체 · SKT통신요금", "bill"],
+    ["샘플 카페", undefined, "카페", false, undefined, undefined],
+    ["우리카드대금", undefined, "이체", true, "자동이체 · 우리카드대금", "autopay"],
+    ["주택청약", undefined, "이체", true, "자동이체 · 주택청약", "autopay"],
+    ["한국전력", undefined, "기타", true, "자동이체 · 한국전력", "bill"],
+    ["이체", "김지현", "이체", true, "자동이체 · 김지현", undefined],
   ]);
 });

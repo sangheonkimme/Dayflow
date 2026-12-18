@@ -8,7 +8,12 @@ type Columns = { date: number; kind: number; detail: number; debit: number; cred
 type Format = { index: number; delimiter: Delimiter; columns: Columns; fieldCount: number };
 
 /** 이체 의심 거래 중 안내를 달리할 종류. autopay 는 적요가 자동이체, cash 는 ATM·현금 입출금. */
-export type TransferType = "autopay" | "cash";
+/**
+ * bill: 통신 요금·보험료처럼 지출로 보는 자동이체.
+ * autopay: 카드대금·적금·대출 상환처럼 내 돈을 옮기는 자동이체. 카드 사용이나 저축과 겹친다.
+ * cash: ATM·현금 입출금.
+ */
+export type TransferType = "bill" | "autopay" | "cash";
 
 export interface WooriImportResult {
   rows: {
@@ -26,6 +31,9 @@ export interface WooriImportResult {
 const DELIMITERS: readonly Delimiter[] = ["|", "\t", ","];
 const DATE_TIME = /^(\d{4})([.-])(\d{1,2})\2(\d{1,2})(?:(?:\s+|T)(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
 const PERSON_NAME = /^(?:[가-힣]{2,4}|[가-힣][*＊○●]{1,2}[가-힣])$/;
+// 한글 네 글자 안팎의 기관·요금 이름("주택청약", "한국전력", "우리카드대금")을 사람으로 보지 않는다.
+const INSTITUTION = /카드|적금|청약|저축|예금|펀드|증권|투자|대출|요금|전력|가스|수도|보험|생명|화재|통신|관리비|세금|국세|지방세|공과금|렌탈|회비|학원/;
+const isPerson = (text: string) => PERSON_NAME.test(text) && !INSTITUTION.test(text);
 
 function splitFields(line: string, delimiter: Delimiter): string[] | null {
   const fields: string[] = [];
@@ -147,6 +155,8 @@ const BANK_PREFIX = /^(?:NH농협|농협|KB국민|국민|우리|하나|신한|IB
 // ATM·현금 입출금은 기재내용이 "현금인출"처럼 사람 이름 모양이어도 상대방이 아니다.
 const CASH_KIND = /ATM|CD/i;
 const CASH_DETAIL = /현금\s*(?:인출|출금|입금)/;
+// 자동이체 중 지출이 아닌 것. 나머지 자동이체는 요금으로 본다.
+const OWN_MONEY = /카드|적금|청약|저축|예금|펀드|증권|투자|대출|이체/;
 
 export function statementCategory(label: string, type: Txn["type"]) {
   const cat = parseQuickTxn(label, type).cat;
@@ -176,17 +186,21 @@ function parseRow(fields: string[], columns: Columns): Omit<WooriImportResult["r
   const explicit = fields[partyColumn ?? -1] || fields[columns.party ?? -1];
   const cash = CASH_KIND.test(kind) || CASH_DETAIL.test(detail);
   const name = detail.replace(BANK_PREFIX, "");
-  const bankName = !cash && name !== detail && PERSON_NAME.test(name) && !/카드|체크/.test(kind) && cat === "기타";
+  const bankName = !cash && name !== detail && isPerson(name) && !/카드|체크/.test(kind) && cat === "기타";
   const transferKind = /이체|송금|오픈뱅킹/.test(kind);
-  const namedTransfer = bankName || (!cash && PERSON_NAME.test(detail) && cat === "기타" &&
+  const namedTransfer = bankName || (!cash && isPerson(detail) && cat === "기타" &&
     (transferKind || /모바일|인터넷|타행|입금|출금/i.test(kind)));
   const transfer = !!explicit || transferKind || namedTransfer || cash || cat === "이체";
-  const transferType = cash ? "cash" : /자동\s*이체/.test(kind) ? "autopay" : undefined;
+  // 사람에게 보내는 자동이체는 일반 이체처럼 다룬다(원문에 자동이체가 남는다).
+  const autopay = /자동\s*이체/.test(kind) && !namedTransfer;
+  const bill = autopay && !OWN_MONEY.test(detail);
+  const transferType = cash ? "cash" : bill ? "bill" : autopay ? "autopay" : undefined;
   const counterparty = explicit || (bankName ? name : namedTransfer ? detail : undefined);
   const partyOnly = counterparty && (counterparty === name || counterparty === detail || !detail || /^(이체|송금)$/.test(detail));
   const txn: Omit<Txn, "id"> = {
     ...date, label: partyOnly ? "이체" : label, amount: credit - debit, type,
-    cat: partyOnly || (transfer && cat === "기타") ? "이체" : cat,
+    // 요금 자동이체는 이체가 아니라 지출이라 분류를 추정하고, 모르면 '기타'로 둔다.
+    cat: partyOnly || (transfer && !bill && cat === "기타") ? "이체" : cat,
     ...(counterparty ? { counterparty } : {}),
   };
   return {

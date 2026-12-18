@@ -83,3 +83,10 @@ test("카페와 유류비를 식비·교통과 구분하고 카페 상호를 유
   assert.equal(parseQuickTxn("커피 4500 식비", "out", now).cat, "식비");
   assert.equal(parseQuickTxn("주유 환불 4500", "in", now).cat, "환급");
 });
+
+test("'약'이 들어간 다른 낱말은 건강으로 분류하지 않는다", () => {
+  const cats = ["감기약 8000", "약국 12000", "주택청약 100000", "호텔 예약 90000", "계약금 50000", "약속 10000"]
+    .map((input) => parseQuickTxn(input, "out", now).cat);
+  assert.deepEqual(cats.slice(0, 2), ["건강", "건강"]);
+  assert.ok(cats.slice(2).every((cat) => cat !== "건강"), cats.join(","));
+});

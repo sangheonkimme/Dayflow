@@ -95,21 +95,24 @@ export function reviewStatement(text: string, existing: readonly Txn[]) {
   }
   const parsed = parseWoori(text);
   const purposes = previousPurposes(existing);
-  const known = new Map<string, ImportMatch>();
+  // 저장된 거래 하나는 한 행과만 짝짓는다. 같은 거래가 파일에 두 번 있으면 두 번째는 앞선 행을 가리킨다.
+  const saved = new Map<string, ImportMatch[]>();
   for (const { date, time, label, amount } of existing) {
     const key = fingerprint({ date, time, amount });
-    if (!known.has(key)) known.set(key, { date, time, label, amount });
+    saved.set(key, [...(saved.get(key) ?? []), { date, time, label, amount }]);
   }
+  const seen = new Map<string, ImportMatch>();
   const rows: ImportRow[] = parsed.rows.map(({ line, txn, transfer, sourceLabel, source, transferType }) => {
     const key = fingerprint(txn);
-    const duplicateOf = known.get(key);
-    if (!duplicateOf) known.set(key, { line, date: txn.date, time: txn.time, label: txn.label, amount: txn.amount });
+    const duplicateOf = saved.get(key)?.shift() ?? seen.get(key);
+    if (!seen.has(key)) seen.set(key, { line, date: txn.date, time: txn.time, label: txn.label, amount: txn.amount });
     const purpose = sourceLabel && txn.counterparty
       ? purposes.get(txn.type + ":" + txn.counterparty) : null;
     // 같은 사람에게 같은 금액을 보낸 거래(월세 등)만 용도를 채우고 기본으로 포함한다.
+    // 요금 자동이체도 지출이라 기본으로 포함하고, 카드대금·저축 자동이체는 제외한다.
     const same = !!purpose && purpose.amounts.has(txn.amount);
     return {
-      line, duplicate: !!duplicateOf, transfer, selected: !duplicateOf && (!transfer || same),
+      line, duplicate: !!duplicateOf, transfer, selected: !duplicateOf && (!transfer || same || transferType === "bill"),
       suggested: same,
       ...(sourceLabel ? { sourceLabel } : {}),
       ...(source ? { source } : {}),

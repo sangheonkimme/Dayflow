@@ -107,3 +107,21 @@ test("별도 입금자와 수취인 열이 있으면 거래명은 그대로 둔�
   assert.deepEqual(rows.map(({ txn }) => [txn.label, txn.cat, txn.counterparty]),
     [["수도비", "주거", "가나다"], ["환불", "환급", "라마바"]]);
 });
+
+test("요금 자동이체는 기본으로 포함하고 카드대금·저축 자동이체는 제외한다", () => {
+  const { rows } = reviewStatement([
+    head,
+    "1|2026.12.16 09:00|자동이체|SKT통신요금|69,000|0|0|가상지점",
+    "2|2026.12.15 09:00|자동이체|우리카드대금|320,000|0|0|가상지점",
+    "3|2026.12.14 09:00|자동이체|정기적금|300,000|0|0|가상지점",
+  ].join("\n"), []);
+  assert.deepEqual(rows.map((r) => [r.transferType, r.selected]), [["bill", true], ["autopay", false], ["autopay", false]]);
+  assert.equal(importSummary(rows).expense, 69000);
+});
+
+test("저장된 거래 하나는 한 행과만 짝짓고 같은 파일의 두 번째 행은 앞선 행을 가리킨다", () => {
+  const twice = [head, "1|2026.12.15 23:39|카드|주유|35,000|0|0|가상지점", "2|2026.12.15 23:39|카드|주유|35,000|0|0|가상지점"].join("\n");
+  const saved = { id: 1, date: "2026-12-15", time: "23:39", label: "주유", amount: -35000, type: "out" as const, cat: "유류비" };
+  assert.deepEqual(reviewStatement(twice, [saved]).rows.map((r) => r.duplicateOf?.line ?? (r.duplicateOf ? "saved" : null)), ["saved", 2]);
+  assert.deepEqual(reviewStatement(twice, [saved, { ...saved, id: 2 }]).rows.map((r) => r.duplicateOf?.line ?? (r.duplicateOf ? "saved" : null)), ["saved", "saved"]);
+});
