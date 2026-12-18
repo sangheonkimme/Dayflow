@@ -43,7 +43,7 @@ export function ImportPreview({ review: { rows, errors }, changeRows, busy }: Pr
       {!rows.length ? <p className={styles.note}>등록할 거래가 없어요. 이전 단계에서 원본을 확인해 주세요.</p> : (
         <>
           <p className={styles.note}>
-            중복·이체 의심 거래는 직접 선택해 주세요. 이체는 거래명에 용도(예: 수도비)를 적으면 분류를 추천해요. 선택한 이체는 수입·지출에 포함돼요.
+            중복·이체 의심 거래는 직접 선택해 주세요. 선택한 이체는 수입·지출에 포함돼요.
           </p>
           <div className={styles.tools}>
             <strong>전체 {selected}건 선택</strong>
@@ -71,40 +71,37 @@ export function ImportPreview({ review: { rows, errors }, changeRows, busy }: Pr
                   <input type="checkbox" aria-label={`${line}행 선택`} checked={checked} disabled={busy}
                     onChange={(e) => update({ selected: e.target.checked })} />
                   <div className={styles.details}>
-                    <div className={styles.flags}>
+                    <div className={styles.meta}>
                       <span>{txn.date} {txn.time}</span>
                       {duplicate && <Badge tone="highlight">중복 의심</Badge>}
                       {transfer && <Badge tone="highlight">이체 의심</Badge>}
                       {item.suggested && <Badge tone="highlight">이전 거래 추천</Badge>}
+                      {item.sourceLabel && <span className={styles.source} title={item.sourceLabel}>{item.sourceLabel}</span>}
+                      <Amount value={txn.amount} type={txn.type} />
                     </div>
-                    {transfer && <small className={styles.source}>
-                      {item.sourceLabel && <>은행 표기 · {item.sourceLabel}<br /></>}거래명
-                    </small>}
-                    <input
-                      type="text" aria-label={`${line}행 거래명`} value={txn.label} disabled={busy}
-                      aria-invalid={checked && !txn.label.trim()} placeholder="거래명을 입력하세요"
-                      onChange={(e) => update(editImportLabel(item, e.target.value))}
-                    />
+                    <div className={styles.fields}>
+                      <input
+                        type="text" aria-label={`${line}행 거래명`} value={txn.label} disabled={busy}
+                        aria-invalid={checked && !txn.label.trim()} placeholder="거래명"
+                        onChange={(e) => update(editImportLabel(item, e.target.value))}
+                      />
+                      <input
+                        type="text" aria-label={`${line}행 ${partyLabel}`} autoComplete="off"
+                        placeholder={partyLabel} title={partyLabel} value={txn.counterparty ?? ""} disabled={busy}
+                        onChange={(e) => update({
+                          suggested: false,
+                          txn: {
+                            ...txn, counterparty: e.target.value,
+                            ...(item.suggested ? { label: "이체", cat: "이체" } : {}),
+                          },
+                        })}
+                      />
+                      <select aria-label={`${line}행 분류`} value={txn.cat} disabled={busy}
+                        onChange={(e) => update({ categoryPicked: true, suggested: false, txn: { ...txn, cat: e.target.value } })}>
+                        {catsFor(txn.type).map((cat) => <option key={cat}>{cat}</option>)}
+                      </select>
+                    </div>
                   </div>
-                  <div className={styles.values}>
-                    <Amount value={txn.amount} type={txn.type} />
-                    <select aria-label={`${line}행 분류`} value={txn.cat} disabled={busy}
-                      onChange={(e) => update({ categoryPicked: true, suggested: false, txn: { ...txn, cat: e.target.value } })}>
-                      {catsFor(txn.type).map((cat) => <option key={cat}>{cat}</option>)}
-                    </select>
-                  </div>
-                  <details className={styles.party} open={transfer || !!txn.counterparty}>
-                    <summary>{partyLabel}{!transfer && !txn.counterparty ? " 추가" : ""}</summary>
-                    <input type="text" aria-label={`${line}행 ${partyLabel}`} autoComplete="off"
-                      placeholder={`${partyLabel} 이름 (선택)`} value={txn.counterparty ?? ""} disabled={busy}
-                      onChange={(e) => update({
-                        suggested: false,
-                        txn: {
-                          ...txn, counterparty: e.target.value,
-                          ...(item.suggested ? { label: "이체", cat: "이체" } : {}),
-                        },
-                      })} />
-                  </details>
                 </li>
               );
             })}

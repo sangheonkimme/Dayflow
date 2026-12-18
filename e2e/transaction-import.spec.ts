@@ -31,6 +31,14 @@ for (const mobile of [false, true]) {
     await dialog.getByRole("button", { name: "이체만 보기" }).click();
     await expect(dialog.getByLabel("2행 받는 분")).toHaveValue("가나다");
     await expect(dialog.getByLabel("2행 거래명")).toHaveValue("이체");
+    const fields = await Promise.all(["거래명", "받는 분", "분류"].map((name) =>
+      dialog.getByLabel(`2행 ${name}`).boundingBox()));
+    const [label, party, category] = fields;
+    if (!label || !party || !category) throw new Error("거래 미리보기 입력 칸이 보이지 않습니다.");
+    expect(party.y).toBeCloseTo(label.y, 0);
+    expect(category.y).toBeCloseTo(label.y, 0);
+    expect(party.x).toBeGreaterThanOrEqual(label.x + label.width);
+    expect(category.x).toBeGreaterThanOrEqual(party.x + party.width);
     await dialog.getByLabel("2행 거래명").fill("수도비");
     await expect(dialog.getByLabel("2행 분류")).toHaveValue("주거");
     await expect(dialog.getByLabel("3행 선택")).toHaveCount(0);

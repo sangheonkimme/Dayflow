@@ -60,10 +60,10 @@
 .list { padding: 0; margin: 0; list-style: none; }
 .row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-3);
   align-items: center;
-  padding: var(--space-3) 0;
+  padding: var(--space-2) 0;
   border-top: 1px solid var(--line);
 }
 .row input[type="checkbox"] {
@@ -73,15 +73,21 @@
   accent-color: var(--ink);
   cursor: pointer;
 }
-.details, .values {
-  display: grid;
-  min-width: 0;
-  align-self: stretch;
-  align-content: space-between;
+.details { min-width: 0; }
+.meta, .fields {
+  align-items: center;
   gap: var(--space-2);
 }
-.details .flags { font-size: var(--text-xs); }
-.values { justify-items: end; font-size: var(--text-sm); }
+.meta {
+  display: flex;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.meta > :last-child { margin-left: auto; font-size: var(--text-sm); }
+.source { overflow: hidden; text-overflow: ellipsis; }
+.fields { display: grid; grid-template-columns: minmax(0, 1fr) min(27%, 132px) 104px; }
 .row input[type="text"], .row select {
   min-width: 0;
   box-sizing: border-box;
@@ -91,10 +97,9 @@
   color: var(--ink);
   font: inherit;
   padding: 0 var(--space-2);
-  height: 38px;
+  width: 100%;
+  height: 34px;
 }
-.row input[type="text"] { width: 100%; }
-.row select { width: 104px; }
 .row input[aria-invalid="true"] { border-color: var(--alert); }
 .panel :is(input,select,.drop,summary):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 @media (max-width: 600px) {
@@ -102,18 +107,10 @@
   .footer:global(.modal-foot) { padding: var(--space-3) var(--space-4) max(var(--space-3),env(safe-area-inset-bottom)); }
   .total { width: 100%; justify-content: space-between; }
   .row { gap: var(--space-2); }
-  .row input[type="text"], .row select { height: 44px; font-size: 16px; }
-  .row select { width: 88px; }
+  .row input[type="text"], .row select { height: 38px; font-size: 16px; padding: 0 var(--space-1); }
+  .fields { grid-template-columns: minmax(0, 1fr) 29% 76px; gap: var(--space-1); }
+  .meta { gap: var(--space-1); flex-wrap: wrap; }
+  .meta > :last-child { font-size: var(--text-xs); }
+  .source { flex: 1 1 0; min-width: 0; }
   .tools { gap: var(--space-1); }
-  .values { font-size: var(--text-xs); }
 }
-.source, .party {
-  font-size: var(--text-sm);
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
-.party { grid-column: 2 / -1; min-width: 0; }
-.party summary { cursor: pointer; width: fit-content; }
-.party[open] { display: flex; align-items: center; gap: var(--space-2); }
-.party[open] summary { flex-shrink: 0; }
-.party input { flex: 1; }
