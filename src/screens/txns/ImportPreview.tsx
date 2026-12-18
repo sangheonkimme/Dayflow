@@ -1,4 +1,5 @@
-import { memo, useCallback, useId, useMemo, useState } from "react";
+import { memo, useCallback, useId, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Icon } from "@/components/Icon";
 import { Amount, Badge, Button, Chip, Segmented, type BadgeTone } from "@/components/ui";
 import { DOW } from "@/lib/date";
@@ -15,12 +16,23 @@ interface Props {
   busy: boolean;
 }
 
-const FLAGS: Record<"duplicate" | "transfer" | "autopay" | "cash", [string, BadgeTone]> = {
+type Flag = "duplicate" | "transfer" | "autopay" | "cash";
+const FLAGS: Record<Flag, [string, BadgeTone]> = {
   duplicate: ["중복 의심", "alert"],
   transfer: ["이체", "highlight"],
   autopay: ["자동이체", "highlight"],
   cash: ["현금", "neutral"],
 };
+const FLAG_ORDER: Flag[] = ["duplicate", "transfer", "autopay", "cash"];
+// 종류마다 앞의 몇 건만 펼친다. 접는 건수가 적으면 그냥 다 보여 준다.
+const FOLD = 5;
+const MIN_FOLDED = 3;
+
+function flagOf(row: ImportRow): Flag {
+  if (row.duplicate) return "duplicate";
+  if (row.transferType === "cash") return "cash";
+  return row.transferType ? "autopay" : "transfer";
+}
 const INCLUDE_OPTIONS = [
   { value: "in", label: "포함" },
   { value: "out", label: "제외" },
@@ -61,24 +73,28 @@ function reviewNote(row: ImportRow): string | undefined {
   const { txn } = row;
   if (row.suggested) return `지난번과 같은 상대·금액이라 지난 용도(${txn.label} · ${txn.cat})를 채웠어요.`;
   if (row.previous) return `지난번 용도(${row.previous.label} · ${row.previous.cat})와 금액이 달라 채우지 않았어요.`;
-  if (row.transferType === "autopay") return "요금 납부라면 포함하고 분류를 골라 주세요.";
+  if (row.transferType === "bill") return "요금 자동이체로 보고 포함했어요. 분류를 확인해 주세요.";
+  if (row.transferType === "autopay") return "카드대금·저축처럼 내 돈을 옮기는 거래라 제외했어요.";
   if (row.transferType === "cash") return "현금 사용을 따로 적는다면 제외해 주세요.";
 }
 
 const ReviewRow = memo(function ReviewRow({ row, busy, update, year }: { row: ImportRow; busy: boolean; update: Update; year: number }) {
   const uid = useId();
-  const { line, txn, duplicate, duplicateOf, selected } = row;
+  const { line, txn, duplicateOf, selected } = row;
   const party = txn.counterparty?.trim();
   const partyLabel = txn.type === "in" ? "입금자" : "받는 분";
-  const [badge, tone] = FLAGS[duplicate ? "duplicate" : row.transferType ?? "transfer"];
-  const title = !duplicate && party && row.transferType !== "cash"
+  const [badge, tone] = FLAGS[flagOf(row)];
+  // 사람에게 보낸 이체는 중복이어도 상대방으로 보여 준다. 자동이체·현금은 원래 이름을 쓴다.
+  const personal = !!party && !row.transferType;
+  const labelName = personal ? "용도" : "거래명";
+  const title = personal
     ? (txn.type === "in" ? `${party}님이 보냄` : `${party}에게 보냄`)
     : txn.label.trim() || "거래명 없음";
   const note = reviewNote(row);
   const showFields = selected && (row.transfer || isInvalidRow(row));
 
   return (
-    <li className={styles.review} data-selected={selected}>
+    <li className={styles.review} data-selected={selected} data-line={line}>
       <div className={styles.reviewHead}>
         <div className={styles.meta}>
           <Badge tone={tone}>{badge}</Badge>
@@ -102,7 +118,7 @@ const ReviewRow = memo(function ReviewRow({ row, busy, update, year }: { row: Im
       )}
       {note && (
         <div className={styles.note}>
-          <Icon name={row.suggested ? "check" : "alert"} size={16} />
+          <Icon name={row.suggested || row.transferType === "bill" ? "check" : "alert"} size={16} />
           <p>{note}</p>
           {row.previous && (
             <Button size="sm" disabled={busy} onClick={() => update(line, applyPrevious)}>이 용도로 포함</Button>
@@ -112,10 +128,10 @@ const ReviewRow = memo(function ReviewRow({ row, busy, update, year }: { row: Im
       {showFields && (
         <div className={styles.fields}>
           <div className={styles.field} data-area="label">
-            <label htmlFor={`${uid}-label`}>{row.transfer ? "용도" : "거래명"}</label>
-            <LabelInput row={row} update={update} busy={busy} name={row.transfer ? "용도" : "거래명"} id={`${uid}-label`} />
+            <label htmlFor={`${uid}-label`}>{labelName}</label>
+            <LabelInput row={row} update={update} busy={busy} name={labelName} id={`${uid}-label`} />
           </div>
-          {row.transfer && row.transferType !== "cash" && (
+          {row.transfer && !row.transferType && (
             <div className={styles.field} data-area="party">
               <label htmlFor={`${uid}-party`}>{partyLabel}</label>
               <input id={`${uid}-party`} type="text" aria-label={`${line}행 ${partyLabel}`} autoComplete="off" value={txn.counterparty ?? ""}
@@ -184,12 +200,30 @@ export function ImportPreview({ review: { rows, errors }, changeRows, busy }: Pr
   const restId = useId();
   const [open, setOpen] = useState<number | null>(null);
   const [otherOnly, setOtherOnly] = useState(false);
+  const [unfolded, setUnfolded] = useState<ReadonlySet<Flag>>(new Set());
+  const reviewList = useRef<HTMLDivElement>(null);
   const year = useMemo(() => new Date().getFullYear(), []);
   const update = useCallback<Update>((line, change) =>
     changeRows((row) => row.line === line ? change(row) : row), [changeRows]);
   const toggle = useCallback((line: number) => setOpen((current) => current === line ? null : line), []);
 
   const pending = rows.filter(needsReview);
+  const groups = FLAG_ORDER.map((flag) => {
+    const all = pending.filter((row) => flagOf(row) === flag);
+    // 순서로만 접어서 포함 여부를 바꿔도 행이 사라지지 않는다. 거래명이 빈 행은 늘 보여 준다.
+    const folded = !unfolded.has(flag) && all.length - FOLD >= MIN_FOLDED;
+    const shown = folded ? all.filter((row, i) => i < FOLD || isInvalidRow(row)) : all;
+    const included = all.filter((row) => row.selected && !shown.includes(row)).length;
+    return { flag, all, shown, included };
+  }).filter((group) => group.all.length > 0);
+  // 같은 내역을 다시 붙여넣으면 새 거래는 이체 정도만 남는다. 그때 이유를 먼저 알려 준다.
+  const saved = rows.filter((row) => row.duplicateOf && !row.duplicateOf.line).length;
+  const unfold = (flag: Flag, shown: readonly ImportRow[], all: readonly ImportRow[]) => {
+    const first = all.find((row) => !shown.includes(row));
+    flushSync(() => setUnfolded((current) => new Set(current).add(flag)));
+    // 버튼이 사라지므로 처음 펼친 거래의 포함 여부로 포커스를 옮긴다.
+    reviewList.current?.querySelector<HTMLElement>(`[data-line="${first?.line}"] button`)?.focus();
+  };
   const regular = rows.filter((row) => !needsReview(row));
   const others = regular.filter((row) => row.txn.cat === "기타").length;
   const filtered = otherOnly && others > 0;
@@ -213,19 +247,41 @@ export function ImportPreview({ review: { rows, errors }, changeRows, busy }: Pr
         </details>
       )}
       {!rows.length && <p className={styles.empty}>등록할 거래가 없어요. 이전 단계에서 원본을 확인해 주세요.</p>}
+      {saved > 0 && regular.length === 0 && (
+        <div className={styles.notice} role="status">
+          <Icon name="check" size={16} />
+          <p>
+            <strong>{saved === rows.length ? `${saved}건 모두` : `${saved}건은`} 이미 저장된 거래와 겹쳐요.</strong>{" "}
+            같은 내역을 다시 붙여넣었다면 창을 닫아도 돼요.
+          </p>
+        </div>
+      )}
 
       {pending.length > 0 && (
         <section className={styles.section} aria-labelledby={reviewId}>
           <div className={styles.sectionHead}>
             <div>
               <h4 id={reviewId}>확인이 필요해요 <Badge tone="highlight">{pending.length}</Badge></h4>
-              <p>중복이나 이체로 보이는 거래예요. 가져올 것만 포함해 주세요.</p>
+              <p>중복·이체·자동이체로 보이는 거래예요. 가져올 것만 포함해 주세요.</p>
             </div>
             <span className={styles.count} aria-live="polite">{pending.filter((r) => r.selected).length}건 포함</span>
           </div>
-          <ul className={styles.list} aria-labelledby={reviewId}>
-            {pending.map((row) => <ReviewRow key={row.line} row={row} busy={busy} update={update} year={year} />)}
-          </ul>
+          <div className={styles.list} ref={reviewList}>
+            {groups.map(({ flag, all, shown, included }) => (
+              <div key={flag} className={styles.day}>
+                <p className={styles.dayLabel}>{FLAGS[flag][0]} {all.length}건</p>
+                <ul aria-label={`${FLAGS[flag][0]} ${all.length}건`}>
+                  {shown.map((row) => <ReviewRow key={row.line} row={row} busy={busy} update={update} year={year} />)}
+                </ul>
+                {shown.length < all.length && (
+                  <Button variant="ghost" size="sm" block className={styles.more} disabled={busy}
+                    onClick={() => unfold(flag, shown, all)}>
+                    나머지 {all.length - shown.length}건 더 보기{included > 0 && ` · ${included}건 포함`}
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
         </section>
       )}
 
