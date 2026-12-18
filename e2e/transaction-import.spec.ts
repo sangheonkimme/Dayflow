@@ -6,6 +6,7 @@ const statement = [
   "2|2025.02.12 08:08|카드|테스트 주유|3,500|0|850|지점",
   "3|2025.02.12 08:08|카드|테스트 주유|3,500|0|850|지점",
   "4|2025.02.30 08:08|카드|잘못된 날짜|100|0|0|지점",
+  "5|2025.02.11 10:00|모바일|농협나다라|1,000|0|0|지점",
 ].join("\n");
 
 for (const mobile of [false, true]) {
@@ -52,6 +53,21 @@ for (const mobile of [false, true]) {
     // 중복 의심은 먼저 나온 행을 함께 보여 준다.
     await expect(include(4, "제외")).toHaveAttribute("aria-pressed", "true");
     await expect(dialog.getByText("3행", { exact: true })).toBeVisible();
+
+    // 종류마다 한 번에 포함하거나 제외한다.
+    await dialog.getByRole("button", { name: "이체 2건 모두 포함" }).click();
+    await expect(include(2, "포함")).toHaveAttribute("aria-pressed", "true");
+    await expect(include(6, "포함")).toHaveAttribute("aria-pressed", "true");
+    await dialog.getByRole("button", { name: "이체 2건 모두 제외" }).click();
+    await expect(include(6, "제외")).toHaveAttribute("aria-pressed", "true");
+
+    // 달마다 한 번에 빼고 넣는다.
+    const month = dialog.getByLabel("2025년 2월 전체 선택");
+    await expect(month).toBeChecked();
+    await month.uncheck();
+    await expect(dialog.getByLabel("3행 선택")).not.toBeChecked();
+    await expect(dialog.getByRole("button", { name: "0건 가져오기" })).toBeDisabled();
+    await month.check();
 
     // 나머지는 짧은 행으로 두고, 누른 행만 고친다.
     await expect(dialog.getByLabel("3행 선택")).toBeChecked();

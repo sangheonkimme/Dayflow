@@ -41,6 +41,35 @@ const INCLUDE_OPTIONS = [
 export const needsReview = (row: ImportRow) => row.duplicate || row.transfer;
 export const isInvalidRow = (row: ImportRow) => row.selected && !row.txn.label.trim();
 
+function monthLabel(date: string, year: number) {
+  const [y, m] = date.split("-").map(Number);
+  return `${y === year ? "" : `${y}년 `}${m}월`;
+}
+
+type Day = { date: string; rows: ImportRow[] };
+type Month = { key: string; days: Day[]; rows: ImportRow[] };
+
+// 달 → 날 순으로 묶는다. 원문이 날짜순이 아니어도 같은 달·같은 날은 한 묶음이 되고, 처음 나온 순서를 따른다.
+function byMonth(rows: readonly ImportRow[]) {
+  const months = new Map<string, Month>();
+  const days = new Map<string, Day>();
+  for (const row of rows) {
+    const { date } = row.txn;
+    const key = date.slice(0, 7);
+    let month = months.get(key);
+    if (!month) months.set(key, month = { key, days: [], rows: [] });
+    month.rows.push(row);
+    let day = days.get(date);
+    if (!day) {
+      day = { date, rows: [] };
+      days.set(date, day);
+      month.days.push(day);
+    }
+    day.rows.push(row);
+  }
+  return [...months.values()];
+}
+
 function dayLabel(date: string, year: number) {
   const [y, m, d] = date.split("-").map(Number);
   const md = `${date.slice(5, 7)}.${date.slice(8, 10)}`;
@@ -201,11 +230,23 @@ export function ImportPreview({ review: { rows, errors }, changeRows, busy }: Pr
   const [open, setOpen] = useState<number | null>(null);
   const [otherOnly, setOtherOnly] = useState(false);
   const [unfolded, setUnfolded] = useState<ReadonlySet<Flag>>(new Set());
+  // 여러 달이면 첫 달만 펼친다. 접힌 달도 머리의 체크박스로 한 번에 넣고 뺄 수 있다.
+  const [closed, setClosed] = useState<ReadonlySet<string>>(() =>
+    new Set(byMonth(rows.filter((row) => !needsReview(row))).slice(1).map((month) => month.key)));
   const reviewList = useRef<HTMLDivElement>(null);
   const year = useMemo(() => new Date().getFullYear(), []);
   const update = useCallback<Update>((line, change) =>
     changeRows((row) => row.line === line ? change(row) : row), [changeRows]);
   const toggle = useCallback((line: number) => setOpen((current) => current === line ? null : line), []);
+  const selectAll = (targets: readonly ImportRow[], selected: boolean) => {
+    const lines = new Set(targets.map((row) => row.line));
+    changeRows((row) => lines.has(row.line) && row.selected !== selected ? { ...row, selected } : row);
+  };
+  const toggleMonth = (key: string) => setClosed((current) => {
+    const next = new Set(current);
+    if (!next.delete(key)) next.add(key);
+    return next;
+  });
 
   const pending = rows.filter(needsReview);
   const groups = FLAG_ORDER.map((flag) => {
@@ -231,12 +272,8 @@ export function ImportPreview({ review: { rows, errors }, changeRows, busy }: Pr
   const visible = filtered
     ? regular.filter((row) => row.txn.cat === "기타" || row.line === open || isInvalidRow(row))
     : regular;
-  const days: { date: string; rows: ImportRow[] }[] = [];
-  for (const row of visible) {
-    const last = days[days.length - 1];
-    if (last?.date === row.txn.date) last.rows.push(row);
-    else days.push({ date: row.txn.date, rows: [row] });
-  }
+  const months = byMonth(visible);
+  const foldMonths = months.length > 1;
 
   return (
     <>
@@ -269,7 +306,19 @@ export function ImportPreview({ review: { rows, errors }, changeRows, busy }: Pr
           <div className={styles.list} ref={reviewList}>
             {groups.map(({ flag, all, shown, included }) => (
               <div key={flag} className={styles.day}>
-                <p className={styles.dayLabel}>{FLAGS[flag][0]} {all.length}건</p>
+                <div className={styles.groupHead}>
+                  <span>{FLAGS[flag][0]} {all.length}건</span>
+                  {all.length > 1 && (() => {
+                    const every = all.every((row) => row.selected);
+                    const action = every ? "모두 제외" : "모두 포함";
+                    return (
+                      <Button variant="ghost" size="sm" disabled={busy} aria-label={`${FLAGS[flag][0]} ${all.length}건 ${action}`}
+                        onClick={() => selectAll(all, !every)}>
+                        {action}
+                      </Button>
+                    );
+                  })()}
+                </div>
                 <ul aria-label={`${FLAGS[flag][0]} ${all.length}건`}>
                   {shown.map((row) => <ReviewRow key={row.line} row={row} busy={busy} update={update} year={year} />)}
                 </ul>
@@ -299,16 +348,63 @@ export function ImportPreview({ review: { rows, errors }, changeRows, busy }: Pr
             )}
           </div>
           <div className={styles.list}>
-            {days.map(({ date, rows: dayRows }) => (
-              <div key={date} className={styles.day}>
-                <p className={styles.dayLabel}>{dayLabel(date, year)}</p>
-                <ul aria-label={dayLabel(date, year)}>
-                  {dayRows.map((row) => (
-                    <RegularRow key={row.line} row={row} open={open === row.line} busy={busy} update={update} onToggle={toggle} />
-                  ))}
-                </ul>
-              </div>
-            ))}
+            {months.map(({ key, days, rows: monthRows }) => {
+              const label = monthLabel(`${key}-01`, year);
+              const selected = monthRows.filter((row) => row.selected);
+              const every = selected.length === monthRows.length;
+              let income = 0;
+              let expense = 0;
+              for (const { txn } of selected) {
+                if (txn.type === "in") income += txn.amount;
+                else expense += Math.abs(txn.amount);
+              }
+              // 기타만 보기 중이거나 거래명이 빈 행이 있으면 접지 않는다.
+              const expanded = !foldMonths || filtered || !closed.has(key) || monthRows.some(isInvalidRow);
+              const summary = (
+                <>
+                  <span className={styles.monthName}>{label}</span>
+                  <span className={styles.monthCount}>
+                    {every ? `${monthRows.length}건` : `${monthRows.length}건 중 ${selected.length}건`}
+                  </span>
+                  <span className={styles.monthTotals}>
+                    {income > 0 && <Amount value={income} type="in" className={styles.monthAmount} />}
+                    {expense > 0 && <Amount value={-expense} type="out" className={styles.monthAmount} />}
+                  </span>
+                </>
+              );
+              return (
+                <div key={key} className={styles.month}>
+                  <div className={styles.monthHead}>
+                    <input type="checkbox" aria-label={`${label} 전체 선택`} checked={every} disabled={busy}
+                      ref={(el) => { if (el) el.indeterminate = selected.length > 0 && !every; }}
+                      onChange={() => selectAll(monthRows, !every)} />
+                    {foldMonths ? (
+                      <button type="button" className={styles.monthButton} aria-expanded={expanded}
+                        aria-controls={expanded ? `${restId}-${key}` : undefined} disabled={busy} onClick={() => toggleMonth(key)}>
+                        {summary}
+                        <Icon name={expanded ? "chevronUp" : "chevronDown"} size={16} />
+                      </button>
+                    ) : (
+                      <div className={styles.monthButton}>{summary}</div>
+                    )}
+                  </div>
+                  {expanded && (
+                    <div id={`${restId}-${key}`} className={styles.monthBody}>
+                      {days.map(({ date, rows: dayRows }) => (
+                        <div key={date} className={styles.day}>
+                          <p className={styles.dayLabel}>{dayLabel(date, year)}</p>
+                          <ul aria-label={dayLabel(date, year)}>
+                            {dayRows.map((row) => (
+                              <RegularRow key={row.line} row={row} open={open === row.line} busy={busy} update={update} onToggle={toggle} />
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </section>
       )}
