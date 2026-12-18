@@ -19,7 +19,7 @@ test("파이프 헤더와 원본 줄 번호를 읽고 잔액 및 기관은 제�
 
   assert.deepEqual(parseWoori(text), {
     rows: [
-      { line: 5, txn: { date: "2026-12-16", time: "11:14", label: "샘플 카페", amount: -4500, type: "out", cat: "식비" }, transfer: false },
+      { line: 5, txn: { date: "2026-12-16", time: "11:14", label: "샘플 카페", amount: -4500, type: "out", cat: "카페" }, transfer: false },
       { line: 7, txn: { date: "2026-12-17", time: "09:05", label: "샘플 급여", amount: 3_200_000, type: "in", cat: "월급" }, transfer: false },
     ],
     errors: [],

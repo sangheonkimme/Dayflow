@@ -18,7 +18,7 @@ test("이체 의심은 선택에서 빼고 승인된 거래만 합산한다", ()
   const { items, income, expense } = importSummary(rows);
   assert.equal(income, 0);
   assert.equal(expense, 37300);
-  assert.deepEqual(items.map((t) => t.cat), ["기타", "교통"]);
+  assert.deepEqual(items.map((t) => t.cat), ["기타", "유류비"]);
   assert.doesNotMatch(JSON.stringify(items), /가상지점|63,970|가나다/);
   rows[0].selected = true;
   rows[0].txn.label = "   ";

@@ -30,7 +30,7 @@ for (const mobile of [false, true]) {
     await expect(dialog.getByLabel("2행 선택")).not.toBeChecked();
     await expect(dialog.getByLabel("4행 선택")).not.toBeChecked();
     await expect(dialog.getByText("오류 1건")).toBeVisible();
-    await expect(dialog.getByLabel("3행 분류")).toHaveValue("교통");
+    await expect(dialog.getByLabel("3행 분류")).toHaveValue("유류비");
     await dialog.getByLabel("3행 거래명").fill("수정한 주유비");
     await dialog.getByLabel("3행 분류").selectOption("기타");
     await dialog.getByRole("button", { name: "1건 가져오기" }).click();

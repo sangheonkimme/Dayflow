@@ -54,7 +54,7 @@ test("빠른 입력은 단위와 쉼표를 해석하고 거래 유형에 따라 
 test("어제 거래에 오늘 시각을 붙이지 않고 연말 날짜를 사용한다", () => {
   const parsed = parseQuickTxn("어제 커피 4500", "out", now);
   assert.deepEqual(quickToDraft(parsed, "out", now), {
-    label: "커피", date: "2025-12-31", cat: "식비", amount: -4500, type: "out",
+    label: "커피", date: "2025-12-31", cat: "카페", amount: -4500, type: "out",
   });
 });
 
@@ -69,4 +69,17 @@ test("저장 가능한 금액 범위를 넘으면 자리수를 잘라 저장하�
   assert.equal(txnAmountError(999_999_999_999), "");
   assert.ok(txnAmountError(1_000_000_000_000));
   assert.ok(txnAmountError(0));
+});
+
+test("카페와 유류비를 식비·교통과 구분하고 카페 상호를 유지한다", () => {
+  for (const [label, cat] of [
+    ["카페봄", "카페"], ["카페 봄", "카페"], ["아침 커피", "카페"], ["스타벅스", "카페"],
+    ["주유", "유류비"], ["이마트 주유소", "유류비"], ["GS칼텍스", "유류비"],
+    ["점심", "식비"], ["주차", "교통"],
+  ]) {
+    const parsed = parseQuickTxn(label + " 4500", "out", now);
+    assert.deepEqual([parsed.label, parsed.cat], [label, cat]);
+  }
+  assert.equal(parseQuickTxn("커피 4500 식비", "out", now).cat, "식비");
+  assert.equal(parseQuickTxn("주유 환불 4500", "in", now).cat, "환급");
 });

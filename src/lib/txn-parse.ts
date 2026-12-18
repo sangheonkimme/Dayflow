@@ -7,8 +7,10 @@ import type { Txn, TxnDraft, TxnType } from "@/types";
 
 export const OUT_CATS = [
   "식비",
+  "카페",
   "주거",
   "교통",
+  "유류비",
   "쇼핑",
   "여가",
   "건강",
@@ -27,11 +29,13 @@ export const fallbackCat = (type: TxnType): string =>
 // 분류 이름이 없어도 흔한 낱말로 분류를 짐작한다.
 const CAT_HINTS: Record<TxnType, Array<{ test: RegExp; cat: string }>> = {
   out: [
+    { test: /주유|유류비|휘발유|경유비|경유차|디젤|기름값|기름비|GS칼텍스|에쓰오일|S-OIL|오일뱅크|LPG충전소/i, cat: "유류비" },
+    { test: /커피|카페|스타벅스|스벅|투썸|이디야|빽다방|아메리카노|라떼|starbucks|coffee|café/i, cat: "카페" },
     {
-      test: /점심|저녁|아침|밥|커피|카페|스타벅스|배달|편의점|GS25|세븐일레븐|간식|마트|장보기|식당/i,
+      test: /점심|저녁|아침|밥|배달|편의점|GS25|세븐일레븐|간식|마트|장보기|식당/i,
       cat: "식비",
     },
-    { test: /택시|버스|지하철|기차|ktx|srt|주유|주차|교통/i, cat: "교통" },
+    { test: /택시|버스|지하철|기차|ktx|srt|주차|교통/i, cat: "교통" },
     { test: /월세|관리비|전기|가스|수도|인터넷/, cat: "주거" },
     { test: /넷플릭스|유튜브|스포티파이|멜론|구독/, cat: "구독" },
     { test: /병원|약국|약|헬스|운동/, cat: "건강" },
@@ -113,10 +117,11 @@ export function parseQuickTxn(
 
   // 분류 이름을 그대로 적었으면 그 분류, 아니면 낱말로 짐작한다.
   const cats = catsFor(type);
-  const named = cats.find((c) => rest.includes(c));
+  // 카페는 상호에도 흔하다. "카페봄"과 "카페 봄"은 보존하고 "봄 카페"는 분류 지정으로 읽는다.
+  const named = cats.find((c) => c === "카페" ? /\s카페\s*$/.test(rest) : rest.includes(c));
   let cat = named;
   if (named) {
-    const stripped = rest.replace(named, " ");
+    const stripped = rest.replace(named === "카페" ? /카페\s*$/ : named, " ");
     // "식비" 만 적었다면 이름으로 남겨 둔다.
     if (stripped.trim()) rest = stripped;
   } else {

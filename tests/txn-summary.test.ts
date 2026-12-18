@@ -80,3 +80,15 @@ test("대량 거래에서 반복 검색과 추이는 이전 달 전체를 다시
   assert.equal(historicalReads, historical.length * 2);
   assert.equal(labelReads, 1);
 });
+
+test("기존 식비·교통과 새 카페·유류비를 월별 지출에서 따로 합산한다", () => {
+  const categories = ["식비", "교통", "카페", "유류비"];
+  const index = createTransactionIndex(categories.map((cat, id) => ({
+    ...txns[0], id, cat, amount: -(id + 1) * 1000,
+  })));
+  const { rows, total } = index.spending("2026-01");
+  assert.equal(total, 10000);
+  assert.deepEqual(rows.map(({ name, amount }) => [name, amount]), [
+    ["유류비", 4000], ["카페", 3000], ["교통", 2000], ["식비", 1000],
+  ]);
+});

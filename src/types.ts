@@ -25,7 +25,7 @@ export interface Txn {
   type: TxnType;
   /** Icon 컴포넌트 name */
   icon?: string;
-  /** 카테고리: 식비/외식/주거/교통/쇼핑/여가/구독/건강/도서/급여/부수입/환불/기타 */
+  /** 거래 카테고리 이름 */
   cat?: string;
   /** 결제수단: 신한카드/현대카드/현금/자동이체 등 */
   pay?: string;
