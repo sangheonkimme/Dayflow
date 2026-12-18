@@ -14,6 +14,8 @@ for (const mobile of [false, true]) {
     await page.goto("/dashboard/txns");
     const open = page.getByRole("button", { name: "거래 가져오기", exact: true });
     const dialog = page.getByRole("dialog", { name: "거래 가져오기" });
+    const include = (line: number, choice: "포함" | "제외") =>
+      dialog.getByRole("group", { name: `${line}행 포함 여부` }).getByRole("button", { name: choice });
     async function analyze() {
       await open.click();
       if (mobile) {
@@ -27,28 +29,49 @@ for (const mobile of [false, true]) {
       await expect(dialog.getByText("거래 미리보기")).toBeVisible();
     }
     await analyze();
-    await expect(dialog.getByLabel("2행 선택")).not.toBeChecked();
-    await dialog.getByRole("button", { name: "이체만 보기" }).click();
+    await expect(dialog.getByText("읽지 못한 1행이 있어요")).toBeVisible();
+
+    // 이체 의심은 확인 구역에서 기본 제외. 포함하면 용도·상대·분류를 고칠 수 있다.
+    await expect(include(2, "제외")).toHaveAttribute("aria-pressed", "true");
+    await expect(dialog.getByLabel("2행 용도")).toHaveCount(0);
+    await include(2, "포함").click();
     await expect(dialog.getByLabel("2행 받는 분")).toHaveValue("가나다");
-    await expect(dialog.getByLabel("2행 거래명")).toHaveValue("이체");
-    const fields = await Promise.all(["거래명", "받는 분", "분류"].map((name) =>
-      dialog.getByLabel(`2행 ${name}`).boundingBox()));
+    await expect(dialog.getByLabel("2행 용도")).toHaveValue("이체");
+    const fields = await Promise.all(["용도", "받는 분", "분류"].map((name) =>
+      dialog.getByLabel(`2행 ${name}`, { exact: true }).boundingBox()));
     const [label, party, category] = fields;
     if (!label || !party || !category) throw new Error("거래 미리보기 입력 칸이 보이지 않습니다.");
-    expect(party.y).toBeCloseTo(label.y, 0);
-    expect(category.y).toBeCloseTo(label.y, 0);
-    expect(party.x).toBeGreaterThanOrEqual(label.x + label.width);
+    expect(category.y).toBeCloseTo(party.y, 0);
     expect(category.x).toBeGreaterThanOrEqual(party.x + party.width);
-    await dialog.getByLabel("2행 거래명").fill("수도비");
+    if (mobile) expect(party.y).toBeGreaterThan(label.y + label.height);
+    else expect(party.x).toBeGreaterThanOrEqual(label.x + label.width);
+    await dialog.getByLabel("2행 용도").fill("수도비");
     await expect(dialog.getByLabel("2행 분류")).toHaveValue("주거");
-    await expect(dialog.getByLabel("3행 선택")).toHaveCount(0);
-    await dialog.getByRole("button", { name: "모두 보기" }).click();
-    await expect(dialog.getByLabel("2행 선택")).not.toBeChecked();
-    await expect(dialog.getByLabel("4행 선택")).not.toBeChecked();
-    await expect(dialog.getByText("오류 1건")).toBeVisible();
+    await include(2, "제외").click();
+
+    // 중복 의심은 먼저 나온 행을 함께 보여 준다.
+    await expect(include(4, "제외")).toHaveAttribute("aria-pressed", "true");
+    await expect(dialog.getByText("3행", { exact: true })).toBeVisible();
+
+    // 나머지는 짧은 행으로 두고, 누른 행만 고친다.
+    await expect(dialog.getByLabel("3행 선택")).toBeChecked();
+    await expect(dialog.getByLabel("3행 거래명")).toHaveCount(0);
+    await dialog.getByRole("button", { name: /테스트 주유/ }).click();
     await expect(dialog.getByLabel("3행 분류")).toHaveValue("유류비");
+    await dialog.getByLabel("3행 거래명").fill("");
+    const blocked = dialog.getByRole("button", { name: "거래명이 빈 1건을 채워 주세요" });
+    await expect(dialog.getByRole("button", { name: "1건 가져오기" })).toBeDisabled();
+    await blocked.click();
+    await expect(dialog.getByLabel("3행 거래명")).toBeFocused();
     await dialog.getByLabel("3행 거래명").fill("수정한 주유비");
     await dialog.getByLabel("3행 분류").selectOption("기타");
+
+    // 고친 내용이 있으면 닫기 전에 묻는다.
+    await dialog.getByRole("button", { name: "가져오기 닫기" }).click();
+    await expect(dialog.getByRole("alert").filter({ hasText: "고친 내용이 사라져요" })).toBeVisible();
+    await dialog.getByRole("button", { name: "계속 고치기" }).click();
+    await expect(dialog.getByLabel("3행 거래명")).toHaveValue("수정한 주유비");
+
     await dialog.getByRole("button", { name: "1건 가져오기" }).click();
     await dialog.getByRole("button", { name: "가져오기 되돌리기" }).click();
     await dialog.getByRole("button", { name: "1건 삭제" }).click();
@@ -59,6 +82,7 @@ for (const mobile of [false, true]) {
     await dialog.getByRole("button", { name: "내역 보기" }).click();
     await expect(page.getByText("테스트 주유", { exact: true }).first()).toBeVisible();
     await analyze();
+    await expect(dialog.getByText("이미 저장된 거래").first()).toBeVisible();
     await expect(dialog.getByRole("button", { name: "0건 가져오기" })).toBeDisabled();
   });
 }
