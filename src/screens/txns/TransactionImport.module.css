@@ -118,7 +118,7 @@
   color: var(--ink-3);
 }
 .when { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.source, .title, .itemName, .compareText {
+.source, .title, .compareText {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -241,7 +241,7 @@ button.monthButton { cursor: pointer; }
   accent-color: var(--ink);
   cursor: pointer;
 }
-.itemButton {
+.itemBody {
   flex: 1 1 auto;
   min-width: 0;
   display: grid;
@@ -249,17 +249,38 @@ button.monthButton { cursor: pointer; }
   grid-template-areas: "name meta amount";
   align-items: center;
   gap: var(--space-3);
-  padding: 11px 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  color: var(--ink);
-  text-align: left;
-  cursor: pointer;
+  min-height: 44px;
+  padding: var(--space-1) 0;
 }
-.itemName { grid-area: name; font-size: var(--text-base); font-weight: var(--weight-medium); }
-.itemName[data-empty="true"] { color: var(--alert); }
-.item[data-selected="false"] .itemName { color: var(--ink-3); }
+.itemBody > .amount { grid-area: amount; text-align: right; }
+/* 거래명: 누르면 그 자리에서 입력 칸으로 바뀐다. 글자 위치가 바뀌지 않게 둘의 상자를 맞춘다. */
+.nameButton, .nameInput {
+  grid-area: name;
+  min-width: 0;
+  height: 32px;
+  margin: 0 0 0 calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+}
+.nameButton {
+  display: block;
+  background: transparent;
+  text-align: left;
+  cursor: text;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nameButton:hover { border-color: var(--line); background: var(--surface); }
+.nameButton[data-empty="true"] { color: var(--alert); }
+.item[data-selected="false"] .nameButton { color: var(--ink-3); }
+.nameInput { width: calc(100% + var(--space-2)); border-color: var(--line-strong); background: var(--surface); }
+.nameInput[aria-invalid="true"] { border-color: var(--alert); }
 .itemMeta {
   grid-area: meta;
   display: flex;
@@ -269,9 +290,15 @@ button.monthButton { cursor: pointer; }
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
-.itemButton .amount { grid-area: amount; text-align: right; }
+/* 분류 칩: 보이는 글자는 칩, 누르면 투명하게 덮인 기본 선택 상자가 열린다.
+   선택 상자 글자를 16px로 둬서 iOS가 확대하지 않는다. */
 .cat {
-  padding: 1px var(--space-2);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 22px;
+  padding: 1px 6px 1px var(--space-2);
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   background: var(--sunken);
@@ -279,16 +306,20 @@ button.monthButton { cursor: pointer; }
   font-weight: var(--weight-semibold);
   white-space: nowrap;
 }
+.cat > svg { color: var(--ink-3); }
+.cat:hover { border-color: var(--line-strong); }
 .cat[data-other="true"] { background: transparent; border-style: dashed; border-color: var(--control-line); }
-.edit {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 132px auto;
-  grid-template-areas: "label cat done";
-  align-items: end;
-  gap: var(--space-2);
-  padding: 2px var(--space-4) var(--space-3) calc(var(--space-4) + 20px + var(--space-3));
+.cat select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
 }
-.edit > button { grid-area: done; }
+.cat:has(select:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* 하단 */
 .footer:global(.modal-foot) { flex-wrap: wrap; align-items: center; }
@@ -307,7 +338,7 @@ button.monthButton { cursor: pointer; }
   cursor: pointer;
 }
 .leave { margin-right: auto; color: var(--ink); font-weight: var(--weight-semibold); }
-.panel :is(input, select, .drop, summary, .itemButton, .monthButton, .blocked):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.panel :is(input, select, .drop, summary, .nameButton, .monthButton, .blocked):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 @media (max-width: 600px) {
   .body { padding: var(--space-4); gap: var(--space-5); }
@@ -334,17 +365,14 @@ button.monthButton { cursor: pointer; }
   .fields:not(:has([data-area="party"])) { grid-template-areas: "label cat"; }
   .field input, .field select { height: 44px; font-size: 16px; }
   .itemLine { gap: var(--space-2); padding: 0 var(--space-3); }
-  .itemButton {
+  .itemBody {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "name amount" "meta amount";
     row-gap: 2px;
-    min-height: 52px;
+    min-height: 56px;
     padding: var(--space-2) 0;
   }
+  .nameInput { font-size: 16px; }
+  .cat { min-height: 24px; }
   .dayLabel { padding: var(--space-1) var(--space-3); }
-  .edit {
-    grid-template-columns: minmax(0, 1fr) 104px;
-    grid-template-areas: "label cat" "done done";
-    padding: 0 var(--space-3) var(--space-3) calc(var(--space-3) + 20px + var(--space-2));
-  }
 }

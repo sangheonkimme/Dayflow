@@ -69,24 +69,35 @@ for (const mobile of [false, true]) {
     await expect(dialog.getByRole("button", { name: "0건 가져오기" })).toBeDisabled();
     await month.check();
 
-    // 나머지는 짧은 행으로 두고, 누른 행만 고친다.
+    // 나머지는 짧은 행으로 두고, 거래명과 분류를 그 자리에서 고친다.
     await expect(dialog.getByLabel("3행 선택")).toBeChecked();
     await expect(dialog.getByLabel("3행 거래명")).toHaveCount(0);
-    await dialog.getByRole("button", { name: /테스트 주유/ }).click();
     await expect(dialog.getByLabel("3행 분류")).toHaveValue("유류비");
-    await dialog.getByLabel("3행 거래명").fill("");
+    const name3 = dialog.getByLabel("3행 거래명");
+    await dialog.getByRole("button", { name: "테스트 주유, 거래명 고치기" }).click();
+    await expect(name3).toBeFocused();
+    // Esc 는 고치던 값만 버리고 창은 닫지 않는다.
+    await name3.fill("버릴 이름");
+    await name3.press("Escape");
+    await expect(dialog.getByRole("button", { name: "테스트 주유, 거래명 고치기" })).toBeFocused();
+    await dialog.getByRole("button", { name: "테스트 주유, 거래명 고치기" }).click();
+    await name3.fill("");
+    await name3.blur();
     const blocked = dialog.getByRole("button", { name: "거래명이 빈 1건을 채워 주세요" });
     await expect(dialog.getByRole("button", { name: "1건 가져오기" })).toBeDisabled();
     await blocked.click();
-    await expect(dialog.getByLabel("3행 거래명")).toBeFocused();
-    await dialog.getByLabel("3행 거래명").fill("수정한 주유비");
+    await expect(name3).toBeFocused();
+    await name3.fill("수정한 주유비");
+    await name3.press("Enter");
+    await expect(dialog.getByRole("button", { name: "수정한 주유비, 거래명 고치기" })).toBeFocused();
     await dialog.getByLabel("3행 분류").selectOption("기타");
 
     // 고친 내용이 있으면 닫기 전에 묻는다.
     await dialog.getByRole("button", { name: "가져오기 닫기" }).click();
     await expect(dialog.getByRole("alert").filter({ hasText: "고친 내용이 사라져요" })).toBeVisible();
     await dialog.getByRole("button", { name: "계속 고치기" }).click();
-    await expect(dialog.getByLabel("3행 거래명")).toHaveValue("수정한 주유비");
+    await expect(dialog.getByRole("button", { name: "수정한 주유비, 거래명 고치기" })).toBeVisible();
+    await expect(dialog.getByLabel("3행 분류")).toHaveValue("기타");
 
     await dialog.getByRole("button", { name: "1건 가져오기" }).click();
     await dialog.getByRole("button", { name: "가져오기 되돌리기" }).click();

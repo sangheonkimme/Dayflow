@@ -1,4 +1,4 @@
-import { memo, useCallback, useId, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "@/components/Icon";
 import { Amount, Badge, Button, Chip, Segmented, type BadgeTone } from "@/components/ui";
@@ -76,7 +76,7 @@ function dayLabel(date: string, year: number) {
   return `${y === year ? "" : `${y}.`}${md} ${DOW[new Date(y, m - 1, d).getDay()]}`;
 }
 
-function CategorySelect({ row, update, busy, id }: { row: ImportRow; update: Update; busy: boolean; id: string }) {
+function CategorySelect({ row, update, busy, id }: { row: ImportRow; update: Update; busy: boolean; id?: string }) {
   const { line, txn } = row;
   return (
     <select id={id} aria-label={`${line}행 분류`} value={txn.cat} disabled={busy}
@@ -182,44 +182,77 @@ const ReviewRow = memo(function ReviewRow({ row, busy, update, year }: { row: Im
   );
 });
 
-const RegularRow = memo(function RegularRow({ row, open, busy, update, onToggle }: {
-  row: ImportRow; open: boolean; busy: boolean; update: Update; onToggle: (line: number) => void;
-}) {
-  const uid = useId();
+const RegularRow = memo(function RegularRow({ row, busy, update }: { row: ImportRow; busy: boolean; update: Update }) {
   const { line, txn, selected } = row;
   const invalid = isInvalidRow(row);
-  // 거래명을 비운 채로는 접을 수 없다. 저장 버튼 옆 안내에서 바로 찾아갈 수 있게 한다.
-  const expanded = open || invalid;
   const label = txn.label.trim();
+  // null 이면 보기 상태다. 고치는 동안은 입력값만 들고 있다가 포커스를 벗어나거나 Enter 를 누르면 미리보기에 반영한다.
+  const [draft, setDraft] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const nameButton = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+  const drafting = draft !== null;
+  // 거래명이 빈 행은 늘 입력 칸으로 둔다. 저장 버튼 옆 안내에서 바로 찾아갈 수 있다.
+  const editing = drafting || invalid;
+
+  useLayoutEffect(() => {
+    if (drafting && input.current && input.current !== document.activeElement) {
+      input.current.focus();
+      input.current.select();
+    }
+  }, [drafting]);
+  useLayoutEffect(() => {
+    if (!editing && returnFocus.current) nameButton.current?.focus();
+    returnFocus.current = false;
+  }, [editing]);
+
+  const commit = () => {
+    if (draft === null) return;
+    if (draft !== txn.label) update(line, (r) => editImportLabel(r, draft));
+    setDraft(null);
+  };
 
   return (
     <li className={styles.item} data-selected={selected}>
       <div className={styles.itemLine}>
         <input type="checkbox" aria-label={`${line}행 선택`} checked={selected} disabled={busy}
           onChange={(e) => update(line, (r) => ({ ...r, selected: e.target.checked }))} />
-        <button type="button" className={styles.itemButton} aria-expanded={expanded} aria-controls={expanded ? `${uid}-edit` : undefined}
-          disabled={busy} onClick={() => onToggle(line)}>
-          <span className={styles.itemName} data-empty={!label}>{label || "거래명 없음"}</span>
+        <div className={styles.itemBody}>
+          {editing ? (
+            <input ref={input} className={styles.nameInput} type="text" aria-label={`${line}행 거래명`} autoComplete="off"
+              enterKeyHint="done" placeholder="거래명을 입력해 주세요" aria-invalid={invalid} disabled={busy}
+              value={draft ?? txn.label}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={commit}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  returnFocus.current = !!draft?.trim();
+                  commit();
+                } else if (e.key === "Escape" && drafting) {
+                  // 창을 닫지 않고 고치던 값만 버린다.
+                  e.preventDefault();
+                  returnFocus.current = true;
+                  setDraft(null);
+                }
+              }} />
+          ) : (
+            <button ref={nameButton} type="button" className={styles.nameButton} data-empty={!label} disabled={busy}
+              aria-label={`${label || "거래명 없음"}, 거래명 고치기`} onClick={() => setDraft(txn.label)}>
+              {label || "거래명 없음"}
+            </button>
+          )}
           <span className={styles.itemMeta}>
             <span>{txn.time}</span>
-            <span className={styles.cat} data-other={txn.cat === "기타"}>{txn.cat}</span>
+            <span className={styles.cat} data-other={txn.cat === "기타"}>
+              {txn.cat}
+              <Icon name="chevronDown" size={12} />
+              <CategorySelect row={row} update={update} busy={busy} />
+            </span>
           </span>
           <Amount value={txn.amount} type={txn.type} className={styles.amount} />
-        </button>
-      </div>
-      {expanded && (
-        <div className={styles.edit} id={`${uid}-edit`}>
-          <div className={styles.field} data-area="label">
-            <label htmlFor={`${uid}-label`}>거래명</label>
-            <LabelInput row={row} update={update} busy={busy} name="거래명" id={`${uid}-label`} />
-          </div>
-          <div className={styles.field} data-area="cat">
-            <label htmlFor={`${uid}-cat`}>분류</label>
-            <CategorySelect row={row} update={update} busy={busy} id={`${uid}-cat`} />
-          </div>
-          {!invalid && <Button size="sm" disabled={busy} onClick={() => onToggle(line)}>완료</Button>}
         </div>
-      )}
+      </div>
     </li>
   );
 });
@@ -227,8 +260,8 @@ const RegularRow = memo(function RegularRow({ row, open, busy, update, onToggle 
 export function ImportPreview({ review: { rows, errors }, changeRows, busy }: Props) {
   const reviewId = useId();
   const restId = useId();
-  const [open, setOpen] = useState<number | null>(null);
-  const [otherOnly, setOtherOnly] = useState(false);
+  // '기타만 보기'는 켤 때의 목록을 고정한다. 분류를 고른 행이 바로 사라지지 않는다.
+  const [otherLines, setOtherLines] = useState<ReadonlySet<number> | null>(null);
   const [unfolded, setUnfolded] = useState<ReadonlySet<Flag>>(new Set());
   // 여러 달이면 첫 달만 펼친다. 접힌 달도 머리의 체크박스로 한 번에 넣고 뺄 수 있다.
   const [closed, setClosed] = useState<ReadonlySet<string>>(() =>
@@ -237,7 +270,6 @@ export function ImportPreview({ review: { rows, errors }, changeRows, busy }: Pr
   const year = useMemo(() => new Date().getFullYear(), []);
   const update = useCallback<Update>((line, change) =>
     changeRows((row) => row.line === line ? change(row) : row), [changeRows]);
-  const toggle = useCallback((line: number) => setOpen((current) => current === line ? null : line), []);
   const selectAll = (targets: readonly ImportRow[], selected: boolean) => {
     const lines = new Set(targets.map((row) => row.line));
     changeRows((row) => lines.has(row.line) && row.selected !== selected ? { ...row, selected } : row);
@@ -266,11 +298,11 @@ export function ImportPreview({ review: { rows, errors }, changeRows, busy }: Pr
     reviewList.current?.querySelector<HTMLElement>(`[data-line="${first?.line}"] button`)?.focus();
   };
   const regular = rows.filter((row) => !needsReview(row));
-  const others = regular.filter((row) => row.txn.cat === "기타").length;
-  const filtered = otherOnly && others > 0;
-  // 분류를 바꾸는 중이거나 거래명이 빈 행은 '기타만 보기'에서도 숨기지 않는다.
-  const visible = filtered
-    ? regular.filter((row) => row.txn.cat === "기타" || row.line === open || isInvalidRow(row))
+  const others = regular.filter((row) => row.txn.cat === "기타");
+  const filtered = otherLines !== null;
+  // 거래명이 빈 행은 '기타만 보기'에서도 숨기지 않는다.
+  const visible = otherLines
+    ? regular.filter((row) => otherLines.has(row.line) || isInvalidRow(row))
     : regular;
   const months = byMonth(visible);
   const foldMonths = months.length > 1;
@@ -339,11 +371,12 @@ export function ImportPreview({ review: { rows, errors }, changeRows, busy }: Pr
           <div className={styles.sectionHead}>
             <div>
               <h4 id={restId}>그대로 가져와요 <Badge>{regular.filter((r) => r.selected).length}</Badge></h4>
-              <p>거래를 누르면 거래명과 분류를 고칠 수 있어요.</p>
+              <p>거래명이나 분류를 누르면 바로 고칠 수 있어요.</p>
             </div>
-            {others > 0 && (
-              <Chip size="sm" selected={filtered} disabled={busy} onClick={() => setOtherOnly(!filtered)}>
-                ‘기타’ {others}건만 보기
+            {(others.length > 0 || filtered) && (
+              <Chip size="sm" selected={filtered} disabled={busy}
+                onClick={() => setOtherLines(filtered ? null : new Set(others.map((row) => row.line)))}>
+                ‘기타’ {others.length}건만 보기
               </Chip>
             )}
           </div>
@@ -395,7 +428,7 @@ export function ImportPreview({ review: { rows, errors }, changeRows, busy }: Pr
                           <p className={styles.dayLabel}>{dayLabel(date, year)}</p>
                           <ul aria-label={dayLabel(date, year)}>
                             {dayRows.map((row) => (
-                              <RegularRow key={row.line} row={row} open={open === row.line} busy={busy} update={update} onToggle={toggle} />
+                              <RegularRow key={row.line} row={row} busy={busy} update={update} />
                             ))}
                           </ul>
                         </div>
