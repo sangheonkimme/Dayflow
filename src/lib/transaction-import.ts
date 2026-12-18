@@ -1,5 +1,6 @@
 import type { Txn } from "@/types";
-import { parseWoori } from "./woori-import";
+import { catsFor } from "./txn-parse";
+import { parseWoori, statementCategory } from "./woori-import";
 
 const MAX_BYTES = 1024 * 1024;
 
@@ -29,6 +30,9 @@ export interface ImportRow {
   duplicate: boolean;
   transfer: boolean;
   selected: boolean;
+  sourceLabel?: string;
+  suggested?: boolean;
+  categoryPicked?: boolean;
 }
 
 // 거래처를 편집한 뒤에도 재가져오기를 감지한다. 같은 분에 같은 금액의
@@ -37,19 +41,43 @@ function fingerprint(txn: Pick<Txn, "date" | "time" | "amount">) {
   return [txn.date, txn.time || "00:00", txn.amount].join("|");
 }
 
+// 이름이 같아도 입금과 출금은 분리한다. 마스킹된 이름과 여러 용도는 추측하지 않는다.
+function previousPurposes(existing: readonly Txn[]) {
+  const purposes = new Map<string, Pick<Txn, "label" | "cat"> | null>();
+  for (const { counterparty, type, label, cat } of existing) {
+    const name = counterparty?.trim();
+    if (!name || /[*＊○●]/.test(name)) continue;
+    const key = type + ":" + name;
+    const prev = purposes.get(key);
+    const valid = label.trim() && label !== name && label !== "이체" && cat && catsFor(type).includes(cat);
+    const conflict = prev === null || (prev && (prev.label !== label || prev.cat !== cat));
+    purposes.set(key, valid && !conflict ? { label, cat } : null);
+  }
+  return purposes;
+}
+
+export function editImportLabel(row: ImportRow, label: string): ImportRow {
+  const cat = row.categoryPicked ? row.txn.cat : statementCategory(label, row.txn.type);
+  return { ...row, suggested: false, txn: { ...row.txn, label, cat } };
+}
+
 export function reviewStatement(text: string, existing: readonly Txn[]) {
   if (text.length > MAX_BYTES || new TextEncoder().encode(text).length > MAX_BYTES) {
     throw new Error("내역을 1MB 이하로 나눠 주세요.");
   }
   const parsed = parseWoori(text);
+  const purposes = previousPurposes(existing);
   const known = new Set(existing.map(fingerprint));
-  const rows: ImportRow[] = parsed.rows.map(({ line, txn, transfer }) => {
+  const rows: ImportRow[] = parsed.rows.map(({ line, txn, transfer, sourceLabel }) => {
     const key = fingerprint(txn);
     const duplicate = known.has(key);
     known.add(key);
+    const suggestion = sourceLabel && txn.counterparty
+      ? purposes.get(txn.type + ":" + txn.counterparty) : null;
     return {
       line, duplicate, transfer, selected: !duplicate && !transfer,
-      txn: { ...txn, id: crypto.randomUUID() },
+      sourceLabel, suggested: !!suggestion,
+      txn: { ...txn, ...suggestion, id: crypto.randomUUID() },
     };
   });
   return { rows, errors: parsed.errors };
@@ -66,7 +94,7 @@ export function importSummary(rows: readonly ImportRow[]) {
     if (!label) invalid = true;
     if (txn.type === "in") income += txn.amount;
     else expense += Math.abs(txn.amount);
-    items.push({ ...txn, label });
+    items.push({ ...txn, label, counterparty: txn.counterparty?.trim() || undefined });
   }
   return { items, invalid, income, expense };
 }

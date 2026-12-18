@@ -15,9 +15,10 @@ export const OUT_CATS = [
   "여가",
   "건강",
   "구독",
+  "이체",
   "기타",
 ] as const;
-export const IN_CATS = ["월급", "보너스", "부수입", "환급", "기타"] as const;
+export const IN_CATS = ["월급", "보너스", "부수입", "환급", "이체", "기타"] as const;
 
 export const catsFor = (type: TxnType): readonly string[] =>
   type === "in" ? IN_CATS : OUT_CATS;
@@ -41,12 +42,14 @@ const CAT_HINTS: Record<TxnType, Array<{ test: RegExp; cat: string }>> = {
     { test: /병원|약국|약|헬스|운동/, cat: "건강" },
     { test: /영화|게임|여행|공연|전시/, cat: "여가" },
     { test: /쿠팡|옷|신발|다이소|쇼핑/, cat: "쇼핑" },
+    { test: /송금|이체/, cat: "이체" },
   ],
   in: [
     { test: /월급|급여/, cat: "월급" },
     { test: /보너스|상여|성과급/, cat: "보너스" },
     { test: /환급|환불/, cat: "환급" },
     { test: /용돈|알바|부업|이자|배당/, cat: "부수입" },
+    { test: /송금|이체/, cat: "이체" },
   ],
 };
 
@@ -118,7 +121,10 @@ export function parseQuickTxn(
   // 분류 이름을 그대로 적었으면 그 분류, 아니면 낱말로 짐작한다.
   const cats = catsFor(type);
   // 카페는 상호에도 흔하다. "카페봄"과 "카페 봄"은 보존하고 "봄 카페"는 분류 지정으로 읽는다.
-  const named = cats.find((c) => c === "카페" ? /\s카페\s*$/.test(rest) : rest.includes(c));
+  const named = cats.find((c) => {
+    if (c === "이체") return false; // 자동이체 등 거래명은 유지한다.
+    return c === "카페" ? /\s카페\s*$/.test(rest) : rest.includes(c);
+  });
   let cat = named;
   if (named) {
     const stripped = rest.replace(named === "카페" ? /카페\s*$/ : named, " ");

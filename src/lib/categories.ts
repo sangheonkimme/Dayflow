@@ -6,6 +6,7 @@
  * 거래/가계부 카테고리 → 색상.
  */
 export const TRANSACTION_CATEGORIES = {
+  이체: "#727ba8",
   카페: "#a4704e",
   유류비: "#23877f",
   식비: "#e89aac",

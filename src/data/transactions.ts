@@ -240,6 +240,7 @@ export const TRANSACTION_SEEDS: Txn[] = seeds;
 // Derived display selectors
 // ─────────────────────────────────────────────
 const ICON_BY_CAT: Record<string, string> = {
+  이체: "repeat",
   카페: "coffee",
   유류비: "zap",
   식비: "wallet",

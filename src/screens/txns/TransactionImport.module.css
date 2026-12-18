@@ -107,3 +107,13 @@
   .tools { gap: var(--space-1); }
   .values { font-size: var(--text-xs); }
 }
+.source, .party {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.party { grid-column: 2 / -1; min-width: 0; }
+.party summary { cursor: pointer; width: fit-content; }
+.party[open] { display: flex; align-items: center; gap: var(--space-2); }
+.party[open] summary { flex-shrink: 0; }
+.party input { flex: 1; }

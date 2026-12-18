@@ -37,11 +37,11 @@ test("헤더가 없는 탭 붙여넣기와 모바일 이체 추정을 지원한�
 
   assert.deepEqual(errors, []);
   assert.deepEqual(rows.map(({ txn, transfer }) => [txn.label, txn.amount, txn.cat, transfer]), [
-    ["가나다", -59_670, "기타", true],
-    ["라*마", 1200, "기타", true],
+    ["이체", -59_670, "이체", true],
+    ["이체", 1200, "이체", true],
     ["샘플 택시", -2000, "교통", false],
     ["샘플 입금", 10000, "기타", false],
-    ["계좌이체", -55000, "기타", true],
+    ["계좌이체", -55000, "이체", true],
   ]);
 });
 
@@ -107,4 +107,15 @@ test("인식할 수 없는 형식과 500행 초과 거래는 한국어 오류로
 
 test("CSV 열 제목이 없으면 천 단위 금액을 잘못 저장하지 않는다", () => {
   assert.throws(() => parseWoori("1,2026.04.01 11:00,카드,주유,35,000,0,0,가상점"), /열 제목/);
+});
+
+test("은행 이름과 겹치는 짧은 이름과 카드 상호는 잘라내지 않는다", () => {
+  const { rows } = parseWoori([
+    pipeHeader,
+    `1|${sampleDate}|계좌이체|하나별|100|0`,
+    `2|${sampleDate}|카드|농협마트|500|0`,
+  ].join("\n"));
+  assert.equal(rows[0].txn.counterparty, "하나별");
+  assert.equal(rows[1].txn.label, "농협마트");
+  assert.equal(rows[1].transfer, false);
 });

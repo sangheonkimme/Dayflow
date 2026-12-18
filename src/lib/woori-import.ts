@@ -4,11 +4,11 @@ import { parseQuickTxn, txnAmountError } from "@/lib/txn-parse";
 import type { Txn } from "@/types";
 
 type Delimiter = "|" | "\t" | ",";
-type Columns = { date: number; kind: number; detail: number; debit: number; credit: number };
+type Columns = { date: number; kind: number; detail: number; debit: number; credit: number; party?: number; sender?: number; recipient?: number };
 type Format = { index: number; delimiter: Delimiter; columns: Columns; fieldCount: number };
 
 export interface WooriImportResult {
-  rows: { line: number; txn: Omit<Txn, "id">; transfer: boolean }[];
+  rows: { line: number; txn: Omit<Txn, "id">; transfer: boolean; sourceLabel?: string }[];
   errors: { line: number; message: string }[];
 }
 
@@ -70,7 +70,12 @@ function headerColumns(fields: string[]): Columns | null {
   const detail = find("기재내용");
   const debit = find("찾으신금액", "출금금액");
   const credit = find("맡기신금액", "입금금액");
-  const columns = { date, kind, detail, debit, credit };
+  const columns = {
+    date, kind, detail, debit, credit,
+    party: find("거래상대방", "상대방", "이체자", "거래상대"),
+    sender: find("입금자", "보낸분", "보내는분", "송금인", "입금자명"),
+    recipient: find("받는분", "받으신분", "수취인", "수취인명"),
+  };
   const rowDate = fields[/^\d+\.?$/.test(fields[0]) ? 1 : 0];
   if (DATE_TIME.test(rowDate) || Object.values(columns).filter((index) => index >= 0).length < 2) return null;
   if (duplicate || date < 0 || debit < 0 || credit < 0 || (kind < 0 && detail < 0)) {
@@ -125,6 +130,15 @@ function parseAmount(value: string): number | null {
   return amount === 0 || !txnAmountError(amount) ? amount : null;
 }
 
+// 은행 접두사 다음에 이름이 있는 경우에만 분리한다. 상호와 명세는 원문으로 확인할 수 있다.
+const BANK_PREFIX = /^(?:NH농협|농협|KB국민|국민|우리|하나|신한|IBK기업|기업|카카오뱅크|케이뱅크|토스뱅크|수협|새마을금고|우체국)(?:은행)?[ :·-]*/i;
+
+export function statementCategory(label: string, type: Txn["type"]) {
+  const cat = parseQuickTxn(label, type).cat;
+  // 출처가 불분명한 입금을 빠른 입력의 기본 월급 분류로 저장하지 않는다.
+  return type === "in" && cat === "월급" && !/월급|급여/.test(label) ? "기타" : cat;
+}
+
 function parseRow(fields: string[], columns: Columns): Omit<WooriImportResult["rows"][number], "line"> | string {
   if (fields.length <= Math.max(...Object.values(columns))) {
     return "거래에 필요한 열이 빠져 있어요.";
@@ -142,13 +156,23 @@ function parseRow(fields: string[], columns: Columns): Omit<WooriImportResult["r
   if (!label) return "기재내용이나 적요가 필요해요.";
 
   const type = debit > 0 ? "out" : "in";
-  let cat = parseQuickTxn(label, type).cat;
-  // 출처가 불분명한 입금을 빠른 입력의 기본 월급 분류로 저장하지 않는다.
-  if (type === "in" && cat === "월급" && !/월급|급여/.test(label)) cat = "기타";
-  const transfer = /이체|송금|오픈뱅킹/.test(kind) ||
-    (/모바일|인터넷|ATM/i.test(kind) && PERSON_NAME.test(detail) && cat === "기타");
-
-  return { txn: { ...date, label, amount: credit - debit, type, cat }, transfer };
+  const cat = statementCategory(label, type);
+  const partyColumn = type === "in" ? columns.sender : columns.recipient;
+  const explicit = fields[partyColumn ?? -1] || fields[columns.party ?? -1];
+  const name = detail.replace(BANK_PREFIX, "");
+  const bankName = name !== detail && PERSON_NAME.test(name) && !/카드|체크/.test(kind) && cat === "기타";
+  const transferKind = /이체|송금|오픈뱅킹/.test(kind);
+  const namedTransfer = bankName || (PERSON_NAME.test(detail) && cat === "기타" &&
+    (transferKind || /모바일|인터넷|ATM|타행|입금|출금/i.test(kind)));
+  const transfer = !!explicit || transferKind || namedTransfer || cat === "이체";
+  const counterparty = explicit || (bankName ? name : namedTransfer ? detail : undefined);
+  const partyOnly = counterparty && (counterparty === name || counterparty === detail || !detail || /^(이체|송금)$/.test(detail));
+  const txn: Omit<Txn, "id"> = {
+    ...date, label: partyOnly ? "이체" : label, amount: credit - debit, type,
+    cat: partyOnly || (transfer && cat === "기타") ? "이체" : cat,
+    ...(counterparty ? { counterparty } : {}),
+  };
+  return { txn, transfer, ...(partyOnly ? { sourceLabel: label } : {}) };
 }
 
 export function parseWoori(text: string): WooriImportResult {

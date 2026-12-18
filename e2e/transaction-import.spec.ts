@@ -2,7 +2,7 @@ import { expect, test } from "playwright/test";
 
 const statement = [
   "No.|거래일시|적요|기재내용|찾으신금액|맡기신금액|거래후 잔액|취급기관",
-  "1|2025.02.12 11:14|모바일|가나다|850|0|0|지점",
+  "1|2025.02.12 11:14|모바일|농협가나다|850|0|0|지점",
   "2|2025.02.12 08:08|카드|테스트 주유|3,500|0|850|지점",
   "3|2025.02.12 08:08|카드|테스트 주유|3,500|0|850|지점",
   "4|2025.02.30 08:08|카드|잘못된 날짜|100|0|0|지점",
@@ -27,6 +27,14 @@ for (const mobile of [false, true]) {
       await expect(dialog.getByText("거래 미리보기")).toBeVisible();
     }
     await analyze();
+    await expect(dialog.getByLabel("2행 선택")).not.toBeChecked();
+    await dialog.getByRole("button", { name: "이체만 보기" }).click();
+    await expect(dialog.getByLabel("2행 받는 분")).toHaveValue("가나다");
+    await expect(dialog.getByLabel("2행 거래명")).toHaveValue("이체");
+    await dialog.getByLabel("2행 거래명").fill("수도비");
+    await expect(dialog.getByLabel("2행 분류")).toHaveValue("주거");
+    await expect(dialog.getByLabel("3행 선택")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "모두 보기" }).click();
     await expect(dialog.getByLabel("2행 선택")).not.toBeChecked();
     await expect(dialog.getByLabel("4행 선택")).not.toBeChecked();
     await expect(dialog.getByText("오류 1건")).toBeVisible();

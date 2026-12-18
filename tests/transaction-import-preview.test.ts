@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { importSummary, readStatement, reviewStatement } from "@/lib/transaction-import";
+import { editImportLabel, importSummary, readStatement, reviewStatement } from "@/lib/transaction-import";
 
 const head = "No.|거래일시|적요|기재내용|찾으신금액|맡기신금액|거래후 잔액|취급기관";
 const sample = [
@@ -52,4 +52,34 @@ test("UTF-8, CP949와 UTF-16 표를 읽고 용량 초과 및 엑셀 바이너리
   await assert.rejects(readStatement(new File([head], "표.xlsx")), /엑셀/);
   await assert.rejects(readStatement(new File([new Uint8Array(1048577)], "표.txt")), /1MB/);
   assert.throws(() => reviewStatement("가".repeat(350000), []), /1MB/);
+});
+
+test("은행명과 상대방을 분리하고 용도를 수정해도 이체는 직접 선택해야 저장된다", () => {
+  const input = sample.replaceAll("가나다", "농협가나다");
+  const first = reviewStatement(input, []).rows[0];
+  assert.deepEqual([first.sourceLabel, first.txn.counterparty, first.txn.label, first.txn.cat],
+    ["농협가나다", "가나다", "이체", "이체"]);
+  const edited = editImportLabel(first, "수도비");
+  assert.equal(edited.txn.cat, "주거");
+  assert.equal(edited.selected, false);
+  assert.equal(editImportLabel({ ...edited, categoryPicked: true }, "점심").txn.cat, "주거");
+  const { items } = importSummary([{ ...edited, selected: true }]);
+  assert.equal(items[0].counterparty, "가나다");
+  assert.doesNotMatch(JSON.stringify(items), /농협/);
+  const later = reviewStatement(input, items).rows[2];
+  assert.deepEqual([later.suggested, later.txn.label, later.txn.cat, later.selected], [true, "수도비", "주거", false]);
+  const conflict = reviewStatement(input, [...items, { ...items[0], id: 9, label: "월세" }]);
+  assert.equal(conflict.rows[2].suggested, false);
+  assert.equal(reviewStatement(input, [{ ...items[0], type: "in" }]).rows[2].suggested, false);
+});
+
+test("별도 입금자와 수취인 열이 있으면 거래명은 그대로 둔다", () => {
+  const input = [
+    "거래일시|적요|기재내용|찾으신금액|맡기신금액|입금자|수취인",
+    "2026.12.10|이체|수도비|8000|0|내이름|가나다",
+    "2026.12.11|이체|환불|0|8000|라마바|내이름",
+  ].join("\n");
+  const { rows } = reviewStatement(input, []);
+  assert.deepEqual(rows.map(({ txn }) => [txn.label, txn.cat, txn.counterparty]),
+    [["수도비", "주거", "가나다"], ["환불", "환급", "라마바"]]);
 });
