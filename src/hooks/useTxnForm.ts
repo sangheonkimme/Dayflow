@@ -14,6 +14,7 @@ export function useTxnForm(initial: TxnDraft, onSubmit: (draft: TxnDraft) => voi
   const [enteredTime, setTime] = useState<string>();
   const [cat, setCat] = useState(initial.cat || catsFor(type)[0]);
   const [label, setLabel] = useState(initial.label ?? "");
+  const [counterparty, setCounterparty] = useState(initial.counterparty ?? "");
   const [note, setNote] = useState(initial.note ?? initial.memo ?? "");
   const [submitted, setSubmitted] = useState(false);
 
@@ -41,6 +42,7 @@ export function useTxnForm(initial: TxnDraft, onSubmit: (draft: TxnDraft) => voi
       amount: type === "out" ? -numeric : numeric,
       cat,
       label: label.trim() || cat,
+      counterparty: counterparty.trim(),
       note: note.trim() || undefined,
       memo: note.trim() || undefined,
       date,
@@ -49,7 +51,8 @@ export function useTxnForm(initial: TxnDraft, onSubmit: (draft: TxnDraft) => voi
   };
 
   return {
-    type, changeType, cats, cat, setCat, label, setLabel, note, setNote,
+    type, changeType, cats, cat, setCat, label, setLabel,
+    counterparty, setCounterparty, note, setNote,
     date, setDate, time, setTime, numeric, submit,
     amount: amount.length > 12 ? amount : amount ? numeric.toLocaleString("ko-KR") : "",
     setAmount: (value: string) => setRawAmount(value.replace(/\D/g, "").replace(/^0+(?=\d)/, "")),

@@ -379,6 +379,11 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
                     </span>
                     <span className={styles.who}>
                       <span className={styles.whoName}>{t.label || t.cat}</span>
+                      {t.counterparty && (
+                        <small className={styles.counterparty}>
+                          {t.type === "in" ? "입금자" : "받는 분"} {t.counterparty}
+                        </small>
+                      )}
                       <small>
                         {[t.time, t.cat, t.pay].filter(Boolean).join(" · ")}
                       </small>

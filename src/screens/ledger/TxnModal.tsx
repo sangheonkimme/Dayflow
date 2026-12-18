@@ -98,7 +98,8 @@ function TxnForm({
   const isExisting = draft.id != null;
   const [confirmDel, setConfirmDel] = useState(false);
   const {
-    type, changeType, cats, cat, setCat, label, setLabel, note, setNote,
+    type, changeType, cats, cat, setCat, label, setLabel,
+    counterparty, setCounterparty, note, setNote,
     date, setDate, time, setTime, amount, setAmount, amountError, dateError, submit,
   } = useTxnForm(draft, (next) => {
     if (!confirmDel && !action.busy) void action.run(() => onSave(next), SAVE_FAILED);
@@ -150,6 +151,15 @@ function TxnForm({
               onChange={(e) => setLabel(e.target.value)}
               placeholder={type === "in" ? "예: 12월 월급" : "예: 점심, 스타벅스"}
               maxLength={60}
+              autoComplete="off"
+            />
+          </Field>
+
+          <Field label={type === "in" ? "입금자" : "받는 분"}>
+            <input
+              value={counterparty}
+              onChange={(e) => setCounterparty(e.target.value)}
+              placeholder="이름 또는 업체명 (선택)"
               autoComplete="off"
             />
           </Field>

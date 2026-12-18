@@ -104,7 +104,7 @@ export function SearchSheet({ open, onClose, onPick }: SearchSheetProps) {
         key: `t-${t.id}`,
         icon: inferIcon(t),
         title: t.label || t.cat || "거래",
-        sub: [md(t.date), t.cat].filter(Boolean).join(" · "),
+        sub: [md(t.date), t.cat, t.counterparty].filter(Boolean).join(" · "),
         amount: <Amount value={t.amount} type={t.type === "in" ? "in" : "out"} />,
         pick: { kind: "txn", txn: t },
       })),
@@ -170,7 +170,7 @@ export function SearchSheet({ open, onClose, onPick }: SearchSheetProps) {
             value={q}
             autoComplete="off"
             enterKeyHint="search"
-            placeholder="가게 이름, 일정, 메모 내용…"
+            placeholder="가게 이름, 거래 상대, 일정, 메모 내용…"
             onChange={(e) => { setQ(e.target.value); setLimits({}); }}
           />
         </Field>

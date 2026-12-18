@@ -17,7 +17,8 @@ export interface TxnFormProps {
 
 export function TxnForm({ id, initial, onSubmit, onEdit }: TxnFormProps) {
   const {
-    type, changeType, cats, cat, setCat, label, setLabel, note, setNote,
+    type, changeType, cats, cat, setCat, label, setLabel,
+    counterparty, setCounterparty, note, setNote,
     date, setDate, time, setTime, amount, setAmount, numeric, amountError, dateError, submit,
   } = useTxnForm(initial, onSubmit);
 
@@ -84,6 +85,16 @@ export function TxnForm({ id, initial, onSubmit, onEdit }: TxnFormProps) {
           enterKeyHint="next"
           placeholder={type === "in" ? "예: 12월 월급" : "예: 김밥천국 점심"}
           onChange={(e) => setLabel(e.target.value)}
+        />
+      </Field>
+
+      <Field label={type === "in" ? "입금자" : "받는 분"}>
+        <input
+          value={counterparty}
+          onChange={(e) => setCounterparty(e.target.value)}
+          placeholder="이름 또는 업체명 (선택)"
+          autoComplete="off"
+          enterKeyHint="next"
         />
       </Field>
 

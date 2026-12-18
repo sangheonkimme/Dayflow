@@ -73,7 +73,8 @@ export function createTransactionIndex(all: readonly Txn[]) {
   const searchText = (txn: Txn): string => {
     const cached = searchTextByTxn.get(txn);
     if (cached !== undefined) return cached;
-    const text = [txn.label, txn.note, txn.memo, txn.cat, txn.pay].filter(Boolean).join(" ").toLowerCase();
+    const text = [txn.label, txn.note, txn.memo, txn.cat, txn.pay, txn.counterparty]
+      .filter(Boolean).join(" ").toLowerCase();
     searchTextByTxn.set(txn, text);
     return text;
   };

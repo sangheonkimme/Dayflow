@@ -62,6 +62,12 @@ export function TxnDetail({
         </dd>
         <dt>유형</dt>
         <dd>{isIn ? "수입" : "지출"}</dd>
+        {txn.counterparty && (
+          <>
+            <dt>{isIn ? "입금자" : "받는 분"}</dt>
+            <dd>{txn.counterparty}</dd>
+          </>
+        )}
         <dt>분류</dt>
         <dd>{txn.cat || "—"}</dd>
         <dt>결제수단</dt>
