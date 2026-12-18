@@ -171,8 +171,8 @@
 }
 .itemLine { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-4); }
 .itemLine:hover { background: var(--paper); }
-.itemLine input[type="checkbox"], .itemLine input[type="checkbox"] + * { flex-shrink: 0; }
 .itemLine input[type="checkbox"] {
+  flex-shrink: 0;
   margin: 0;
   width: 20px;
   height: 20px;
