@@ -71,7 +71,7 @@ export function Checklist({ className }: ChecklistProps) {
   };
 
   const renderTask = (t: ChecklistTask) => (
-    <li key={t.id} className={t.done ? `${styles.task} ${styles.done}` : styles.task}>
+    <li id={`todo-${t.id}`} tabIndex={-1} key={t.id} className={t.done ? `${styles.task} ${styles.done}` : styles.task}>
       <label className={styles.taskMain}>
         <input
           type="checkbox"

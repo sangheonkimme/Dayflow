@@ -1,3 +1,4 @@
+import { useToday } from "@/hooks/useToday";
 import { useMemo, useRef, useState } from "react";
 import { DOW, MONTHS, toLocalYmd } from "@/lib/date";
 import {
@@ -23,13 +24,14 @@ import {
   ledgerHistoryPage,
   type LedgerScope,
 } from "./ledgerHistory";
+import { chartCategories, spendingChange } from "./ledgerSummary";
 import styles from "./Ledger.module.css";
 
 // 분류 색은 데이터(카테고리 팔레트)라 인라인 동적 값으로 쓴다.
 const catColor = (c: string): string =>
   (TRANSACTION_CATEGORIES as Record<string, string>)[c] ?? "var(--line-strong)";
 
-const pad2 = (n: number) => String(n).padStart(2, "0");
+
 
 export interface MobileLedgerProps {
   budget: MonthBudget;
@@ -48,25 +50,11 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
   const deleteTxn = (t: Txn) =>
     removeTxn(t.id).then(() => showToast("거래를 삭제했어요"));
 
+  const now = useToday();
   const hero = useMemo(() => {
-    const now = new Date();
     const m = now.getMonth();
-    const summary = currentMonthSummary(ledgerTxns);
-    // 지난달 같은 기간(1일~오늘 날짜) 지출과 비교. 지난달 기록이 없으면 비교하지 않는다.
-    const prev = new Date(now.getFullYear(), m - 1, 1);
-    const prevKey = `${prev.getFullYear()}-${pad2(prev.getMonth() + 1)}`;
-    const prevUntil = `${prevKey}-${pad2(now.getDate())}`;
-    let prevCount = 0;
-    let prevOut = 0;
-    for (const t of ledgerTxns) {
-      if (!t.date.startsWith(prevKey)) continue;
-      prevCount++;
-      if (t.type === "out" && t.date <= prevUntil) prevOut += Math.abs(t.amount);
-    }
-    const deltaPct =
-      prevCount > 0 && prevOut > 0
-        ? Math.round(((summary.expense - prevOut) / prevOut) * 100)
-        : null;
+    const summary = currentMonthSummary(ledgerTxns, now);
+    const deltaPct = spendingChange(ledgerTxns, now);
     let inCount = 0;
     let outCount = 0;
     for (const t of ledgerTxns) {
@@ -82,20 +70,20 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
       inCount,
       outCount,
     };
-  }, [ledgerTxns]);
+  }, [ledgerTxns, now]);
 
   // 월별 추이 (만원 단위)
   const trend = useMemo(() => {
-    const { in: tin, out: tout, months } = monthlyTotals(ledgerTxns);
+    const { in: tin, out: tout, months } = monthlyTotals(ledgerTxns, now);
     const max = Math.max(90, ...tin, ...tout);
-    const nowKey = MONTHS[new Date().getMonth()];
+    const nowKey = MONTHS[now.getMonth()];
     return { tin, tout, months, max, nowKey };
-  }, [ledgerTxns]);
+  }, [ledgerTxns, now]);
 
   // 분류별 지출 (이번 달)
   const cats = useMemo(
-    () => categoryShare(ledgerTxns, "expense").slice(0, 6),
-    [ledgerTxns],
+    () => chartCategories(categoryShare(ledgerTxns, "expense", now)),
+    [ledgerTxns, now],
   );
   const catTotal = cats.reduce((a, c) => a + c.amount, 0);
   const r = 42;
@@ -107,7 +95,7 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
   );
   const counts = useMemo(() => ledgerFilterCounts(historyTxns), [historyTxns]);
   const history = useMemo(() => groupLedgerHistory(historyTxns, scope), [historyTxns, scope]);
-  const todayKey = toLocalYmd(new Date());
+  const todayKey = toLocalYmd(now);
   const { days, hasMore } = useMemo(() => {
     const visible = ledgerHistoryPage(history, page);
     const days = visible.days.map((day) => {
@@ -268,7 +256,7 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
             <p className={styles.empty}>이번 달 지출 내역이 없어요</p>
           ) : (
             <ul className={styles.catList}>
-              {cats.slice(0, 5).map((c) => (
+              {cats.map((c) => (
                 <li key={c.cat} className={styles.catRow}>
                   <span
                     className={styles.swatch}

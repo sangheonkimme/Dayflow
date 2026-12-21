@@ -1,5 +1,6 @@
 "use client";
 
+import { useToday } from "@/hooks/useToday";
 import { useMemo } from "react";
 import { Topbar } from "@/components/Shell";
 import { useTransactions } from "@/data/transactions";
@@ -46,9 +47,10 @@ export function HomePage({
   const { all: txns } = useTransactions();
   const { all: subs } = useSubscriptions();
   const paydaySetting = preferredPayday(tweaks);
+  const today = useToday();
   const budget = useMemo(
-    () => computeHomeBudget(txns, subs, new Date(), paydaySetting),
-    [txns, subs, paydaySetting],
+    () => computeHomeBudget(txns, subs, today, paydaySetting),
+    [txns, subs, today, paydaySetting],
   );
 
   return (

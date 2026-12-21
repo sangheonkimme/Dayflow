@@ -1,3 +1,4 @@
+import { useToday } from "@/hooks/useToday";
 import { useId, useState } from "react";
 import { TxnTypeSelector } from "@/components/TxnTypeSelector";
 import { Icon } from "@/components/Icon";
@@ -231,10 +232,11 @@ function TxnQuick({
   onTypeChange: (type: TxnType) => void;
 }) {
   const [val, setVal] = useState<string>(initialText ?? "");
-  const parsed = val.trim() ? parseQuickTxn(val, type) : null;
+  const today = useToday();
+  const parsed = val.trim() ? parseQuickTxn(val, type, today) : null;
 
   // 금액이 읽혀야 저장할 수 있다 — "점심"만 적고 0원이 저장되는 일을 막는다.
-  const canSave = parsed != null && !txnAmountError(parsed.amount);
+  const canSave = parsed != null && !parsed.dateError && !txnAmountError(parsed.amount);
 
   const save = () => {
     if (!canSave) return;
@@ -257,7 +259,7 @@ function TxnQuick({
       <div className="modal-head">
         <div>
           <h3>빠른 기록</h3>
-          <small>한 줄로 적으면 금액과 분류를 알아서 채워요</small>
+          <small>한 줄로 적으면 날짜와 금액, 분류를 알아서 채워요</small>
         </div>
         <ModalCloseButton action={action} />
       </div>
@@ -310,11 +312,11 @@ function TxnQuick({
         </div>
 
         <div className="quick-tip">
-          <code>8000 점심</code> · <code>커피 4.5k</code> ·{" "}
+          <code>3/2 점심 8000</code> · <code>3월 2일 커피 4.5k</code> ·{" "}
           <code>어제 택시 12000</code>
         </div>
       </div>
-      <ModalActionError message={parsed?.amount && !canSave ? txnAmountError(parsed.amount) : action.error} />
+      <ModalActionError message={parsed?.dateError || (parsed?.amount && !canSave ? txnAmountError(parsed.amount) : action.error)} />
       <div className="modal-foot">
         <Button variant="ghost" onClick={openForm} disabled={action.busy}>
           자세히 입력

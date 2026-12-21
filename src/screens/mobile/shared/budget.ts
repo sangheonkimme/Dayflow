@@ -1,3 +1,4 @@
+import { useToday } from "@/hooks/useToday";
 import { useMemo } from "react";
 import { currentMonthSummary, inferPayday } from "@/data/transactions";
 import type { Txn } from "@/types";
@@ -47,7 +48,7 @@ export function computeMonthBudget(
 ): MonthBudget {
   const today = startOfDay(now);
   const todayKey = ymd(today);
-  const summary = currentMonthSummary(txns);
+  const summary = currentMonthSummary(txns, now);
 
   let income = 0;
   let hasTxns = false;
@@ -113,7 +114,8 @@ export function computeMonthBudget(
 }
 
 export function useMonthBudget(txns: readonly Txn[]): MonthBudget {
-  return useMemo(() => computeMonthBudget(txns), [txns]);
+  const today = useToday();
+  return useMemo(() => computeMonthBudget(txns, today), [txns, today]);
 }
 
 /** 예산 카드 배지 — "월급일까지 D-10" / "월말까지 D-16" */

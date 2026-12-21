@@ -171,3 +171,12 @@ test("연간 결제 월을 바꾸면 유효한 일만 표시하고 월간으로 
   await dialog.getByRole("button", { name: "매월", exact: true }).click();
   await expect(day).toHaveValue("31");
 });
+
+test("통합 검색에서 할 일을 고르면 홈의 해당 항목으로 이동한다", async ({ page }) => {
+  await page.goto("/dashboard/txns");
+  await expect(page.getByRole("button", { name: "기록 추가", exact: true })).toBeVisible();
+  const search = await openGlobalSearch(page, "포모도로 1세션");
+  await search.getByText("포모도로 1세션 — 카피 정리", { exact: true }).click();
+  await expect(page).toHaveURL(/dashboard#todo-6$/);
+  await expect(page.locator("#todo-6")).toBeInViewport();
+});

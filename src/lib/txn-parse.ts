@@ -1,3 +1,4 @@
+import { quickTxnDate } from "./quick-txn-date";
 import { toLocalYmd } from "@/lib/date";
 import type { Txn, TxnDraft, TxnType } from "@/types";
 
@@ -46,12 +47,6 @@ const CAT_HINTS: Record<TxnType, Array<{ test: RegExp; cat: string }>> = {
   ],
 };
 
-const DAY_WORDS: Array<{ test: RegExp; back: number; label: string }> = [
-  { test: /그저께|그제/, back: 2, label: "그제" },
-  { test: /어제/, back: 1, label: "어제" },
-  { test: /오늘/, back: 0, label: "오늘" },
-];
-
 /** DB numeric(14,2)에 저장할 수 있는 원 단위 금액. */
 export function txnAmountError(amount: number): string {
   if (amount <= 0) return "금액을 적어 주세요.";
@@ -69,7 +64,7 @@ export interface QuickParse {
   fallbackLabel: boolean;
   /** YYYY-MM-DD */
   date: string;
-  /** "오늘" / "어제" / "그제" */
+  dateError?: string;
   dayLabel: string;
 }
 
@@ -105,11 +100,9 @@ export function parseQuickTxn(
   type: TxnType,
   now: Date = new Date(),
 ): QuickParse {
-  const parsed = parseAmount(input.replace(/(\d),(?=\d)/g, "$1"));
+  const { rest: withoutDate, ...day } = quickTxnDate(input, now);
+  const parsed = parseAmount(withoutDate.replace(/(\d),(?=\d)/g, "$1"));
   let rest = parsed.rest;
-  const day = DAY_WORDS.find((d) => d.test.test(rest));
-  if (day) rest = rest.replace(day.test, " ");
-  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (day?.back ?? 0));
 
   // 분류 이름을 그대로 적었으면 그 분류, 아니면 낱말로 짐작한다.
   const cats = catsFor(type);
@@ -130,8 +123,7 @@ export function parseQuickTxn(
     cat: finalCat,
     label: label || finalCat,
     fallbackLabel: !label,
-    date: toLocalYmd(date),
-    dayLabel: day?.label ?? "오늘",
+    ...day,
   };
 }
 

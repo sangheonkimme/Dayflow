@@ -188,7 +188,7 @@ function StickyCard({ note, onRemove, onPatch }: StickyCardProps) {
   }, [text]);
 
   return (
-    <li className={cx(styles.sticky, styles[note.color])}>
+    <li id={`sticky-${note.id}`} tabIndex={-1} className={cx(styles.sticky, styles[note.color])}>
       <div className={styles.stickyHead}>
         <input
           className={styles.stickyTitle}

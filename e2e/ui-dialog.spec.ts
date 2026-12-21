@@ -37,3 +37,17 @@ test("거래 삭제 확인은 취소 버튼에 포커스하고 취소하면 삭�
   await cancel.press("Enter");
   await expect(remove).toBeFocused();
 });
+
+test("빠른 기록에서 날짜를 검증하고 상세 입력에 넘긴다", async ({ page }) => {
+  await page.goto("/dashboard/txns");
+  await page.getByRole("button", { name: "기록 추가", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "거래", exact: true });
+  const input = dialog.getByLabel("한 줄 기록");
+  await input.fill("2025-02-29 커피 500");
+  await expect(dialog.getByText("달력에 있는 날짜를 적어 주세요.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "저장", exact: true })).toBeDisabled();
+  await input.fill("2024-02-29 커피 500");
+  await expect(dialog.getByText("2024-02-29")).toBeVisible();
+  await dialog.getByRole("button", { name: "자세히 입력" }).click();
+  await expect(dialog.locator('input[type="date"]')).toHaveValue("2024-02-29");
+});

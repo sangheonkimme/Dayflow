@@ -1,4 +1,5 @@
 "use client";
+import { useToday } from "@/hooks/useToday";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { TxnTypeSelector } from "@/components/TxnTypeSelector";
 import { Icon } from "@/components/Icon";
@@ -57,12 +58,13 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
     return () => window.clearTimeout(t);
   }, [open, mode]);
 
+  const today = useToday();
   const trimmed = text.trim();
   const parsed = useMemo(() => {
     if (!trimmed) return null;
-    const p = parseQuickTxn(trimmed, type);
+    const p = parseQuickTxn(trimmed, type, today);
     return pickedCat && catsFor(type).includes(pickedCat) ? { ...p, cat: pickedCat } : p;
-  }, [trimmed, type, pickedCat]);
+  }, [trimmed, type, pickedCat, today]);
   const frequent = useMemo(() => frequentRecords(all, type), [all, type]);
 
   const save = (draft: TxnDraft) => {
@@ -75,7 +77,7 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
   };
 
   const saveQuick = () => {
-    if (!parsed) return;
+    if (!parsed || parsed.dateError) return;
     if (txnAmountError(parsed.amount)) {
       setError(txnAmountError(parsed.amount));
       return;
@@ -157,8 +159,8 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
       open={open}
       onClose={close}
       title="빠른 기록"
-      description="한 줄로 적으면 금액과 분류를 알아서 채워요"
-      error={error || action.error}
+      description="한 줄로 적으면 날짜와 금액, 분류를 알아서 채워요"
+      error={parsed?.dateError || error || action.error}
       footer={
         <>
           <Button size="lg" disabled={saving} onClick={openDetailed}>
@@ -168,7 +170,7 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
             variant="primary"
             size="lg"
             className={f.grow}
-            disabled={!parsed || saving}
+            disabled={!parsed || !!parsed.dateError || saving}
             onClick={saveQuick}
           >
             {saving ? "저장 중…" : "저장"}
@@ -222,7 +224,7 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
             </>
           ) : (
             <p className={f.hint}>
-              금액은 9500 · 9,500 · 1.2만 처럼, 날짜는 &lsquo;어제&rsquo;처럼 적어요.
+              어제 커피 4,500 · 3월 2일 점심 1.2만 · 3/2 택시 9500
             </p>
           )}
         </section>

@@ -70,3 +70,21 @@ test("저장 가능한 금액 범위를 넘으면 자리수를 잘라 저장하�
   assert.ok(txnAmountError(1_000_000_000_000));
   assert.ok(txnAmountError(0));
 });
+
+test("빠른 기록은 날짜를 금액보다 먼저 분리하고 현지 연도를 쓴다", () => {
+  for (const [word, date] of [
+    ["3/2", "2026-03-02"], ["3월 2일", "2026-03-02"], ["2024년 2월 29일", "2024-02-29"],
+    ["2025-12-31", "2025-12-31"], ["내일", "2026-01-02"], ["그저께", "2025-12-30"],
+  ]) {
+    const parsed = parseQuickTxn("GS25 500 " + word, "out", now);
+    assert.equal(parsed.date, date);
+    assert.equal(parsed.label, "GS25");
+    assert.equal(parsed.amount, 500);
+    assert.equal(quickToDraft(parsed, "out", now).time, undefined);
+  }
+  assert.equal(parseQuickTxn("2026-01-01 커피", "out", now).amount, 0);
+  assert.equal(parseQuickTxn("오늘의집 4.5만", "out", now).label, "오늘의집");
+  for (const word of ["2/29", "13월 1일", "어제 3/2"]) {
+    assert.ok(parseQuickTxn(word + " 커피 4500", "out", now).dateError);
+  }
+});

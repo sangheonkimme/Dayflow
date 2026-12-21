@@ -1,7 +1,10 @@
+import { useSubscriptions } from "@/data/subscriptions";
+import { useStickyNotes } from "@/data/sticky-notes";
+import { useChecklist } from "@/data/checklist";
 import { useMemo } from "react";
 import { useEvents } from "@/data/events";
 import { useMemos } from "@/data/memos";
-import { matchesEvent, matchesMemo, matchesTransaction } from "@/data/recordSearch";
+import { matches, matchesEvent, matchesMemo, matchesTransaction } from "@/data/recordSearch";
 import { useTransactions } from "@/data/transactions";
 
 /** 정규화한 검색어와 각 목록이 바뀔 때만 필터링한다. 더 보기 개수는 화면에서 관리한다. */
@@ -28,5 +31,13 @@ export function useRecordSearch(query: string, order: "source" | "newest" = "sou
     () => query ? memos.filter((memo) => matchesMemo(query, memo)) : [],
     [memos, query],
   );
-  return { txnHits, eventHits, memoHits };
+  const { all: subs } = useSubscriptions();
+  const { data: stickies } = useStickyNotes();
+  const { data: todos } = useChecklist();
+
+  const subHits = useMemo(() => query ? subs.filter((s) => matches(query, s.name, s.cat, s.price)) : [], [query, subs]);
+  const stickyHits = useMemo(() => query ? stickies.filter((n) => matches(query, n.title, n.text)) : [], [query, stickies]);
+  const todoHits = useMemo(() => query ? todos.filter((t) => matches(query, t.text)) : [], [query, todos]);
+
+  return { txnHits, eventHits, memoHits, subHits, stickyHits, todoHits };
 }
