@@ -1,14 +1,11 @@
 "use client";
-import { useToday } from "@/hooks/useToday";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useQuickTxn } from "@/hooks/useQuickTxn";
+import { useEffect, useId, useRef, useState } from "react";
 import { TxnTypeSelector } from "@/components/TxnTypeSelector";
 import { Icon } from "@/components/Icon";
 import { Amount, Badge, Button, Chip, Field } from "@/components/ui";
 import { useTransactions } from "@/data/transactions";
 import {
-  catsFor,
-  frequentRecords,
-  parseQuickTxn,
   quickToDraft,
   txnAmountError,
   type FrequentRecord,
@@ -40,9 +37,7 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
 
   const [mode, setMode] = useState<"quick" | "detailed">("quick");
   const [type, setType] = useState<TxnType>(initialType);
-  const [text, setText] = useState("");
-  /** 자주 쓰는 기록을 골랐을 때 그 기록의 분류를 그대로 쓴다 */
-  const [pickedCat, setPickedCat] = useState<string | undefined>();
+  const { text, parsed, frequent, edit, pick } = useQuickTxn(all, type);
   const [detailInitial, setDetailInitial] = useState<TxnDraft>({});
   const detailedEdited = useRef(false);
   const [error, setError] = useState("");
@@ -57,15 +52,6 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
     );
     return () => window.clearTimeout(t);
   }, [open, mode]);
-
-  const today = useToday();
-  const trimmed = text.trim();
-  const parsed = useMemo(() => {
-    if (!trimmed) return null;
-    const p = parseQuickTxn(trimmed, type, today);
-    return pickedCat && catsFor(type).includes(pickedCat) ? { ...p, cat: pickedCat } : p;
-  }, [trimmed, type, pickedCat, today]);
-  const frequent = useMemo(() => frequentRecords(all, type), [all, type]);
 
   const save = (draft: TxnDraft) => {
     setError("");
@@ -111,8 +97,7 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
   };
 
   const pickFrequent = (r: FrequentRecord) => {
-    setText(`${r.label} ${r.amount.toLocaleString("ko-KR")}`);
-    setPickedCat(r.cat);
+    pick(r);
     setError("");
     inputRef.current?.focus({ preventScroll: true });
   };
@@ -190,7 +175,7 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
           value={type}
           onChange={(v) => {
             setType(v);
-            setPickedCat(undefined);
+            edit(text);
             setError("");
           }}
         />
@@ -203,8 +188,7 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
             enterKeyHint="done"
             placeholder={type === "in" ? "예: 월급 320만" : "예: 점심 9500"}
             onChange={(e) => {
-              setText(e.target.value);
-              setPickedCat(undefined);
+              edit(e.target.value);
               if (error) setError("");
             }}
           />
@@ -236,7 +220,7 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
             </span>
             <div className={f.chipsScroll}>
               {frequent.map((r) => (
-                <Chip key={`${r.label}-${r.cat ?? ""}`} onClick={() => pickFrequent(r)}>
+                <Chip key={`${r.label}-${r.cat ?? ""}`} disabled={saving || !!parsed?.dateError} onClick={() => pickFrequent(r)}>
                   {r.label} {r.amount.toLocaleString("ko-KR")}
                 </Chip>
               ))}

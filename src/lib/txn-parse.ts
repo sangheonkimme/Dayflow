@@ -157,19 +157,21 @@ export function frequentRecords(
   limit = 4,
   now: Date = new Date(),
 ): FrequentRecord[] {
-  const since = toLocalYmd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 90));
+  const today = toLocalYmd(now);
+  const since = toLocalYmd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 89));
   const map = new Map<string, { rec: FrequentRecord; count: number; last: string }>();
   for (const t of txns) {
-    if (t.type !== type || t.date < since || !t.label) continue;
+    if (t.type !== type || t.date < since || t.date > today || !t.label) continue;
     const key = `${t.label}\u0000${t.cat ?? ""}`;
+    const timestamp = t.date + (t.time ?? "");
     const hit = map.get(key);
     const amount = Math.abs(t.amount);
     if (!hit) {
-      map.set(key, { rec: { label: t.label, cat: t.cat, amount }, count: 1, last: t.date });
+      map.set(key, { rec: { label: t.label, cat: t.cat, amount }, count: 1, last: timestamp });
     } else {
       hit.count += 1;
-      if (t.date > hit.last) {
-        hit.last = t.date;
+      if (timestamp > hit.last) {
+        hit.last = timestamp;
         hit.rec.amount = amount;
       }
     }

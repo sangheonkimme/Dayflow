@@ -1,4 +1,5 @@
-import { useToday } from "@/hooks/useToday";
+import { useQuickTxn } from "@/hooks/useQuickTxn";
+import { useTransactions } from "@/data/transactions";
 import { useId, useState } from "react";
 import { TxnTypeSelector } from "@/components/TxnTypeSelector";
 import { Icon } from "@/components/Icon";
@@ -14,7 +15,7 @@ import {
 } from "@/components/ModalActions";
 import { Button, Chip, Field, Amount } from "@/components/ui";
 import { useTxnForm } from "@/hooks/useTxnForm";
-import { parseQuickTxn, quickToDraft, txnAmountError } from "@/lib/txn-parse";
+import { quickToDraft, txnAmountError } from "@/lib/txn-parse";
 import type { TxnDraft, TxnType } from "@/types";
 import form from "@/components/ModalForm.module.css";
 import styles from "./TxnModal.module.css";
@@ -231,9 +232,8 @@ function TxnQuick({
   type: TxnType;
   onTypeChange: (type: TxnType) => void;
 }) {
-  const [val, setVal] = useState<string>(initialText ?? "");
-  const today = useToday();
-  const parsed = val.trim() ? parseQuickTxn(val, type, today) : null;
+  const { all } = useTransactions();
+  const { text: val, parsed, frequent, edit, pick } = useQuickTxn(all, type, initialText);
 
   // 금액이 읽혀야 저장할 수 있다 — "점심"만 적고 0원이 저장되는 일을 막는다.
   const canSave = parsed != null && !parsed.dateError && !txnAmountError(parsed.amount);
@@ -266,7 +266,7 @@ function TxnQuick({
       <div className="modal-body" style={{ gap: 16 }}>
         <TxnTypeSelector
           value={type}
-          onChange={onTypeChange}
+          onChange={(next) => { edit(val); onTypeChange(next); }}
           disabled={action.busy}
         />
 
@@ -274,7 +274,7 @@ function TxnQuick({
           className="big-input"
           aria-label="한 줄 기록"
           value={val}
-          onChange={(e) => setVal(e.target.value)}
+          onChange={(e) => edit(e.target.value)}
           placeholder={
             type === "in" ? "예: 월급 3200000" : "예: 점심 8000 식비"
           }
@@ -296,15 +296,19 @@ function TxnQuick({
 
         <div>
           <div className="qs-label" id="txn-quick-recent">
-            입력 예시
+            {frequent.length ? "자주 쓰는 기록" : "입력 예시"}
           </div>
           <div
             className={form.chipRow}
             role="group"
             aria-labelledby="txn-quick-recent"
           >
-            {QUICK_EXAMPLES[type].map((label) => (
-              <Chip key={label} size="sm" onClick={() => setVal(label)} disabled={action.busy}>
+            {frequent.length ? frequent.map((record) => (
+              <Chip key={JSON.stringify([record.label, record.cat])} size="sm" onClick={() => pick(record)} disabled={action.busy || !!parsed?.dateError}>
+                {record.label} {record.amount.toLocaleString("ko-KR")}
+              </Chip>
+            )) : QUICK_EXAMPLES[type].map((label) => (
+              <Chip key={label} size="sm" onClick={() => edit(label)} disabled={action.busy}>
                 {label}
               </Chip>
             ))}

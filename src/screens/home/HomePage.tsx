@@ -8,7 +8,8 @@ import { useSubscriptions } from "@/data/subscriptions";
 import { preferredPayday } from "@/lib/payday";
 import type { SetPreference } from "@/data/preferences";
 import type { EventDraft, Tweaks, Txn } from "@/types";
-import { BudgetHero, budgetHeadline, computeHomeBudget } from "./BudgetHero";
+import { computeHomeBudget } from "@/lib/home-budget";
+import { BudgetHero, budgetHeadline } from "./BudgetHero";
 import { Upcoming } from "./Upcoming";
 import { RecentTxns } from "./RecentTxns";
 import { Checklist } from "./Checklist";
@@ -70,6 +71,7 @@ export function HomePage({
           <Upcoming
             nextPayday={budget.paydayKnown ? budget.nextPayday : null}
             payAmount={budget.lastPayAmount}
+            reserved={budget.reserved}
             onEditEvent={onEditEvent}
           />
         </div>

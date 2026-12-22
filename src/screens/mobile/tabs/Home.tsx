@@ -1,3 +1,4 @@
+import { useToday } from "@/hooks/useToday";
 import { useMemo, useRef, useState } from "react";
 import { useTransactions, recent as selectRecent } from "@/data/transactions";
 import { useEvents } from "@/data/events";
@@ -38,11 +39,6 @@ const MAX_TASKS = 7;
 const pad2 = (n: number) => String(n).padStart(2, "0");
 const toKey = (d: Date) =>
   `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-const startOfToday = () => {
-  const n = new Date();
-  return new Date(n.getFullYear(), n.getMonth(), n.getDate());
-};
-
 /** "오늘" / "어제" / "내일" / "12.11" */
 function relDayLabel(dateKey: string, today: Date): string {
   const [y, m, d] = dateKey.split("-").map(Number);
@@ -82,13 +78,13 @@ export const MobileHome = ({
   onOpenSub,
   onAddTxn,
 }: MobileHomeProps) => {
-  const today = startOfToday();
+  const today = useToday();
 
   // ── 다가오는 일: 14일 안의 일정 + 구독 결제 ──
   const { data: events } = useEvents();
   const { all: subs } = useSubscriptions();
   const upcomingItems = useMemo<UpcomingItem[]>(() => {
-    const t0 = startOfToday();
+    const t0 = today;
     const endKey = toKey(new Date(t0.getTime() + (UPCOMING_DAYS - 1) * DAY_MS));
     const evs: UpcomingItem[] = expandEvents(events, toKey(t0), endKey).map(
       ({ event: e, date }) => ({
@@ -127,7 +123,7 @@ export const MobileHome = ({
           a.date.localeCompare(b.date) || a.sortTime.localeCompare(b.sortTime),
       )
       .slice(0, UPCOMING_MAX);
-  }, [events, subs]);
+  }, [events, subs, today]);
 
   // ── 최근 거래 ──
   const { all: txnsAll, remove: removeTxn } = useTransactions();
@@ -234,10 +230,13 @@ export const MobileHome = ({
               </span>
               <span>
                 {budget.remaining > 0
-                  ? `하루 약 ${formatAmount(budget.perDay)}`
-                  : `${formatAmount(Math.abs(budget.remaining))} 넘었어요`}
+                  ? `오늘의 예산 ${formatAmount(budget.perDay)}`
+                  : budget.remaining === 0 ? "예산을 다 썼어요" : `${formatAmount(Math.abs(budget.remaining))} 넘었어요`}
               </span>
             </div>
+            {budget.remaining > 0 && budget.reserved > 0 && (
+              <div className={styles.budgetFoot}>예정 구독료 {formatAmount(budget.reserved)} 제외</div>
+            )}
           </>
         ) : (
           <>

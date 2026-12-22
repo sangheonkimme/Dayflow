@@ -7,7 +7,8 @@ import { useEvents } from "@/data/events";
 import { expandEvents } from "@/lib/event-occurrences";
 import { nextBillingDate, useSubscriptions } from "@/data/subscriptions";
 import type { CalendarEvent, EventDraft, Subscription } from "@/types";
-import { daysBetween, startOfDay, toYmd } from "./BudgetHero";
+import { daysBetween, startOfDay } from "@/lib/home-budget";
+import { toLocalYmd as toYmd } from "@/lib/date";
 import styles from "./Upcoming.module.css";
 
 // docs/redesign-2026-12.md §5.2 — 다가오는 일.
@@ -42,6 +43,7 @@ export interface UpcomingProps {
   nextPayday: Date | null;
   /** 다음 급여 예상 금액 (가장 최근 급여 입금액) */
   payAmount: number;
+  reserved: number;
   onEditEvent: (draft?: EventDraft) => void;
   className?: string;
 }
@@ -49,6 +51,7 @@ export interface UpcomingProps {
 export function Upcoming({
   nextPayday,
   payAmount,
+  reserved,
   onEditEvent,
   className,
 }: UpcomingProps) {
@@ -58,7 +61,7 @@ export function Upcoming({
   const todayKey = toYmd(today);
   const paydayKey = nextPayday ? toYmd(nextPayday) : "";
 
-  const { groups, subsBeforePayday } = useMemo(() => {
+  const groups = useMemo(() => {
     const start = parseYmd(todayKey);
     const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + WINDOW_DAYS);
     const items: UpcomingItem[] = [];
@@ -68,14 +71,12 @@ export function Upcoming({
     for (const o of expandEvents(events, todayKey, toYmd(lastDay))) {
       items.push({ kind: "event", key: `e-${o.event.id}-${o.date}`, date: parseYmd(o.date), event: o.event });
     }
-    let beforePay = 0;
     const payday = paydayKey ? parseYmd(paydayKey) : null;
     for (const s of subs) {
       if (s.status !== "active") continue;
       const d = nextBillingDate(s, start);
       if (!d) continue;
       if (d < end) items.push({ kind: "sub", key: `s-${s.id}`, date: d, sub: s });
-      if (payday && d < payday) beforePay += s.price;
     }
     if (payday) items.push({ kind: "payday", key: "payday", date: payday, amount: payAmount });
 
@@ -97,7 +98,7 @@ export function Upcoming({
       if (last && last.key === key) last.items.push(it);
       else out.push({ key, label: dayLabel(it.date, start), items: [it] });
     }
-    return { groups: out, subsBeforePayday: beforePay };
+    return out;
   }, [events, subs, todayKey, paydayKey, payAmount]);
 
   return (
@@ -141,9 +142,9 @@ export function Upcoming({
         </div>
       )}
 
-      {nextPayday && subsBeforePayday > 0 && (
+      {nextPayday && reserved > 0 && (
         <p className={styles.footer}>
-          월급일 전까지 나갈 구독 <b><Amount value={subsBeforePayday} /></b>
+          예정 구독료 <b><Amount value={reserved} /></b>
         </p>
       )}
     </Card>
