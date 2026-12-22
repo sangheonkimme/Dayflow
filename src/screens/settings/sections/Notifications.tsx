@@ -1,9 +1,10 @@
+import { usePreferences } from "@/data/preferences";
 import styles from "@/screens/settings/SettingsPage.module.css";
 import { SettingRow } from "@/screens/settings/SettingRow";
 import { ToggleSwitch } from "@/screens/settings/ToggleSwitch";
 
-// 알림을 보내는 기능(푸시·메일)이 아직 없어 모든 항목이 "준비중" 이다.
 export const NotificationsSection = () => {
+  const [prefs, setTweak] = usePreferences();
   return (
     <>
       <div className={styles.group}>
@@ -17,8 +18,8 @@ export const NotificationsSection = () => {
         <SettingRow label="일정 시작 전" sub="일정 15분 전 미리 알림" comingSoon>
           <ToggleSwitch label="일정 시작 전 알림" on={false} />
         </SettingRow>
-        <SettingRow label="정기 구독 결제" sub="결제 3일 전 알림" comingSoon>
-          <ToggleSwitch label="정기 구독 결제 알림" on={false} />
+        <SettingRow label="정기 구독 결제" sub="결제 3일 전부터 당일까지 홈에 표시">
+          <ToggleSwitch label="정기 구독 결제 알림" on={!!prefs.billingReminders} onChange={(value) => setTweak("billingReminders", value)} />
         </SettingRow>
         <SettingRow label="이메일 요약" sub="주간 활동 요약 메일" comingSoon>
           <ToggleSwitch label="이메일 요약" on={false} />

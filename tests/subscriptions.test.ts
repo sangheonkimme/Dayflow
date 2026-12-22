@@ -90,3 +90,12 @@ test("연간은 윤년의 유효한 날짜만 선택하고 월간은 언제나 3
     assert.throws(() => billingAnchor({ cycle: "년", next: String(month), day: last + 1 }));
   }
 });
+
+test("결제 알림에는 오늘부터 3일 이내의 활성 구독만 날짜순으로 표시한다", async () => {
+  const { billingReminders } = await import("@/lib/subscription-billing");
+  const rows = [2, 31, 1, 3, 4].map((day) => ({
+    id: day, day, cycle: "월" as const, name: "음악", cat: "구독", price: 5000,
+    status: day === 1 ? "paused" as const : "active" as const,
+  }));
+  assert.deepEqual(billingReminders(rows, new Date(2026, 11, 31)).map((r) => r.days), [0, 2, 3]);
+});

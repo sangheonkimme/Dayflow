@@ -180,6 +180,7 @@ export interface Tweaks {
   forceMobile: boolean;
   authPreview: AuthPreviewView;
   // SettingsPage가 동적으로 추가하는 필드들 (월급일 등)
+  billingReminders?: boolean;
   payday?: number;
   paydayType?: "fixed" | "lastDay" | "firstDay";
   cycleStart?: "payday" | "1st" | "custom";

@@ -1,3 +1,4 @@
+import { BillingReminders } from "@/components/BillingReminders";
 import { useToday } from "@/hooks/useToday";
 import { useMemo, useRef, useState } from "react";
 import { useTransactions, recent as selectRecent } from "@/data/transactions";
@@ -182,6 +183,7 @@ export const MobileHome = ({
 
   return (
     <div className={styles.stack}>
+      <BillingReminders />
       {/* 남은 예산 */}
       <Card as="section" padding="sm" aria-labelledby="m-budget-h">
         <div className={styles.budgetHead}>

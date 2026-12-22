@@ -1,5 +1,6 @@
 "use client";
 
+import { BillingReminders } from "@/components/BillingReminders";
 import { useToday } from "@/hooks/useToday";
 import { useMemo } from "react";
 import { Topbar } from "@/components/Shell";
@@ -66,6 +67,7 @@ export function HomePage({
       />
 
       <div className={styles.page}>
+        <BillingReminders />
         <div className={`${styles.row} ${styles.rowStretch}`}>
           <BudgetHero budget={budget} onAdd={onAddTxn} />
           <Upcoming
