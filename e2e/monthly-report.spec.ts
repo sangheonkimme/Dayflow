@@ -11,3 +11,12 @@ for (const mobile of [false, true]) {
     await expect(report.getByText("월말 예상 수지")).toBeVisible();
   });
 }
+
+test("결제 알림을 켜면 홈에 사흘 이내 결제를 표시한다", async ({ page }) => {
+  await page.goto("/dashboard/settings?tab=notifications");
+  const toggle = page.getByRole("switch", { name: "정기 구독 결제 알림" });
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await page.goto("/dashboard");
+  await expect(page.getByRole("region", { name: "구독 결제 알림" }).getByText("Netflix")).toBeVisible();
+});
