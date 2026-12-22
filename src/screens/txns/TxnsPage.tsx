@@ -1,5 +1,6 @@
 "use client";
 
+import { MonthlyReport } from "./MonthlyReport";
 import { memo, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import {
@@ -461,7 +462,10 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
           </div>
         </>
       ) : (
-        <TxnsAnalysis index={index} month={month} />
+        <>
+          <MonthlyReport rows={all} month={month} />
+          <TxnsAnalysis index={index} month={month} />
+        </>
       )}
       {importOpen && (
         <TransactionImport onClose={() => setImportOpen(false)} onImported={showImportedMonth} />

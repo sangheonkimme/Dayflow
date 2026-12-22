@@ -1,3 +1,4 @@
+import { categoryHistory } from "./category-history";
 import type { Txn } from "@/types";
 import { parseWoori } from "./woori-import";
 
@@ -42,6 +43,7 @@ export function reviewStatement(text: string, existing: readonly Txn[]) {
     throw new Error("내역을 1MB 이하로 나눠 주세요.");
   }
   const parsed = parseWoori(text);
+  const lookup = categoryHistory(existing);
   const known = new Set(existing.map(fingerprint));
   const rows: ImportRow[] = parsed.rows.map(({ line, txn, transfer }) => {
     const key = fingerprint(txn);
@@ -49,7 +51,7 @@ export function reviewStatement(text: string, existing: readonly Txn[]) {
     known.add(key);
     return {
       line, duplicate, transfer, selected: !duplicate && !transfer,
-      txn: { ...txn, id: crypto.randomUUID() },
+      txn: { ...txn, cat: lookup(txn.type, txn.label) ?? txn.cat, id: crypto.randomUUID() },
     };
   });
   return { rows, errors: parsed.errors };

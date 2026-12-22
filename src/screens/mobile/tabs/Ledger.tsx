@@ -1,3 +1,4 @@
+import { MonthlyReport } from "@/screens/txns/MonthlyReport";
 import { useToday } from "@/hooks/useToday";
 import { useMemo, useRef, useState } from "react";
 import { DOW, MONTHS, toLocalYmd } from "@/lib/date";
@@ -213,6 +214,7 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
       </Card>
 
       {/* 분류 분석 */}
+      <MonthlyReport rows={ledgerTxns} />
       <Card as="section" padding="sm" heading="분류별 지출">
         <div className={styles.cats}>
           <div className={styles.donut}>

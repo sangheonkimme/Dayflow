@@ -99,6 +99,7 @@ export function parseQuickTxn(
   input: string,
   type: TxnType,
   now: Date = new Date(),
+  lookup?: (type: TxnType, label: string) => string | undefined,
 ): QuickParse {
   const { rest: withoutDate, ...day } = quickTxnDate(input, now);
   const parsed = parseAmount(withoutDate.replace(/(\d),(?=\d)/g, "$1"));
@@ -120,7 +121,7 @@ export function parseQuickTxn(
   const label = rest.replace(/\s+/g, " ").trim();
   return {
     amount: parsed.amount,
-    cat: finalCat,
+    cat: named || (label && lookup?.(type, label)) || finalCat,
     label: label || finalCat,
     fallbackLabel: !label,
     ...day,

@@ -1,3 +1,4 @@
+import { categoryHistory } from "@/lib/category-history";
 import { useMemo, useState } from "react";
 import { useToday } from "@/hooks/useToday";
 import { quickTxnDate } from "@/lib/quick-txn-date";
@@ -8,10 +9,11 @@ export function useQuickTxn(all: readonly Txn[], type: TxnType, initialText = ""
   const today = useToday();
   const [text, setText] = useState(initialText);
   const [picked, setPicked] = useState<{ record: FrequentRecord; prefix: string }>();
+  const lookup = useMemo(() => categoryHistory(all), [all]);
   const frequent = useMemo(() => frequentRecords(all, type, 4, today), [all, type, today]);
   const parsed = useMemo(() => {
     if (!text.trim()) return null;
-    const result = parseQuickTxn(text.trim(), type, today);
+    const result = parseQuickTxn(text.trim(), type, today, lookup);
     if (!picked) return result;
     // 상호의 숫자나 날짜 표현이 금액과 거래일을 덮어쓰지 않도록 원래 값을 쓴다.
     const { record, prefix } = picked;
@@ -20,7 +22,7 @@ export function useQuickTxn(all: readonly Txn[], type: TxnType, initialText = ""
       date, dayLabel, dateError,
       label: record.label, cat: record.cat || result.cat, amount: record.amount, fallbackLabel: false,
     };
-  }, [text, type, today, picked]);
+  }, [text, type, today, picked, lookup]);
 
   function edit(value: string) {
     setText(value);
