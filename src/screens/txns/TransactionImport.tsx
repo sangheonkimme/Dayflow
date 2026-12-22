@@ -21,7 +21,7 @@ export function TransactionImport({ onClose, onImported }: Props) {
   const [dragging, setDragging] = useState(false);
   const [confirmUndo, setConfirmUndo] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const title = saved ? "가져오기 결과" : review ? "거래 미리보기" : "우리은행 거래 가져오기";
+  const title = saved ? "가져오기 결과" : review ? "거래 미리보기" : "은행 거래 가져오기";
 
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -48,7 +48,7 @@ export function TransactionImport({ onClose, onImported }: Props) {
       <div className="modal-head">
         <div>
           <h3 ref={heading} tabIndex={-1} aria-live="polite">{title}</h3>
-          {!saved && <small>{review ? "선택한 거래만 저장해요." : "은행에서 복사한 표나 내려받은 파일을 사용하세요."}</small>}
+          {!saved && <small>{review ? "선택한 거래만 저장해요." : "출금·입금 두 열 또는 부호가 있는 거래금액 한 열을 지원해요."}</small>}
         </div>
         <IconButton variant="ghost" aria-label="가져오기 닫기" onClick={close} disabled={busy}>
           <Icon name="close" size={20} />
@@ -85,7 +85,7 @@ export function TransactionImport({ onClose, onImported }: Props) {
               ref={fileInput}
               type="file"
               hidden
-              aria-label="우리은행 거래 파일"
+              aria-label="은행 거래 파일"
               accept=".txt,.csv,.tsv"
               onChange={(e) => { read(e.target.files); e.target.value = ""; }}
             />

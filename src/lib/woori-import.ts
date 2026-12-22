@@ -4,7 +4,7 @@ import { parseQuickTxn, txnAmountError } from "@/lib/txn-parse";
 import type { Txn } from "@/types";
 
 type Delimiter = "|" | "\t" | ",";
-type Columns = { date: number; kind: number; detail: number; debit: number; credit: number };
+type Columns = { date: number; kind: number; detail: number; debit: number; credit: number; amount?: number; direction?: number; time?: number };
 type Format = { index: number; delimiter: Delimiter; columns: Columns; fieldCount: number };
 
 export interface WooriImportResult {
@@ -13,7 +13,7 @@ export interface WooriImportResult {
 }
 
 const DELIMITERS: readonly Delimiter[] = ["|", "\t", ","];
-const DATE_TIME = /^(\d{4})([.-])(\d{1,2})\2(\d{1,2})(?:(?:\s+|T)(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
+const DATE_TIME = /^(\d{4})([./-])(\d{1,2})\2(\d{1,2})(?:(?:\s+|T)(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
 const PERSON_NAME = /^(?:[가-힣]{2,4}|[가-힣][*＊○●]{1,2}[가-힣])$/;
 
 function splitFields(line: string, delimiter: Delimiter): string[] | null {
@@ -65,16 +65,21 @@ function headerColumns(fields: string[]): Columns | null {
     return first;
   };
 
-  const date = find("거래일시", "거래일자");
-  const kind = find("적요");
-  const detail = find("기재내용");
-  const debit = find("찾으신금액", "출금금액");
-  const credit = find("맡기신금액", "입금금액");
-  const columns = { date, kind, detail, debit, credit };
+  const date = find("거래일시", "거래일자", "거래일", "일자");
+  const kind = find("적요", "거래구분", "거래유형");
+  const detail = find("기재내용", "거래내용", "내용", "받는분/보낸분", "보낸분/받는분", "거래처");
+  const debit = find("찾으신금액", "출금금액", "출금액", "출금", "찾으신돈");
+  const credit = find("맡기신금액", "입금금액", "입금액", "입금", "맡기신돈");
+  const time = find("거래시간", "시간");
+  const amount = find("거래금액", "금액");
+  const direction = find("입출금", "입출금구분", "구분");
+  const columns = { date, kind, detail, debit, credit, time, amount, direction };
   const rowDate = fields[/^\d+\.?$/.test(fields[0]) ? 1 : 0];
   if (DATE_TIME.test(rowDate) || Object.values(columns).filter((index) => index >= 0).length < 2) return null;
-  if (duplicate || date < 0 || debit < 0 || credit < 0 || (kind < 0 && detail < 0)) {
-    throw new Error("우리은행 거래 내역의 헤더와 열 이름을 확인해 주세요.");
+  const split = debit >= 0 && credit >= 0 && amount < 0;
+  const single = debit < 0 && credit < 0 && amount >= 0;
+  if (duplicate || date < 0 || (!split && !single) || (kind < 0 && detail < 0)) {
+    throw new Error("은행 거래 내역의 헤더와 열 이름을 확인해 주세요.");
   }
   return columns;
 }
@@ -86,7 +91,7 @@ function detectFormat(lines: string[]): Format | undefined {
       const fields = splitFields(line, delimiter);
       if (!fields) {
         if (line.includes(delimiter) && /거래일시|거래일자/.test(line) && /적요|기재\s*내용/.test(line)) {
-          throw new Error("우리은행 거래 내역의 헤더와 열 이름을 확인해 주세요.");
+          throw new Error("은행 거래 내역의 헤더와 열 이름을 확인해 주세요.");
         }
         continue;
       }
@@ -129,10 +134,25 @@ function parseRow(fields: string[], columns: Columns): Omit<WooriImportResult["r
   if (fields.length <= Math.max(...Object.values(columns))) {
     return "거래에 필요한 열이 빠져 있어요.";
   }
-  const date = parseDateTime(fields[columns.date]);
+  const time = fields[columns.time ?? -1];
+  const date = parseDateTime(fields[columns.date] + (time ? " " + time : ""));
   if (!date) return "거래일시를 확인해 주세요.";
-  const debit = parseAmount(fields[columns.debit]);
-  const credit = parseAmount(fields[columns.credit]);
+  let debit = parseAmount(fields[columns.debit]);
+  let credit = parseAmount(fields[columns.credit]);
+  if (columns.amount !== undefined && columns.amount >= 0) {
+    const raw = fields[columns.amount].replace(/^−/, "-");
+    const amount = parseAmount(raw.replace(/^[+-]/, ""));
+    const direction = fields[columns.direction ?? -1] || "";
+    const outgoing = ["출금", "지출"].includes(direction);
+    const incoming = ["입금", "수입"].includes(direction);
+    if (amount === null || !amount) return "거래금액을 확인해 주세요.";
+    if (direction && !outgoing && !incoming) return "입출금 구분을 확인해 주세요.";
+    if ((!direction && !/^[+-]/.test(raw)) || (incoming && raw.startsWith("-")) || (outgoing && raw.startsWith("+"))) {
+      return "입출금 구분이나 금액의 부호를 확인해 주세요.";
+    }
+    debit = outgoing || raw.startsWith("-") ? amount : 0;
+    credit = debit ? 0 : amount;
+  }
   if (debit === null || credit === null) return "출금·입금 금액을 확인해 주세요.";
   if ((debit > 0) === (credit > 0)) return "출금과 입금 중 한쪽에만 금액이 있어야 해요.";
 
@@ -154,7 +174,7 @@ function parseRow(fields: string[], columns: Columns): Omit<WooriImportResult["r
 export function parseWoori(text: string): WooriImportResult {
   const lines = text.replace(/^\uFEFF/, "").split(/\r\n|\n|\r/);
   const format = detectFormat(lines);
-  if (!format) throw new Error("우리은행 거래 내역 형식을 확인해 주세요. CSV는 열 제목을 포함해야 해요.");
+  if (!format) throw new Error("은행 거래 내역 형식을 확인해 주세요. CSV는 열 제목을 포함해야 해요.");
 
   const result: WooriImportResult = { rows: [], errors: [] };
   let columns = format.columns;
