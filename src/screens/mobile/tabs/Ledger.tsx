@@ -17,7 +17,7 @@ import { SwipeRow } from "@/screens/mobile/shared/SwipeRow";
 import { showToast } from "@/screens/mobile/shared/Toast";
 import { paydayBadge, type MonthBudget } from "@/screens/mobile/shared/budget";
 import { monthLabel } from "@/screens/txns/summary";
-import { TransactionImport } from "@/screens/txns/TransactionImport";
+import { TransactionImport } from "@/screens/txns/LazyTransactionImport";
 import type { Txn, TxnType } from "@/types";
 import {
   groupLedgerHistory,

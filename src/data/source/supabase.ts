@@ -168,7 +168,7 @@ export async function createSupabaseSource(
       assertActive();
       const query = client
         .from("transactions")
-        .select("*, categories(name, color), accounts(name)", { count: "exact" })
+        .select("id, occurred_at, kind, amount, description, memo, categories(name, color), accounts(name)", { count: "exact" })
         .eq("user_id", userId)
         .order("occurred_at", { ascending: false })
         .order("id");

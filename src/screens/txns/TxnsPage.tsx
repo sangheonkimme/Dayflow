@@ -19,7 +19,7 @@ import type { Txn, TxnDraft } from "@/types";
 import { buildTransactionsCsv, triggerDownload } from "@/lib/exportData";
 import { MonthNavigation } from "@/screens/calendar/MonthNavigation";
 import { createTransactionIndex, monthKeyOf, monthLabel, shiftMonth } from "./summary";
-import { TransactionImport } from "./TransactionImport";
+import { TransactionImport } from "./LazyTransactionImport";
 import { TxnDetail } from "./TxnDetail";
 import { TxnsAnalysis } from "./TxnsAnalysis";
 import styles from "./TxnsPage.module.css";
