@@ -170,6 +170,7 @@ export interface NotificationPrefs {
 }
 
 export interface Tweaks {
+  stickySizes?: Record<string, { width?: number; height: number }>;
   dark: boolean;
   accent: AccentColor;
   noteStyle: NoteStyle;

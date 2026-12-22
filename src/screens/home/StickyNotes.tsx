@@ -1,5 +1,6 @@
 "use client";
 
+import { ResizableSticky } from "@/components/ResizableSticky";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Button, Card } from "@/components/ui";
@@ -188,7 +189,7 @@ function StickyCard({ note, onRemove, onPatch }: StickyCardProps) {
   }, [text]);
 
   return (
-    <li id={`sticky-${note.id}`} tabIndex={-1} className={cx(styles.sticky, styles[note.color])}>
+    <ResizableSticky note={note} className={cx(styles.sticky, styles[note.color])}>
       <div className={styles.stickyHead}>
         <input
           className={styles.stickyTitle}
@@ -237,6 +238,6 @@ function StickyCard({ note, onRemove, onPatch }: StickyCardProps) {
         <span>{stickyAuthorLabel(note)}</span>
         <span>{stickyDateLabel(note)}</span>
       </div>
-    </li>
+    </ResizableSticky>
   );
 }

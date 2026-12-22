@@ -1,3 +1,4 @@
+import { ResizableSticky } from "@/components/ResizableSticky";
 import { useMemo, useState } from "react";
 import {
   FOLDERS,
@@ -55,7 +56,7 @@ export const MobileMemo = ({ onOpenMemo, onNewMemo, onOpenSticky }: MobileMemoPr
         </h2>
         <ul className={styles.stickyRail}>
           {stickies.map((n) => (
-            <li key={n.id}>
+            <ResizableSticky key={n.id} note={n} mobile>
               <button
                 type="button"
                 className={`${styles.sticky} ${styles[n.color] ?? styles.yellow}`}
@@ -65,7 +66,7 @@ export const MobileMemo = ({ onOpenMemo, onNewMemo, onOpenSticky }: MobileMemoPr
                 <span className={styles.stickyBody}>{n.text}</span>
                 <span className={styles.stickyFoot}>{stickyDateLabel(n)}</span>
               </button>
-            </li>
+            </ResizableSticky>
           ))}
           {stickies.length < MAX_STICKIES && (
             <li>
