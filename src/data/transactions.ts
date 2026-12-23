@@ -299,8 +299,7 @@ export interface MonthlyTotals {
   months: string[];
 }
 
-export function monthlyTotals(txns: readonly Txn[]): MonthlyTotals {
-  const now = new Date();
+export function monthlyTotals(txns: readonly Txn[], now = new Date()): MonthlyTotals {
   const buckets: { in: number; out: number; key: string; label: string }[] = [];
   for (let i = 10; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);

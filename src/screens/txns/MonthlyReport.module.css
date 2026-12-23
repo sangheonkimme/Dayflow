@@ -1,0 +1,25 @@
+.summary {
+  margin: var(--space-2) 0;
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+}
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--sunken);
+  border-radius: var(--radius-md);
+  margin: var(--space-3) 0 0;
+}
+.metrics > div { flex: 1 0 max-content; }
+.metrics dt, .note {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.metrics dd {
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  margin: var(--space-1) 0 0;
+}
+.note { margin: var(--space-2) 0 0; }

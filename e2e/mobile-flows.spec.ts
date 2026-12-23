@@ -81,3 +81,17 @@ test("모바일에서 자세히 입력한 거래를 다시 열고 수정할 수 
   await expect(amount).toHaveValue("5,200");
   await expect(note).toHaveValue("");
 });
+
+test("모바일 빠른 기록에서 날짜를 검증하고 상세 입력에 넘긴다", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-01-01T00:30:00+09:00"));
+  await page.goto("/dashboard/txns");
+  await page.getByRole("button", { name: "거래 기록하기", exact: true }).tap();
+  const quick = page.getByRole("dialog", { name: "빠른 기록", exact: true });
+  const input = quick.getByLabel("한 줄 기록");
+  await input.fill("2/30 커피 500");
+  await expect(quick.getByRole("button", { name: "저장", exact: true })).toBeDisabled();
+  await input.fill("커피 500 3월 2일");
+  await expect(quick.getByText("2026-03-02")).toBeVisible();
+  await quick.getByRole("button", { name: "자세히 입력" }).tap();
+  await expect(page.getByRole("dialog", { name: "자세히 입력" }).locator('input[type="date"]')).toHaveValue("2026-03-02");
+});

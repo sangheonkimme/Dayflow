@@ -1,5 +1,7 @@
 "use client";
 
+import { BillingReminders } from "@/components/BillingReminders";
+import { useToday } from "@/hooks/useToday";
 import { useMemo } from "react";
 import { Topbar } from "@/components/Shell";
 import { useTransactions } from "@/data/transactions";
@@ -7,7 +9,8 @@ import { useSubscriptions } from "@/data/subscriptions";
 import { preferredPayday } from "@/lib/payday";
 import type { SetPreference } from "@/data/preferences";
 import type { EventDraft, Tweaks, Txn } from "@/types";
-import { BudgetHero, budgetHeadline, computeHomeBudget } from "./BudgetHero";
+import { computeHomeBudget } from "@/lib/home-budget";
+import { BudgetHero, budgetHeadline } from "./BudgetHero";
 import { Upcoming } from "./Upcoming";
 import { RecentTxns } from "./RecentTxns";
 import { Checklist } from "./Checklist";
@@ -46,9 +49,10 @@ export function HomePage({
   const { all: txns } = useTransactions();
   const { all: subs } = useSubscriptions();
   const paydaySetting = preferredPayday(tweaks);
+  const today = useToday();
   const budget = useMemo(
-    () => computeHomeBudget(txns, subs, new Date(), paydaySetting),
-    [txns, subs, paydaySetting],
+    () => computeHomeBudget(txns, subs, today, paydaySetting),
+    [txns, subs, today, paydaySetting],
   );
 
   return (
@@ -63,11 +67,13 @@ export function HomePage({
       />
 
       <div className={styles.page}>
+        <BillingReminders />
         <div className={`${styles.row} ${styles.rowStretch}`}>
           <BudgetHero budget={budget} onAdd={onAddTxn} />
           <Upcoming
             nextPayday={budget.paydayKnown ? budget.nextPayday : null}
             payAmount={budget.lastPayAmount}
+            reserved={budget.reserved}
             onEditEvent={onEditEvent}
           />
         </div>

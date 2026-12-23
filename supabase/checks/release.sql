@@ -1,4 +1,4 @@
--- 읽기 전용 배포 점검. 0006, 0012, 0013의 구조를 카탈로그에서 대조한다.
+-- 읽기 전용 배포 점검. 0006, 0012, 0013, 0015의 구조를 카탈로그에서 대조한다.
 -- 사용자 레코드를 조회하지 않는다. 정책 식과 역할은 결과에서 별도로 확인한다.
 with expected(table_name) as (
   values ('profiles'), ('sticky_notes'), ('notes'), ('checklist_items'),
@@ -42,6 +42,12 @@ select table_name,
         and t.tgenabled in ('O', 'A')
         and t.tgfoid = to_regprocedure('public.protect_profile_plan()')
     ) then 'check plan trigger'
+    when table_name = 'sticky_notes' and not exists (
+      select 1 from pg_catalog.pg_trigger t
+      where t.tgrelid = i.oid and t.tgname = 'sticky_notes_check_plan_limit'
+        and t.tgenabled in ('O', 'A') and t.tgtype = 5
+        and t.tgfoid = to_regprocedure('public.check_sticky_plan_limit()')
+    ) then 'check sticky limit trigger'
     else 'expected structure'
   end as structural_check, details
 from inventory i

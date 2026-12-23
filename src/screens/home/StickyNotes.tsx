@@ -1,12 +1,12 @@
 "use client";
 
+import { ResizableSticky } from "@/components/ResizableSticky";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Button, Card } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
 import type { StickyColor, StickyNote } from "@/types";
 import {
-  MAX_STICKIES,
   STICKY_COLORS,
   useStickyNotes,
   stickyDateLabel,
@@ -26,21 +26,21 @@ interface ClassNameProps {
 }
 
 // ============================================================
-// 내 보드 — 스티커 메모(최대 3장) · 오늘의 한 줄 · 자주 쓰는 정보를 한 판에 붙여 둔다
+// 내 보드 — 스티커 메모 · 오늘의 한 줄 · 자주 쓰는 정보를 한 판에 붙여 둔다
 // ============================================================
 export type DeskBoardProps = ClassNameProps;
 
 export function DeskBoard({ className }: DeskBoardProps) {
-  const { data: notes, upsert, remove } = useStickyNotes();
+  const { data: notes, upsert, remove, quota } = useStickyNotes();
   const repository = getDataSource().stickyNotes;
   const [activeColor, setActiveColor] = useState<StickyColor>("yellow");
   const adding = useRef(false);
   const [creating, setCreating] = useState(false);
   const [addFailed, setAddFailed] = useState(false);
-  const isFull = notes.length >= MAX_STICKIES;
+  const isFull = !quota.canAdd;
 
   const addNote = async () => {
-    if (adding.current || repository.store.getSnapshot().length >= MAX_STICKIES) return;
+    if (adding.current || repository.store.getSnapshot().length >= quota.limit) return;
     adding.current = true;
     setCreating(true);
     setAddFailed(false);
@@ -75,7 +75,7 @@ export function DeskBoard({ className }: DeskBoardProps) {
       actions={
         <>
           <span className={styles.count}>
-            스티커 {notes.length} / {MAX_STICKIES}
+            스티커 {notes.length} / {quota.limit}
           </span>
           <div className={styles.colorPick} role="group" aria-label="새 스티커 색">
             {STICKY_COLORS.map((c) => (
@@ -94,7 +94,7 @@ export function DeskBoard({ className }: DeskBoardProps) {
             size="sm"
             onClick={addNote}
             disabled={creating || isFull}
-            title={isFull ? "스티커는 3장까지 붙일 수 있어요" : undefined}
+            title={quota.message || undefined}
           >
             <Icon name="plus" size={16} />
             스티커
@@ -103,6 +103,7 @@ export function DeskBoard({ className }: DeskBoardProps) {
       }
     >
       <div className={styles.surface}>
+        {notes.length > quota.limit && <p role="status">{quota.message}</p>}
         {addFailed && <SaveError onRetry={() => void addNote()} />}
         {notes.length === 0 ? (
           <button type="button" className={styles.emptySlot} onClick={addNote} disabled={creating}>
@@ -188,7 +189,7 @@ function StickyCard({ note, onRemove, onPatch }: StickyCardProps) {
   }, [text]);
 
   return (
-    <li className={cx(styles.sticky, styles[note.color])}>
+    <ResizableSticky note={note} className={cx(styles.sticky, styles[note.color])}>
       <div className={styles.stickyHead}>
         <input
           className={styles.stickyTitle}
@@ -237,6 +238,6 @@ function StickyCard({ note, onRemove, onPatch }: StickyCardProps) {
         <span>{stickyAuthorLabel(note)}</span>
         <span>{stickyDateLabel(note)}</span>
       </div>
-    </li>
+    </ResizableSticky>
   );
 }

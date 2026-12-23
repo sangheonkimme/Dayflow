@@ -1,0 +1,27 @@
+.grip {
+  position: absolute;
+  inset: auto 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--on-highlight);
+  opacity: 0.55;
+  cursor: nwse-resize;
+  touch-action: none;
+  user-select: none;
+}
+.grip:hover, .grip:active, .grip:focus-visible {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.grip:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.grip[data-mobile="true"] {
+  width: 44px;
+  height: 44px;
+  cursor: ns-resize;
+}

@@ -91,6 +91,7 @@ export default function AppLayout({
       if (entry.type === "txn") return useModalStore.getState().openTxn(entry.txn);
       if (entry.type === "event") return useModalStore.getState().openEvent(entry.event);
       const path = navKeyToHref(entry.id);
+      if ("anchor" in entry) return router.push(path + "#" + encodeURIComponent(entry.anchor));
       router.push(entry.type === "memo" ? `${path}?id=${encodeURIComponent(entry.memoId)}` : path);
     },
     [router],

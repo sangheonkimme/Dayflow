@@ -2,6 +2,10 @@
 // Sticky notes — seeds + selectors + hook
 // ============================================================
 
+import { useUserPlan } from "@/data/plan/useUserPlan";
+import { stickyQuota } from "@/data/plan/sticky-limit";
+import { useDataModeStore } from "@/store/dataMode";
+import { usePreferencesStore } from "@/store/preferences";
 import { useMemo, useCallback } from "react";
 import type { StickyColor, StickyNote } from "@/types";
 import { formatDateTimeShort, getRelativeDateLabel } from "@/lib/date";
@@ -73,28 +77,39 @@ export function stickyAuthorLabel(
 }
 
 // ─────────────────────────────────────────────
-// Hook (soft-cap 3)
-// ─────────────────────────────────────────────
-export const MAX_STICKIES = 3;
-
-export function useStickyNotes(): RepositoryQueryView<StickyNote> {
-  const view = useRepositoryQuery(getDataSource().stickyNotes);
-  // 저장소는 생성 순서로 읽고 새 스티커를 끝에 추가한다. UUID는 정렬 키로 쓰지 않는다.
-  const { data, upsert: rawUpsert } = view;
+// 새 스티커만 한도를 적용한다. 다운그레이드 후에도 기존 항목은 편집할 수 있다.
+export function useStickyNotes() {
+  const repo = getDataSource().stickyNotes;
+  const view = useRepositoryQuery(repo);
+  const mode = useDataModeStore((state) => state.mode);
+  const plan = useUserPlan();
+  const tier = mode === "live" && plan.isPro && !plan.isError ? "pro" : "free";
+  const { data, upsert: rawUpsert, remove: rawRemove } = view;
+  const quota = useMemo(() => stickyQuota(data.length, tier), [data.length, tier]);
 
   const upsert = useCallback<RepositoryQueryView<StickyNote>["upsert"]>(
     async (item) => {
-      const exists = item.id != null && data.some((n) => n.id === item.id);
-      if (!exists && data.length >= MAX_STICKIES) {
-        throw new Error(`스티커는 최대 ${MAX_STICKIES}개까지 붙일 수 있어요.`);
-      }
+      const current = repo.store.getSnapshot();
+      const exists = item.id != null && current.some((n) => n.id === item.id);
+      const latest = stickyQuota(current.length, tier);
+      if (!exists && !latest.canAdd) throw new Error(latest.message);
       return rawUpsert(item);
     },
-    [data, rawUpsert],
+    [repo, tier, rawUpsert],
   );
 
+  const remove = useCallback<RepositoryQueryView<StickyNote>["remove"]>(async (id) => {
+    await rawRemove(id);
+    const { tweaks, setTweak } = usePreferencesStore.getState();
+    const sizes = { ...tweaks.stickySizes };
+    if (!sizes["desktop-" + id] && !sizes["mobile-" + id]) return;
+    delete sizes["desktop-" + id];
+    delete sizes["mobile-" + id];
+    setTweak("stickySizes", sizes);
+  }, [rawRemove]);
+
   return useMemo(
-    () => ({ ...view, data, upsert }),
-    [view, data, upsert],
+    () => ({ ...view, data, upsert, remove, quota }),
+    [view, data, upsert, remove, quota],
   );
 }

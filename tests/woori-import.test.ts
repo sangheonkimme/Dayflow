@@ -99,7 +99,7 @@ test("잘못된 날짜, 분, 금액, 양쪽 금액, 빈 내용은 해당 행만 
 });
 
 test("인식할 수 없는 형식과 500행 초과 거래는 한국어 오류로 처리된다", () => {
-  assert.throws(() => parseWoori("임의의 문자"), /우리은행 거래 내역 형식/);
+  assert.throws(() => parseWoori("임의의 문자"), /은행 거래 내역 형식/);
   const lines = Array.from({ length: 500 }, (_, i) => `${i + 1}|${sampleDate}|카드|샘플|100|0`);
   assert.equal(parseWoori([pipeHeader, ...lines].join("\n")).rows.length, 500);
   assert.throws(() => parseWoori([pipeHeader, ...lines, lines[0]].join("\n")), /500행까지/);
@@ -145,5 +145,39 @@ test("토스 이체 이름과 현금 입출금, 자동이체를 구분하고 이
     ["주택청약", undefined, "이체", true, "자동이체 · 주택청약", "autopay"],
     ["한국전력", undefined, "기타", true, "자동이체 · 한국전력", "bill"],
     ["이체", "김지현", "이체", true, "자동이체 · 김지현", undefined],
+  ]);
+});
+
+test("분리된 시각과 다른 은행의 입출금 열을 인식한다", () => {
+  const parsed = parseWoori("거래일자,거래시간,거래내용,출금액,입금액\n2026/12/18,14:30,점심,8000,0");
+  assert.equal(parsed.rows[0].txn.amount, -8000);
+  assert.equal(parsed.rows[0].txn.time, "14:30");
+});
+
+test("단일 금액은 방향이 분명할 때만 가져온다", () => {
+  const parsed = parseWoori([
+    "거래일시,구분,내용,거래금액(원)",
+    '2026-12-18,출금,커피,"-4,500"',
+    "2026-12-18,입금,환불,4500",
+    "2026-12-18,,식비,-9000",
+    "2026-12-18,,미확인,1000",
+    "2026-12-18,입금,모순,-500",
+    "2026-12-18,출금,모순,+500",
+  ].join("\n"));
+  assert.deepEqual(parsed.rows.map((r) => r.txn.amount), [-4500, 4500, -9000]);
+  assert.equal(parsed.errors.length, 3);
+});
+
+test("적요 없이 받는분/보낸분 한 열만 있으면 사람 이름을 상대방으로 본다", () => {
+  const { rows } = parseWoori([
+    "거래일시,구분,받는분/보낸분,거래금액",
+    "2026-12-18,출금,김지현,-550000",
+    "2026-12-18,입금,박서준,30000",
+    "2026-12-18,출금,스타벅스,-4500",
+  ].join("\n"));
+  assert.deepEqual(rows.map(({ txn, transfer }) => [txn.label, txn.counterparty, transfer]), [
+    ["이체", "김지현", true],
+    ["이체", "박서준", true],
+    ["스타벅스", undefined, false],
   ]);
 });

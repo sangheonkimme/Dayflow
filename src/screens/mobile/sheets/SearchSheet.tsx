@@ -1,13 +1,11 @@
 "use client";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/Icon";
-import { matches, searchGroup } from "@/data/recordSearch";
+import { searchGroup } from "@/data/recordSearch";
 import { Amount, Button, EmptyState, Field } from "@/components/ui";
-import { useChecklist } from "@/data/checklist";
 import { useRecordSearch } from "@/hooks/useRecordSearch";
 import { memoPlainText } from "@/data/memos";
-import { useStickyNotes } from "@/data/sticky-notes";
-import { formatBillingRule, useSubscriptions } from "@/data/subscriptions";
+import { formatBillingRule } from "@/data/subscriptions";
 import { inferIcon } from "@/data/transactions";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
 import type {
@@ -83,15 +81,7 @@ export function SearchSheet({ open, onClose, onPick }: SearchSheetProps) {
     return () => window.clearTimeout(t);
   }, [open]);
 
-  const { txnHits, eventHits, memoHits } = useRecordSearch(query, "newest");
-  const { all: subs } = useSubscriptions();
-  const { data: stickies } = useStickyNotes();
-  const { data: todos } = useChecklist();
-
-  const subHits = useMemo(() => query ? subs.filter((s) => matches(query, s.name, s.cat, s.price)) : [], [query, subs]);
-  const stickyHits = useMemo(() => query ? stickies.filter((n) => matches(query, n.title, n.text)) : [], [query, stickies]);
-  const todoHits = useMemo(() => query ? todos.filter((t) => matches(query, t.text)) : [], [query, todos]);
-
+  const { txnHits, eventHits, memoHits, subHits, stickyHits, todoHits } = useRecordSearch(query, "newest");
   const groups = useMemo<Group[]>(() => {
     if (!query) return [];
     const group = <T,>(label: string, items: T[], toHit: (it: T) => Hit): Group => ({

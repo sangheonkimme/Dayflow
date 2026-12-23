@@ -121,16 +121,19 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  /* 최대 3열. 한 장을 놓기에도 좁아지면 보드 너비에 맞춘다. */
-  grid-template-columns: repeat(
-    auto-fill,
-    minmax(min(100%, max(200px, calc((100% - 2 * var(--space-3)) / 3))), 1fr)
-  );
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  container-type: inline-size;
   gap: var(--space-4) var(--space-3);
 }
 
 .sticky {
+  box-sizing: border-box;
+  flex: none;
+  width: min(480px, (100% - 2 * var(--space-3)) / 3);
+  min-height: 140px;
+  max-width: 100%;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -140,6 +143,23 @@
   border-radius: var(--radius-sm) var(--radius-sm) var(--radius-lg) var(--radius-sm);
   box-shadow: var(--shadow-paper);
   color: var(--on-highlight);
+}
+@container (width < 624px) {
+  .sticky { width: calc((100% - var(--space-3)) / 2); }
+}
+@container (width < 412px) {
+  .sticky { width: 100%; }
+}
+.sticky[data-sized] .stickyText {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+}
+.sticky[data-sized] .stickyFoot { flex-wrap: nowrap; }
+.sticky[data-sized] .stickyFoot > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .sticky.yellow {
   background: var(--highlight);
@@ -262,6 +282,7 @@
 }
 
 .stickyFoot {
+  padding-right: 20px;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;

@@ -85,3 +85,11 @@ export function daysUntilBilling(sub: BillingFields, today: Date): number | null
   const utcDay = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
   return (utcDay(next) - utcDay(today)) / 86_400_000;
 }
+
+export function billingReminders(subs: readonly Subscription[], today: Date) {
+  return subs.flatMap((sub) => {
+    if (sub.status !== "active") return [];
+    const days = daysUntilBilling(sub, today);
+    return days !== null && days >= 0 && days <= 3 ? [{ sub, days }] : [];
+  }).sort((a, b) => a.days - b.days);
+}

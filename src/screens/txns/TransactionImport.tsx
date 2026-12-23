@@ -26,8 +26,8 @@ export function TransactionImport({ onClose, onImported }: Props) {
   const [confirmLeave, setConfirmLeave] = useState<Leave | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  const title = saved ? "가져오기 결과" : review ? "거래 미리보기" : "우리은행 거래 가져오기";
-  const subtitle = review ? `거래 ${review.rows.length}건을 읽었어요.` : "은행에서 복사한 표나 내려받은 파일을 사용하세요.";
+  const title = saved ? "가져오기 결과" : review ? "거래 미리보기" : "은행 거래 가져오기";
+  const subtitle = review ? `거래 ${review.rows.length}건을 읽었어요.` : "출금·입금 두 열 또는 부호가 있는 거래금액 한 열을 지원해요.";
 
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -112,7 +112,7 @@ export function TransactionImport({ onClose, onImported }: Props) {
               ref={fileInput}
               type="file"
               hidden
-              aria-label="우리은행 거래 파일"
+              aria-label="은행 거래 파일"
               accept=".txt,.csv,.tsv"
               onChange={(e) => { read(e.target.files); e.target.value = ""; }}
             />

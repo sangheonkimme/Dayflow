@@ -1,3 +1,4 @@
+import { quickTxnDate } from "./quick-txn-date";
 import { toLocalYmd } from "@/lib/date";
 import type { Txn, TxnDraft, TxnType } from "@/types";
 
@@ -54,12 +55,6 @@ const CAT_HINTS: Record<TxnType, Array<{ test: RegExp; cat: string }>> = {
   ],
 };
 
-const DAY_WORDS: Array<{ test: RegExp; back: number; label: string }> = [
-  { test: /그저께|그제/, back: 2, label: "그제" },
-  { test: /어제/, back: 1, label: "어제" },
-  { test: /오늘/, back: 0, label: "오늘" },
-];
-
 /** DB numeric(14,2)에 저장할 수 있는 원 단위 금액. */
 export function txnAmountError(amount: number): string {
   if (amount <= 0) return "금액을 적어 주세요.";
@@ -77,7 +72,7 @@ export interface QuickParse {
   fallbackLabel: boolean;
   /** YYYY-MM-DD */
   date: string;
-  /** "오늘" / "어제" / "그제" */
+  dateError?: string;
   dayLabel: string;
 }
 
@@ -112,12 +107,11 @@ export function parseQuickTxn(
   input: string,
   type: TxnType,
   now: Date = new Date(),
+  lookup?: (type: TxnType, label: string) => string | undefined,
 ): QuickParse {
-  const parsed = parseAmount(input.replace(/(\d),(?=\d)/g, "$1"));
+  const { rest: withoutDate, ...day } = quickTxnDate(input, now);
+  const parsed = parseAmount(withoutDate.replace(/(\d),(?=\d)/g, "$1"));
   let rest = parsed.rest;
-  const day = DAY_WORDS.find((d) => d.test.test(rest));
-  if (day) rest = rest.replace(day.test, " ");
-  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (day?.back ?? 0));
 
   // 분류 이름을 그대로 적었으면 그 분류, 아니면 낱말로 짐작한다.
   const cats = catsFor(type);
@@ -139,11 +133,10 @@ export function parseQuickTxn(
   const label = rest.replace(/\s+/g, " ").trim();
   return {
     amount: parsed.amount,
-    cat: finalCat,
+    cat: named || (label && lookup?.(type, label)) || finalCat,
     label: label || finalCat,
     fallbackLabel: !label,
-    date: toLocalYmd(date),
-    dayLabel: day?.label ?? "오늘",
+    ...day,
   };
 }
 
@@ -177,19 +170,21 @@ export function frequentRecords(
   limit = 4,
   now: Date = new Date(),
 ): FrequentRecord[] {
-  const since = toLocalYmd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 90));
+  const today = toLocalYmd(now);
+  const since = toLocalYmd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 89));
   const map = new Map<string, { rec: FrequentRecord; count: number; last: string }>();
   for (const t of txns) {
-    if (t.type !== type || t.date < since || !t.label) continue;
+    if (t.type !== type || t.date < since || t.date > today || !t.label) continue;
     const key = `${t.label}\u0000${t.cat ?? ""}`;
+    const timestamp = t.date + (t.time ?? "");
     const hit = map.get(key);
     const amount = Math.abs(t.amount);
     if (!hit) {
-      map.set(key, { rec: { label: t.label, cat: t.cat, amount }, count: 1, last: t.date });
+      map.set(key, { rec: { label: t.label, cat: t.cat, amount }, count: 1, last: timestamp });
     } else {
       hit.count += 1;
-      if (t.date > hit.last) {
-        hit.last = t.date;
+      if (timestamp > hit.last) {
+        hit.last = timestamp;
         hit.rec.amount = amount;
       }
     }

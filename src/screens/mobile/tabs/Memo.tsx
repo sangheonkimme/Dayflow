@@ -1,3 +1,4 @@
+import { ResizableSticky } from "@/components/ResizableSticky";
 import { useMemo, useState } from "react";
 import {
   FOLDERS,
@@ -6,7 +7,7 @@ import {
   useMemoFacets,
   useMemos,
 } from "@/data/memos";
-import { MAX_STICKIES, useStickyNotes, stickyDateLabel } from "@/data/sticky-notes";
+import { useStickyNotes, stickyDateLabel } from "@/data/sticky-notes";
 import { Icon } from "@/components/Icon";
 import { Button, Chip } from "@/components/ui";
 import { MobileListState } from "@/screens/mobile/shared/MobileScreenState";
@@ -29,7 +30,7 @@ export const MobileMemo = ({ onOpenMemo, onNewMemo, onOpenSticky }: MobileMemoPr
   const [folder, setFolder] = useState("all");
   const { data: memos, status } = useMemos(folder);
   const facets = useMemoFacets();
-  const { data: stickies } = useStickyNotes();
+  const { data: stickies, quota } = useStickyNotes();
 
   // 고정한 메모가 먼저, 나머지는 원래 순서 유지.
   const sorted = useMemo(
@@ -51,11 +52,12 @@ export const MobileMemo = ({ onOpenMemo, onNewMemo, onOpenSticky }: MobileMemoPr
     <div className={styles.wrap}>
       <section aria-labelledby="m-sticky-h">
         <h2 id="m-sticky-h" className={styles.sectionTitle}>
-          스티커 <span className={styles.count}>{stickies.length} / {MAX_STICKIES}</span>
+          스티커 <span className={styles.count}>{stickies.length} / {quota.limit}</span>
         </h2>
+        {stickies.length > quota.limit && <p role="status">{quota.message}</p>}
         <ul className={styles.stickyRail}>
           {stickies.map((n) => (
-            <li key={n.id}>
+            <ResizableSticky key={n.id} note={n} mobile>
               <button
                 type="button"
                 className={`${styles.sticky} ${styles[n.color] ?? styles.yellow}`}
@@ -65,9 +67,9 @@ export const MobileMemo = ({ onOpenMemo, onNewMemo, onOpenSticky }: MobileMemoPr
                 <span className={styles.stickyBody}>{n.text}</span>
                 <span className={styles.stickyFoot}>{stickyDateLabel(n)}</span>
               </button>
-            </li>
+            </ResizableSticky>
           ))}
-          {stickies.length < MAX_STICKIES && (
+          {quota.canAdd && (
             <li>
               <button
                 type="button"

@@ -1,3 +1,4 @@
+import { categoryHistory } from "./category-history";
 import type { Txn } from "@/types";
 import { catsFor } from "./txn-parse";
 import { parseWoori, statementCategory, type TransferType } from "./woori-import";
@@ -95,6 +96,8 @@ export function reviewStatement(text: string, existing: readonly Txn[]) {
   }
   const parsed = parseWoori(text);
   const purposes = previousPurposes(existing);
+  // 같은 거래명으로 저장한 분류가 한 가지면 그 분류를 쓴다. 이체 상대방 기준 용도가 있으면 그쪽이 우선이다.
+  const lookup = categoryHistory(existing);
   // 저장된 거래 하나는 한 행과만 짝짓는다. 같은 거래가 파일에 두 번 있으면 두 번째는 앞선 행을 가리킨다.
   const saved = new Map<string, ImportMatch[]>();
   for (const { date, time, label, amount } of existing) {
@@ -119,7 +122,13 @@ export function reviewStatement(text: string, existing: readonly Txn[]) {
       ...(transferType ? { transferType } : {}),
       ...(duplicateOf ? { duplicateOf } : {}),
       ...(purpose && !same ? { previous: { label: purpose.label, cat: purpose.cat } } : {}),
-      txn: { ...txn, ...(same ? { label: purpose.label, cat: purpose.cat } : {}), id: crypto.randomUUID() },
+      txn: {
+        ...txn,
+        // 상대방만 있는 이체는 거래명이 '이체'라 거래명 이력으로 분류를 고르지 않는다.
+        cat: same ? purpose.cat : (!sourceLabel && lookup(txn.type, txn.label)) || txn.cat,
+        ...(same ? { label: purpose.label } : {}),
+        id: crypto.randomUUID(),
+      },
     };
   });
   return { rows, errors: parsed.errors };

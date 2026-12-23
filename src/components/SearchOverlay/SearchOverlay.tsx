@@ -23,13 +23,14 @@ import styles from "./SearchOverlay.module.css";
 // SEARCH OVERLAY — 글로벌 ⌘K 검색
 // ============================================================
 
-export type SearchEntryType = "page" | "txn" | "event" | "memo";
+export type SearchEntryType = "page" | "txn" | "event" | "memo" | "sub" | "sticky" | "todo";
 
 export type SearchEntry = {
   label: string;
   sub: string;
   icon: string;
 } & (
+  | { type: "sub" | "sticky" | "todo"; id: "subs" | "home"; anchor: string }
   | { type: "page"; id: NavKey }
   | { type: "txn"; id: "txns"; txn: Txn }
   | { type: "event"; id: "calendar"; event: CalendarEvent }
@@ -68,12 +69,15 @@ const PAGE_INDEX: SearchEntry[] = [
   { type: "page", id: "settings", label: "환경설정", sub: "테마 · 계정", icon: "settings" },
 ];
 
-const GROUP_ORDER: SearchEntryType[] = ["page", "txn", "event", "memo"];
+const GROUP_ORDER: SearchEntryType[] = ["page", "txn", "event", "memo", "sub", "sticky", "todo"];
 const GROUP_LABELS: Record<SearchEntryType, string> = {
   page: "페이지",
   txn: "거래",
   event: "일정",
   memo: "메모",
+  sub: "구독",
+  sticky: "스티커",
+  todo: "할 일",
 };
 
 export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps) {
@@ -84,7 +88,7 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
 
   const [limits, setLimits] = useState<Partial<Record<SearchEntryType, number>>>({});
   const ql = q.trim().toLowerCase();
-  const { txnHits, eventHits, memoHits } = useRecordSearch(ql);
+  const { txnHits, eventHits, memoHits, subHits, stickyHits, todoHits } = useRecordSearch(ql);
 
   const { groups, flatResults, total } = useMemo(() => {
     const groups = new Map<SearchEntryType, { hits: SearchEntry[]; total: number; start: number }>();
@@ -112,13 +116,25 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
         label: event.title || "(제목 없음)",
         sub: eventSummary(event),
       }));
+      add("sub", subHits, (sub) => ({
+        type: "sub", id: "subs", anchor: "sub-" + sub.id, icon: "repeat",
+        label: sub.name, sub: sub.cat + " · " + sub.price.toLocaleString("ko-KR") + "원",
+      }));
+      add("sticky", stickyHits, (note) => ({
+        type: "sticky", id: "home", anchor: "sticky-" + note.id, icon: "pin",
+        label: note.title || note.text.slice(0, 60), sub: note.title ? note.text.slice(0, 60) : "내 보드",
+      }));
+      add("todo", todoHits, (task) => ({
+        type: "todo", id: "home", anchor: "todo-" + task.id, icon: "check",
+        label: task.text, sub: task.done ? "완료" : "오늘 할 일",
+      }));
       add("memo", memoHits, (memo) => ({
         type: "memo", id: "memo", memoId: String(memo.id), icon: "note",
         label: memo.title || "(제목 없음)", sub: memoExcerpt(memo, 60),
       }));
     }
     return { groups, flatResults, total };
-  }, [limits, ql, txnHits, eventHits, memoHits]);
+  }, [limits, ql, txnHits, eventHits, memoHits, subHits, stickyHits, todoHits]);
 
   // cursor 가 결과 범위 밖이면 클램프.
   useEffect(() => {
@@ -171,7 +187,7 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
         <div className={styles.searchInputWrap}>
           <Icon name="search" size={18} />
           <input
-            placeholder="페이지, 거래, 일정, 메모 검색..."
+            placeholder="페이지, 거래, 일정, 메모, 구독, 스티커, 할 일 검색..."
             value={q}
             onChange={(e) => { setQ(e.target.value); setLimits({}); setCursor(0); }}
             onKeyDown={handleInputKeyDown}

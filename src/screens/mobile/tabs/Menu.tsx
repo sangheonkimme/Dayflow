@@ -24,6 +24,7 @@ export interface MobileMenuProps {
 /** 프로필 버튼으로 여는 메뉴 — 구독·알림·프로필·테마·도구. */
 export const MobileMenu = ({ onNavigate, onProfile }: MobileMenuProps) => {
   const { user } = useAuth();
+  const [prefs, setTweak] = usePreferences();
   const { isPro, isLoading: planLoading, isError: planError } = useUserPlan();
   const mode = useDataModeStore((s) => s.mode);
   const { all: subs } = useSubscriptions();
@@ -73,11 +74,13 @@ export const MobileMenu = ({ onNavigate, onProfile }: MobileMenuProps) => {
               </button>
             </li>
           ))}
-          {/* 알림 발송 기능이 아직 없다 — PC 설정 > 알림과 같은 "준비 중" 안내만 둔다. */}
           <li className={`${styles.row} ${styles.rowStatic}`}>
-            <RowBody icon="bell" title="알림" sub="결제일 · 일정 알림은 준비 중이에요" />
+            <RowBody icon="bell" title="구독 결제 알림" sub="결제 3일 전부터 당일까지 홈에 표시" />
+            <input type="checkbox" role="switch" aria-label="정기 구독 결제 알림"
+              checked={!!prefs.billingReminders}
+              onChange={(e) => setTweak("billingReminders", e.target.checked)} />
           </li>
-            <PaydayRow />
+          <PaydayRow />
         </ul>
       </section>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { MonthlyReport } from "./MonthlyReport";
 import { memo, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import {
@@ -18,7 +19,7 @@ import type { Txn, TxnDraft } from "@/types";
 import { buildTransactionsCsv, triggerDownload } from "@/lib/exportData";
 import { MonthNavigation } from "@/screens/calendar/MonthNavigation";
 import { createTransactionIndex, monthKeyOf, monthLabel, shiftMonth } from "./summary";
-import { TransactionImport } from "./TransactionImport";
+import { TransactionImport } from "./LazyTransactionImport";
 import { TxnDetail } from "./TxnDetail";
 import { TxnsAnalysis } from "./TxnsAnalysis";
 import styles from "./TxnsPage.module.css";
@@ -466,7 +467,10 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
           </div>
         </>
       ) : (
-        <TxnsAnalysis index={index} month={month} />
+        <>
+          <MonthlyReport rows={all} month={month} />
+          <TxnsAnalysis index={index} month={month} />
+        </>
       )}
       {importOpen && (
         <TransactionImport onClose={() => setImportOpen(false)} onImported={showImportedMonth} />

@@ -233,7 +233,7 @@ function SubsPage() {
               {sorted.map(({ sub, due }) => {
                 const paused = sub.status !== "active";
                 return (
-                  <li key={sub.id}>
+                  <li id={`sub-${sub.id}`} tabIndex={-1} key={sub.id}>
                     <button
                       type="button"
                       className={

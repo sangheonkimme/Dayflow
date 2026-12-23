@@ -1,4 +1,5 @@
 "use client";
+import { STICKY_LIMIT } from "@/data/plan/sticky-limit";
 import styles from "@/screens/settings/SettingsPage.module.css";
 import { useAuth } from "@/data/auth";
 import { PLAN_ACCESS_MESSAGE } from "@/data/plan/types";
@@ -16,12 +17,18 @@ export const AccountSection = () => {
 
       {access === "pro" ? (
         <div className={`${styles.planCard} ${styles.pro}`}>
-          <b className={styles.planName}>Pro 플랜</b>
+          <div>
+            <b className={styles.planName}>Pro 플랜</b>
+            <p className={styles.planDesc}>스티커 최대 {STICKY_LIMIT.pro}장</p>
+          </div>
           <span className="tag">이용 중</span>
         </div>
       ) : access === "free" ? (
         <div className={styles.planCard}>
-          <b className={styles.planName}>무료 플랜</b>
+          <div>
+            <b className={styles.planName}>무료 플랜</b>
+            <p className={styles.planDesc}>스티커 최대 {STICKY_LIMIT.free}장 · Pro는 {STICKY_LIMIT.pro}장</p>
+          </div>
           <Button
             variant="primary"
             onClick={() => checkout("year")}
