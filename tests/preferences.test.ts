@@ -207,13 +207,59 @@ test("재로그인은 같은 계정에서 이미 전송된 쓰기를 기다린�
   store.getState().setTweak("dark", false);
   t.mock.timers.tick(600);
   await tickPromises();
-  assert.deepEqual(requests, ["read a", "write a true", "read b"]);
+  assert.deepEqual(requests, ["read a", "read a", "write a true", "read b"]);
 
   finishFirst(true);
   await tickPromises();
-  assert.deepEqual(requests, ["read a", "write a true", "read b", "read a", "write a false"]);
+  assert.deepEqual(requests, ["read a", "read a", "write a true", "read b", "read a", "write a false"]);
   assert.deepEqual(store.getState().accounts.a.dirty, []);
   stopReopenedA();
+});
+
+test("열려 있던 다른 기기의 저장이 최근 설정과 스티커 크기를 지우지 않는다", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let server: PreferenceValues = {};
+  const remote = {
+    read: async () => structuredClone(server),
+    write: async (_userId: string, values: PreferenceValues) => {
+      server = structuredClone(values);
+      return true;
+    },
+  };
+  const pc = createPreferencesStore(memoryStorage);
+  const phone = createPreferencesStore(memoryStorage);
+  const stops = [startPreferencesSync("a", pc, remote), startPreferencesSync("a", phone, remote)];
+  const settle = async () => {
+    await tickPromises();
+    t.mock.timers.tick(600);
+    await tickPromises();
+  };
+  const resize = (store: typeof pc, id: string, size?: { width?: number; height: number }) => {
+    const sizes = { ...store.getState().tweaks.stickySizes };
+    if (size) sizes[id] = size;
+    else delete sizes[id];
+    store.getState().setTweak("stickySizes", sizes);
+  };
+
+  await settle();
+  pc.getState().setTweak("dark", true);
+  resize(pc, "desktop-1", { width: 300, height: 300 });
+  await settle();
+  resize(phone, "mobile-1", { height: 200 });
+  await settle();
+  assert.deepEqual(server, {
+    dark: true,
+    stickySizes: { "desktop-1": { width: 300, height: 300 }, "mobile-1": { height: 200 } },
+  });
+  assert.equal(phone.getState().tweaks.dark, true);
+
+  // 초기화한 크기는 지워진 채로 남고 다른 기기의 크기는 유지된다.
+  resize(pc, "desktop-1");
+  await settle();
+  assert.deepEqual(server.stickySizes, { "mobile-1": { height: 200 } });
+  assert.deepEqual(pc.getState().accounts.a.dirty, []);
+  assert.deepEqual(phone.getState().accounts.a.dirty, []);
+  stops.forEach((stop) => stop());
 });
 
 test("원격 저장소는 빈 설정과 조회 실패를 구분하고 갱신된 행을 확인한다", async () => {

@@ -34,8 +34,6 @@ import styles from "./Home.module.css";
 const DAY_MS = 86_400_000;
 const UPCOMING_DAYS = 14;
 const UPCOMING_MAX = 4;
-/** PC 홈 "오늘 할 일" 과 같은 한도 */
-const MAX_TASKS = 7;
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 const toKey = (d: Date) =>
@@ -153,10 +151,9 @@ export const MobileHome = ({
     }),
     [todos],
   );
-  const isFull = todos.length >= MAX_TASKS;
   const addTodo = async () => {
     const text = newTodo.trim();
-    if (!text || isFull || todoPending.current) return;
+    if (!text || todoPending.current) return;
     todoPending.current = true;
     setAddingTodo(true);
     try {
@@ -413,39 +410,33 @@ export const MobileHome = ({
               </button>
             </SwipeRow>
           ))}
-          {isFull ? (
-            <p className={styles.empty}>
-              최대 {MAX_TASKS}개예요. 끝낸 일은 밀어서 지워 주세요.
-            </p>
-          ) : (
-            <form
-              className={styles.todoAdd}
-              onSubmit={(e) => {
-                e.preventDefault();
-                void addTodo();
-              }}
+          <form
+            className={styles.todoAdd}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void addTodo();
+            }}
+          >
+            <label htmlFor="m-todo-new" className={styles.srOnly}>
+              새 할 일
+            </label>
+            <input
+              id="m-todo-new"
+              className={styles.todoInput}
+              value={newTodo}
+              onChange={(e) => setNewTodo(e.target.value)}
+              placeholder="할 일 추가하기"
+              enterKeyHint="done"
+            />
+            <IconButton
+              aria-label="할 일 추가"
+              type="submit"
+              variant="ghost"
+              disabled={addingTodo || !newTodo.trim()}
             >
-              <label htmlFor="m-todo-new" className={styles.srOnly}>
-                새 할 일
-              </label>
-              <input
-                id="m-todo-new"
-                className={styles.todoInput}
-                value={newTodo}
-                onChange={(e) => setNewTodo(e.target.value)}
-                placeholder="할 일 추가하기"
-                enterKeyHint="done"
-              />
-              <IconButton
-                aria-label="할 일 추가"
-                type="submit"
-                variant="ghost"
-                disabled={addingTodo || !newTodo.trim()}
-              >
-                <Icon name="plus" />
-              </IconButton>
-            </form>
-          )}
+              <Icon name="plus" />
+            </IconButton>
+          </form>
         </div>
       </Card>
 

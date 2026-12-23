@@ -95,3 +95,14 @@ test("모바일 빠른 기록에서 날짜를 검증하고 상세 입력에 넘�
   await quick.getByRole("button", { name: "자세히 입력" }).tap();
   await expect(page.getByRole("dialog", { name: "자세히 입력" }).locator('input[type="date"]')).toHaveValue("2026-03-02");
 });
+
+test("PC에서 할 일을 7개 넘게 적어도 모바일 홈에서 이어서 추가할 수 있다", async ({ page }) => {
+  await page.goto("/dashboard");
+  const todos = page.getByRole("region", { name: "오늘 할 일", exact: true });
+  const add = todos.getByRole("textbox", { name: "새 할 일" });
+  // 데모 데이터에는 이미 할 일이 7개 넘게 있다.
+  await add.fill("모바일에서 추가한 할 일");
+  await todos.getByRole("button", { name: "할 일 추가", exact: true }).tap();
+  await expect(todos.getByText("모바일에서 추가한 할 일", { exact: true })).toBeVisible();
+  await expect(add).toHaveValue("");
+});

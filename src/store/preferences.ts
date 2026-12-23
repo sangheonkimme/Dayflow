@@ -24,6 +24,49 @@ function devicePreferences(values: PreferenceValues): PreferenceValues {
   );
 }
 
+// 스티커 크기는 한 객체에 모여 있지만 스티커마다 따로 바뀐다. 통째로 합치면
+// 다른 기기에서 바꾼 크기가 사라지므로 "stickySizes.<항목>" 단위로 변경을 기록한다.
+const SIZES_KEY = "stickySizes";
+const SIZES_PREFIX = `${SIZES_KEY}.`;
+
+function stickySizes(values: PreferenceValues): PreferenceValues {
+  const sizes = values[SIZES_KEY];
+  return sizes && typeof sizes === "object" ? (sizes as PreferenceValues) : {};
+}
+
+function changedNames(name: string, before: PreferenceValues, after: PreferenceValues): string[] {
+  if (name !== SIZES_KEY) return [name];
+  const prev = stickySizes(before);
+  const next = stickySizes(after);
+  return Object.keys({ ...prev, ...next })
+    .filter((id) => !Object.is(prev[id], next[id]))
+    .map((id) => SIZES_PREFIX + id);
+}
+
+function readChange(values: PreferenceValues, name: string): unknown {
+  return name.startsWith(SIZES_PREFIX)
+    ? stickySizes(values)[name.slice(SIZES_PREFIX.length)]
+    : values[name];
+}
+
+/** 서버 값 위에 이 기기에서 바꾼 항목만 덮어쓴다. */
+function mergeChanges(remote: PreferenceValues, local: AccountPreferences): PreferenceValues {
+  const merged = accountPreferences(remote);
+  for (const name of local.dirty) {
+    const value = readChange(local.values, name);
+    if (!name.startsWith(SIZES_PREFIX)) {
+      merged[name] = value;
+      continue;
+    }
+    const sizes = { ...stickySizes(merged) };
+    const id = name.slice(SIZES_PREFIX.length);
+    if (value === undefined) delete sizes[id];
+    else sizes[id] = value;
+    merged[SIZES_KEY] = sizes;
+  }
+  return merged;
+}
+
 interface AccountPreferences {
   values: PreferenceValues;
   dirty: string[];
@@ -76,17 +119,17 @@ export function createPreferencesStore(getStorage: () => StateStorage = () => lo
           }
 
           const current = state.accounts[state.userId] ?? EMPTY_ACCOUNT;
+          const values = { ...current.values, [key]: value };
           const account = {
-            values: { ...current.values, [key]: value },
-            dirty: [...new Set([...current.dirty, name])],
+            values,
+            dirty: [...new Set([...current.dirty, ...changedNames(name, current.values, values)])],
           };
           return { tweaks, accounts: { ...state.accounts, [state.userId]: account } };
         }),
         applyRemote: (userId, remote) => set((state) => {
           if (state.userId !== userId) return state;
           const local = state.accounts[userId] ?? EMPTY_ACCOUNT;
-          const pending = Object.fromEntries(local.dirty.map((key) => [key, local.values[key]]));
-          const account = { values: { ...accountPreferences(remote), ...pending }, dirty: local.dirty };
+          const account = { values: mergeChanges(remote, local), dirty: local.dirty };
           const accounts = { ...state.accounts, [userId]: account };
           return { accounts, tweaks: visibleTweaks({ ...state, accounts }, userId) };
         }),
@@ -94,7 +137,7 @@ export function createPreferencesStore(getStorage: () => StateStorage = () => lo
           const current = state.accounts[userId];
           if (!current) return state;
           const dirty = current.dirty.filter(
-            (key) => !sent.dirty.includes(key) || !Object.is(current.values[key], sent.values[key]),
+            (key) => !sent.dirty.includes(key) || !Object.is(readChange(current.values, key), readChange(sent.values, key)),
           );
           if (dirty.length === current.dirty.length) return state;
           return { accounts: { ...state.accounts, [userId]: { ...current, dirty } } };
