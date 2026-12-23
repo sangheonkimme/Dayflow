@@ -1,3 +1,4 @@
+import { useCategoryRules } from "./useCategoryRules";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { getDataSource, isCurrentRepository } from "@/data/source";
 import { appendImportedTransactions } from "@/data/source/transaction-import";
@@ -92,7 +93,8 @@ function useRules(live: boolean) {
   const refresh = useRef(run);
   useEffect(() => { refresh.current = run; }, [run]);
   useEffect(() => { void refresh.current(); }, [today, repo, pro]);
-  return { rules, busy, error, run, pro, today };
+  const categories = useCategoryRules(live, pro);
+  return { rules, busy, error, run, pro, today, categories };
 }
 
 export function LedgerProvider({ children, live }: { children: ReactNode; live: boolean }) {

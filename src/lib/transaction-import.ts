@@ -1,3 +1,4 @@
+import { categoryKey } from "./ledger-automation";
 import { categoryHistory } from "./category-history";
 import type { Txn } from "@/types";
 import { catsFor } from "./txn-parse";
@@ -51,6 +52,8 @@ export interface ImportRow {
   /** 같은 상대의 이전 용도. 금액이 달라 채우지 않고 안내만 한다. */
   previous?: Pick<Txn, "label" | "cat">;
   categoryPicked?: boolean;
+  ruleApplied?: boolean;
+  originalMerchant?: string;
 }
 
 // 거래처를 편집한 뒤에도 재가져오기를 감지한다. 같은 분에 같은 금액의
@@ -79,7 +82,7 @@ function previousPurposes(existing: readonly Txn[]) {
 }
 
 export function editImportLabel(row: ImportRow, label: string): ImportRow {
-  const cat = row.categoryPicked ? row.txn.cat : statementCategory(label, row.txn.type);
+  const cat = row.categoryPicked || row.ruleApplied ? row.txn.cat : statementCategory(label, row.txn.type);
   return { ...row, suggested: false, txn: { ...row.txn, label, cat } };
 }
 
@@ -87,10 +90,11 @@ export function editImportLabel(row: ImportRow, label: string): ImportRow {
 export function applyPrevious(row: ImportRow): ImportRow {
   if (!row.previous) return row;
   const { previous, ...rest } = row;
-  return { ...rest, selected: true, txn: { ...row.txn, ...previous } };
+  const cat = row.categoryPicked || row.ruleApplied ? row.txn.cat : previous.cat;
+  return { ...rest, selected: true, txn: { ...row.txn, label: previous.label, cat } };
 }
 
-export function reviewStatement(text: string, existing: readonly Txn[]) {
+export function reviewStatement(text: string, existing: readonly Txn[], rules?: ReadonlyMap<string, string>) {
   if (text.length > MAX_BYTES || new TextEncoder().encode(text).length > MAX_BYTES) {
     throw new Error("내역을 1MB 이하로 나눠 주세요.");
   }
@@ -113,10 +117,14 @@ export function reviewStatement(text: string, existing: readonly Txn[]) {
       ? purposes.get(txn.type + ":" + txn.counterparty) : null;
     // 같은 사람에게 같은 금액을 보낸 거래(월세 등)만 용도를 채우고 기본으로 포함한다.
     // 요금 자동이체도 지출이라 기본으로 포함하고, 카드대금·저축 자동이체는 제외한다.
+    const merchant = txn.counterparty || (!transfer || transferType === "bill" ? txn.label : undefined);
+    const category = rules?.get(categoryKey(txn.type, merchant));
     const same = !!purpose && purpose.amounts.has(txn.amount);
     return {
       line, duplicate: !!duplicateOf, transfer, selected: !duplicateOf && (!transfer || same || transferType === "bill"),
       suggested: same,
+      ...(merchant && !txn.counterparty ? { originalMerchant: merchant } : {}),
+      ...(category ? { ruleApplied: true } : {}),
       ...(sourceLabel ? { sourceLabel } : {}),
       ...(source ? { source } : {}),
       ...(transferType ? { transferType } : {}),
@@ -125,7 +133,7 @@ export function reviewStatement(text: string, existing: readonly Txn[]) {
       txn: {
         ...txn,
         // 상대방만 있는 이체는 거래명이 '이체'라 거래명 이력으로 분류를 고르지 않는다.
-        cat: same ? purpose.cat : (!sourceLabel && lookup(txn.type, txn.label)) || txn.cat,
+        cat: category ?? (same ? purpose.cat : (!sourceLabel && lookup(txn.type, txn.label)) || txn.cat),
         ...(same ? { label: purpose.label } : {}),
         id: crypto.randomUUID(),
       },

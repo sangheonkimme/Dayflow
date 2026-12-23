@@ -376,3 +376,5 @@ button.monthButton { cursor: pointer; }
   .cat { min-height: 24px; }
   .dayLabel { padding: var(--space-1) var(--space-3); }
 }
+.remember { padding: var(--space-1) var(--space-3) var(--space-2); color: var(--ink-2); overflow-wrap: anywhere; font-size: var(--text-xs); }
+.remember button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; height: auto; }

@@ -1,9 +1,11 @@
+import { useLedgerRules } from "@/data/LedgerProvider";
 import { useCallback, useRef, useState } from "react";
 import { getDataSource, isCurrentRepository } from "@/data/source";
 import { importSummary, readStatement, reviewStatement, type ImportRow } from "@/lib/transaction-import";
 import type { Txn } from "@/types";
 
 export function useTransactionImport() {
+  const { categories } = useLedgerRules();
   const [repo] = useState(() => getDataSource().transactions);
   const [text, setText] = useState("");
   const [review, setReview] = useState<ReturnType<typeof reviewStatement>>();
@@ -35,7 +37,7 @@ export function useTransactionImport() {
       const input = file ? await readStatement(file) : text;
       if (!isCurrentRepository(repo)) return;
       setText(input);
-      setReview(reviewStatement(input, repo.store.getSnapshot()));
+      setReview(reviewStatement(input, repo.store.getSnapshot(), categories.active));
       setDirty(false);
     });
   }
@@ -66,7 +68,8 @@ export function useTransactionImport() {
   }
 
   return {
-    text, setText, review, saved, busy, dirty, error, setError, summary, analyze, save, undo, changeRows,
+    text, setText, review, saved, busy: busy || categories.busy, dirty,
+    error: error || (review ? categories.error : ""), setError, summary, analyze, save, undo, changeRows,
     back: () => { setError(""); setReview(undefined); setDirty(false); },
   };
 }

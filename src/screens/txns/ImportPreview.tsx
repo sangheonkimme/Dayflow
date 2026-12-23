@@ -1,3 +1,5 @@
+import { useLedgerRules } from "@/data/LedgerProvider";
+import { categoryKey, partyName } from "@/lib/ledger-automation";
 import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "@/components/Icon";
@@ -76,12 +78,30 @@ function dayLabel(date: string, year: number) {
   return `${y === year ? "" : `${y}.`}${md} ${DOW[new Date(y, m - 1, d).getDay()]}`;
 }
 
+function RememberCategory({ row, busy }: { row: ImportRow; busy: boolean }) {
+  const { categories } = useLedgerRules();
+  const { txn } = row;
+  const party = partyName(txn.counterparty || row.originalMerchant);
+  const category = txn.cat;
+  if (!party || !category || !row.selected || (!row.categoryPicked && !row.ruleApplied)) return null;
+  const saved = categories.active.get(categoryKey(txn.type, party));
+  if (row.ruleApplied && saved !== category) return null;
+  return (
+    <div className={styles.remember}>
+      {saved === txn.cat ? <span>자동 분류 · {party} → {saved}</span> :
+        <Button size="sm" disabled={busy} onClick={() => void categories.change({
+          kind: txn.type, party, category,
+        })}>{party} · 다음부터 {txn.cat}로 분류</Button>}
+    </div>
+  );
+}
+
 function CategorySelect({ row, update, busy, id }: { row: ImportRow; update: Update; busy: boolean; id?: string }) {
   const { line, txn } = row;
   return (
     <select id={id} aria-label={`${line}행 분류`} value={txn.cat} disabled={busy}
       onChange={(e) => update(line, (r) => ({
-        ...r, categoryPicked: true, suggested: false, txn: { ...r.txn, cat: e.target.value },
+        ...r, categoryPicked: true, ruleApplied: false, suggested: false, txn: { ...r.txn, cat: e.target.value },
       }))}>
       {catsFor(txn.type).map((cat) => <option key={cat}>{cat}</option>)}
     </select>
@@ -100,6 +120,7 @@ function LabelInput({ row, update, busy, name, id }: { row: ImportRow; update: U
 
 function reviewNote(row: ImportRow): string | undefined {
   const { txn } = row;
+  if (row.suggested && row.ruleApplied) return "지난 용도에 저장한 자동 분류를 적용했어요.";
   if (row.suggested) return `지난번과 같은 상대·금액이라 지난 용도(${txn.label} · ${txn.cat})를 채웠어요.`;
   if (row.previous) return `지난번 용도(${row.previous.label} · ${row.previous.cat})와 금액이 달라 채우지 않았어요.`;
   if (row.transferType === "bill") return "요금 자동이체로 보고 포함했어요. 분류를 확인해 주세요.";
@@ -167,8 +188,8 @@ const ReviewRow = memo(function ReviewRow({ row, busy, update, year }: { row: Im
                 disabled={busy} placeholder={partyLabel}
                 // 이전 용도는 상대방 이름으로 찾은 것이라 상대가 바뀌면 함께 지운다.
                 onChange={(e) => update(line, (r) => ({
-                  ...r, suggested: false, previous: undefined,
-                  txn: { ...r.txn, counterparty: e.target.value, ...(r.suggested ? { label: "이체", cat: "이체" } : {}) },
+                  ...r, suggested: false, previous: undefined, ruleApplied: false,
+                  txn: { ...r.txn, counterparty: e.target.value, ...(r.suggested ? { label: "이체" } : {}), ...((r.ruleApplied || r.suggested) ? { cat: "이체" } : {}) },
                 }))} />
             </div>
           )}
@@ -178,6 +199,7 @@ const ReviewRow = memo(function ReviewRow({ row, busy, update, year }: { row: Im
           </div>
         </div>
       )}
+      <RememberCategory row={row} busy={busy} />
     </li>
   );
 });
@@ -253,6 +275,7 @@ const RegularRow = memo(function RegularRow({ row, busy, update }: { row: Import
           <Amount value={txn.amount} type={txn.type} className={styles.amount} />
         </div>
       </div>
+      <RememberCategory row={row} busy={busy} />
     </li>
   );
 });
