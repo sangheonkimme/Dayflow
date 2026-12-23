@@ -94,7 +94,7 @@ function useRules(live: boolean) {
   useEffect(() => { refresh.current = run; }, [run]);
   useEffect(() => { void refresh.current(); }, [today, repo, pro]);
   const categories = useCategoryRules(live, pro);
-  return { rules, busy, error, run, pro, today, categories };
+  return { rules, busy, error, run, pro, today, categories, live };
 }
 
 export function LedgerProvider({ children, live }: { children: ReactNode; live: boolean }) {

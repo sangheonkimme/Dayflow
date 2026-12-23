@@ -29,3 +29,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.controls { text-align: right; }
+.editor { text-align: left; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); font-size: var(--text-sm); }
+.editor p { margin: var(--space-2) 0; color: var(--ink-2); }
+.widget { display: flex; gap: var(--space-2); align-items: center; padding: var(--space-1) 0; flex-wrap: wrap; }
+.widget label { display: flex; align-items: center; gap: var(--space-2); flex: 1; min-height: 44px; }
+.widget button { min-width: 44px; min-height: 44px; }
+.custom { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-5); align-items: start; }
+.slot { min-width: 0; }
+.slot:last-child:nth-child(odd) { grid-column: 1 / -1; }

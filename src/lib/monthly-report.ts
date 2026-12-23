@@ -9,7 +9,7 @@ export function monthlyReport(rows: readonly Txn[], month: string, today: Date) 
   const days = new Date(year, m, 0).getDate();
   const elapsed = month === current ? today.getDate() : days;
   const paidDays = new Set<string>();
-  const changes = new Map<string, number>();
+  const changes = new Map<string, { current: number; previous: number }>();
   let expense = 0, prior = 0, income = 0, subscriptions = 0;
   let hasPrior = false, hasRows = false;
   for (const row of rows) {
@@ -25,7 +25,9 @@ export function monthlyReport(rows: readonly Txn[], month: string, today: Date) 
     }
     const amount = Math.abs(row.amount);
     const cat = row.cat || "기타";
-    changes.set(cat, (changes.get(cat) ?? 0) + (isCurrent ? amount : -amount));
+    const totals = changes.get(cat) ?? { current: 0, previous: 0 };
+    totals[isCurrent ? "current" : "previous"] += amount;
+    changes.set(cat, totals);
     if (isCurrent) {
       expense += amount;
       paidDays.add(row.date);
@@ -33,13 +35,17 @@ export function monthlyReport(rows: readonly Txn[], month: string, today: Date) 
     } else prior += amount;
   }
   if (!hasRows) return null;
-  let increase: { cat: string; amount: number } | null = null;
-  if (hasPrior) {
-    for (const [cat, amount] of changes) {
-      if (amount > (increase?.amount ?? 0)) increase = { cat, amount };
-    }
-  }
+  const comparison = hasPrior ? Array.from(changes, ([cat, totals]) => ({
+    cat, ...totals, delta: totals.current - totals.previous,
+  })).sort((a, b) => b.delta - a.delta) : [];
+  const top = comparison[0];
+  const increase = top?.delta > 0 ? { cat: top.cat, amount: top.delta } : null;
+  // 비교 기준이 있는 선택 지출만 지난달 수준으로 되돌리는 가정이다.
+  const flexible = ["카페", "쇼핑", "여가", "외식"];
+  const potential = comparison.reduce((sum, row) =>
+    row.previous > 0 && flexible.includes(row.cat) ? sum + Math.max(0, row.delta) : sum, 0);
   return {
+    comparison, potential,
     expense, elapsed, noSpend: elapsed - paidDays.size, increase,
     delta: hasPrior ? expense - prior : null,
     subscriptionPct: expense ? Math.round(subscriptions / expense * 100) : 0,

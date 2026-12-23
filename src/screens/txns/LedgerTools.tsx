@@ -1,3 +1,4 @@
+import { SavingsPanel } from "./SavingsPanel";
 import { CategoryPanel, PaymentSuggestions } from "./LedgerAutomation";
 import { useMemo, useState } from "react";
 import { Button, Field, formatAmount } from "@/components/ui";
@@ -7,7 +8,7 @@ import { catsFor, txnAmountError } from "@/lib/txn-parse";
 import type { Txn, TxnType } from "@/types";
 import styles from "./LedgerTools.module.css";
 
-const panels = ["반복 거래", "분류별 예산", "자동 분류", "연간 분석"] as const;
+const panels = ["반복 거래", "분류별 예산", "자동 분류", "저축 목표", "연간 분석"] as const;
 type Panel = typeof panels[number];
 
 export function LedgerTools({ rows }: { rows: readonly Txn[] }) {
@@ -35,6 +36,7 @@ export function LedgerTools({ rows }: { rows: readonly Txn[] }) {
       {panel === "연간 분석" && (pro ? <Annual rows={rows} today={today} /> :
         <p className={styles.note}>Pro에서는 한 해의 월별 수입·지출과 연간 수지를 비교할 수 있어요.</p>)}
       {panel === "자동 분류" && <CategoryPanel />}
+      {panel === "저축 목표" && <SavingsPanel />}
       <PaymentSuggestions rows={rows} />
       {(panel === "분류별 예산" || panel === "반복 거래") && <RulePanel rows={rows} key={panel} budget={panel === "분류별 예산"}
         rules={panel === "분류별 예산" ? budgets : rules.filter((r) => r.kind !== "budget")} spent={spent} />}

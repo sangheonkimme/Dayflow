@@ -1,3 +1,4 @@
+import type { SavingsGoal, GoalInput } from "@/lib/savings";
 import type { CategoryRule } from "@/lib/ledger-automation";
 import type { LedgerRule, RuleInput } from "@/lib/ledger-rules";
 // ============================================================
@@ -18,6 +19,12 @@ export type Database = {
   };
   public: {
     Tables: {
+      savings_goals: {
+        Row: SavingsGoal & { user_id: string; created_at: string };
+        Insert: GoalInput;
+        Update: GoalInput;
+        Relationships: [];
+      };
       category_rules: {
         Row: CategoryRule & { user_id: string; created_at: string };
         Insert: Omit<CategoryRule, "id">;

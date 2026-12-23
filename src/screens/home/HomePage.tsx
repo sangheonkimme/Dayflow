@@ -1,5 +1,6 @@
 "use client";
 
+import { HomeWidgets } from "./HomeWidgets";
 import { BillingReminders } from "@/components/BillingReminders";
 import { useToday } from "@/hooks/useToday";
 import { useMemo } from "react";
@@ -68,28 +69,19 @@ export function HomePage({
 
       <div className={styles.page}>
         <BillingReminders />
-        <div className={`${styles.row} ${styles.rowStretch}`}>
-          <BudgetHero budget={budget} onAdd={onAddTxn} />
-          <Upcoming
+        <HomeWidgets cards={{
+          budget: <BudgetHero budget={budget} onAdd={onAddTxn} />,
+          upcoming: <Upcoming
             nextPayday={budget.paydayKnown ? budget.nextPayday : null}
             payAmount={budget.lastPayAmount}
             reserved={budget.reserved}
             onEditEvent={onEditEvent}
-          />
-        </div>
-
-        <div className={styles.row}>
-          <div className={styles.side}>
-            <DeskBoard />
-            <RecentTxns onEditTxn={onEditTxn} onAdd={onAddTxn} />
-          </div>
-          <div className={styles.side}>
-            <Checklist />
-            {tweaks.showCalendar && (
-              <MiniCalendar onOpen={onOpenCalendar} onEditEvent={onEditEvent} />
-            )}
-          </div>
-        </div>
+          />,
+          board: <DeskBoard />,
+          recent: <RecentTxns onEditTxn={onEditTxn} onAdd={onAddTxn} />,
+          tasks: <Checklist />,
+          calendar: tweaks.showCalendar && <MiniCalendar onOpen={onOpenCalendar} onEditEvent={onEditEvent} />,
+        }} />
       </div>
     </>
   );

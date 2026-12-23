@@ -14,6 +14,10 @@ test("연초에 같은 기간만 비교하고 미래 내역을 빼며 같은 날
     { ...row, date: "2025-12-03" }, { ...row, date: "2026-01-03" }];
   assert.deepEqual(monthlyReport(rows, "2026-01", now), {
     expense: 1000, elapsed: 2, noSpend: 1, increase: { cat: "식비", amount: 500 },
+    comparison: [
+      { cat: "식비", current: 500, previous: 0, delta: 500 },
+      { cat: "구독", current: 500, previous: 400, delta: 100 },
+    ], potential: 0,
     delta: 600, subscriptionPct: 50, projectedNet: -15500, partial: true,
   });
   assert.equal(monthlyReport(rows, "2026-02", now), null);

@@ -172,6 +172,8 @@ export interface NotificationPrefs {
 }
 
 export interface Tweaks {
+  desktopWidgets?: import("@/lib/home-widgets").HomeLayout;
+  mobileWidgets?: import("@/lib/home-widgets").HomeLayout;
   stickySizes?: Record<string, { width?: number; height: number }>;
   dark: boolean;
   accent: AccentColor;
