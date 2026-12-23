@@ -66,12 +66,6 @@ export function TxnDetail({
         <dd>{txn.cat || "—"}</dd>
         <dt>결제수단</dt>
         <dd>{txn.pay || "—"}</dd>
-        {!isIn && (
-          <>
-            <dt>고정/변동</dt>
-            <dd>{txn.pay === "자동이체" ? "고정 지출" : "변동 지출"}</dd>
-          </>
-        )}
       </dl>
 
       <Field label="메모" error={failedMemo != null ? "메모가 저장되지 않았어요. 다시 저장해 주세요." : ""}>
