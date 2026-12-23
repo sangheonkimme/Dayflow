@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { getDataSource, isCurrentRepository } from "@/data/source";
 import { importSummary, readStatement, reviewStatement, type ImportRow } from "@/lib/transaction-import";
 import type { Txn } from "@/types";
@@ -10,6 +10,8 @@ export function useTransactionImport() {
   const [saved, setSaved] = useState<Txn[]>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // 미리보기에서 선택이나 입력을 바꿨는지. 나가기 전에 확인을 받는 데 쓴다.
+  const [dirty, setDirty] = useState(false);
   const pending = useRef(false);
   const summary = importSummary(review?.rows ?? []);
 
@@ -34,12 +36,14 @@ export function useTransactionImport() {
       if (!isCurrentRepository(repo)) return;
       setText(input);
       setReview(reviewStatement(input, repo.store.getSnapshot()));
+      setDirty(false);
     });
   }
 
-  function changeRows(update: (row: ImportRow) => ImportRow) {
+  const changeRows = useCallback((update: (row: ImportRow) => ImportRow) => {
     setReview((prev) => prev && { ...prev, rows: prev.rows.map(update) });
-  }
+    setDirty(true);
+  }, []);
 
   function save() {
     if (summary.invalid || !summary.items.length || saved) return;
@@ -48,6 +52,7 @@ export function useTransactionImport() {
       if (!isCurrentRepository(repo)) return;
       setSaved(items);
       setReview(undefined);
+      setDirty(false);
       setText("");
     }, "저장 결과를 확인하지 못했어요. 다시 시도하거나 새로고침 후 거래 내역을 확인해 주세요.");
   }
@@ -61,7 +66,7 @@ export function useTransactionImport() {
   }
 
   return {
-    text, setText, review, saved, busy, error, setError, summary, analyze, save, undo, changeRows,
-    back: () => { setError(""); setReview(undefined); },
+    text, setText, review, saved, busy, dirty, error, setError, summary, analyze, save, undo, changeRows,
+    back: () => { setError(""); setReview(undefined); setDirty(false); },
   };
 }

@@ -10,7 +10,7 @@ export function matches(query: string, ...fields: SearchValue[]) {
 
 export function transactionSummary(txn: Txn) {
   const money = formatAmount(txn.amount, { type: txn.type });
-  return txn.cat ? `${money} · ${txn.cat}` : money;
+  return [money, txn.cat, txn.counterparty].filter(Boolean).join(" · ");
 }
 
 export function eventSummary(event: CalendarEvent) {
@@ -19,7 +19,7 @@ export function eventSummary(event: CalendarEvent) {
 }
 
 export function matchesTransaction(query: string, txn: Txn) {
-  return matches(query, txn.label, txn.cat, txn.note, txn.memo, txn.pay, txn.date, Math.abs(txn.amount)) ||
+  return matches(query, txn.label, txn.cat, txn.note, txn.memo, txn.pay, txn.counterparty, txn.date, Math.abs(txn.amount)) ||
     (/[₩,+−]/.test(query) && matches(query, transactionSummary(txn)));
 }
 

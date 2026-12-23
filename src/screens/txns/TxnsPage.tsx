@@ -78,6 +78,11 @@ const TxnRow = memo(function TxnRow({
           onClick={() => onSelect(txn.id)}
         >
           <span className={styles.label}>{txn.label}</span>
+          {txn.counterparty && (
+            <span className={styles.note}>
+              {txn.type === "in" ? "입금자" : "받는 분"} {txn.counterparty}
+            </span>
+          )}
           {txn.note && <span className={styles.note}>{txn.note}</span>}
         </button>
       </th>
@@ -325,7 +330,7 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
               <input
                 ref={searchInput}
                 type="search"
-                placeholder="가게 이름, 메모, 분류로 찾기"
+                placeholder="가게 이름, 거래 상대, 메모, 분류로 찾기"
                 value={q}
                 onChange={(e) => {
                   setQ(e.target.value);

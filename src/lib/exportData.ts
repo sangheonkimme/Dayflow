@@ -12,10 +12,10 @@ const csvCell = (value: unknown): string => {
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
-// 설정과 월별 거래 화면에서 내려받던 열 이름과 순서를 유지한다.
+// 설정과 월별 거래 화면의 기존 열 뒤에 거래 상대를 붙인다.
 const columns = {
-  settings: ["날짜", "시간", "구분", "내용", "카테고리", "결제수단", "금액", "메모"],
-  monthly: ["날짜", "시간", "내역", "메모", "분류", "결제수단", "유형", "금액"],
+  settings: ["날짜", "시간", "구분", "내용", "카테고리", "결제수단", "금액", "메모", "거래 상대"],
+  monthly: ["날짜", "시간", "내역", "메모", "분류", "결제수단", "유형", "금액", "거래 상대"],
 } as const;
 
 export function buildTransactionsCsv(
@@ -29,7 +29,7 @@ export function buildTransactionsCsv(
     const row = layout === "monthly"
       ? [t.date, t.time, t.label, memo, t.cat, t.pay, type, amount]
       : [t.date, t.time, type, t.label, t.cat, t.pay, amount, memo];
-    return row.map(csvCell).join(",");
+    return [...row, t.counterparty].map(csvCell).join(",");
   });
   return "\uFEFF" + [columns[layout].join(","), ...rows].join("\r\n");
 }

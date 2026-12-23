@@ -19,13 +19,15 @@ export interface Txn {
   /** "HH:MM" — 옵션 (홈 위젯의 간소 시드는 시간 없을 수 있음) */
   time?: string;
   label: string;
+  /** 거래에 표시된 상대방 이름 */
+  counterparty?: string;
   note?: string;
   /** 음수=지출, 양수=수입 (KRW 정수, 원 단위) */
   amount: number;
   type: TxnType;
   /** Icon 컴포넌트 name */
   icon?: string;
-  /** 카테고리: 식비/외식/주거/교통/쇼핑/여가/구독/건강/도서/급여/부수입/환불/기타 */
+  /** 거래 카테고리 이름 */
   cat?: string;
   /** 결제수단: 신한카드/현대카드/현금/자동이체 등 */
   pay?: string;

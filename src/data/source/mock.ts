@@ -9,6 +9,7 @@
 
 import { createStore, type Store, type Identifiable } from "@/data/store";
 import type { DataSource, Repository } from "@/data/source/types";
+import { normalizeCounterparty } from "@/data/source/mappers/transactions";
 import {
   appendImportedTransactions,
   removeImportedTransactions,
@@ -60,6 +61,12 @@ export function createMockSource(opts: { seed?: boolean; assertActive?: () => vo
   return {
     transactions: {
       ...transactions,
+      upsert: async ({ counterparty, ...input }) => {
+        const name = counterparty === undefined && input.id != null
+          ? transactions.store.getSnapshot().find((item) => item.id === input.id)?.counterparty
+          : normalizeCounterparty(counterparty);
+        return transactions.upsert({ ...input, ...(name ? { counterparty: name } : {}) });
+      },
       importMany: async (items) => {
         opts.assertActive?.();
         const ids = transactionImportIds(items);
@@ -68,7 +75,10 @@ export function createMockSource(opts: { seed?: boolean; assertActive?: () => vo
         if (ids.some((id) => existing.has(id))) {
           throw new Error("이미 저장된 거래 ID가 있어요.");
         }
-        const saved = items.map((item, index) => ({ ...item, id: ids[index] }));
+        const saved = items.map(({ counterparty, ...item }, index) => {
+          const name = normalizeCounterparty(counterparty);
+          return { ...item, id: ids[index], ...(name ? { counterparty: name } : {}) };
+        });
         appendImportedTransactions(transactions.store, saved);
         return saved;
       },

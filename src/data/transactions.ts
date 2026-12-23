@@ -131,7 +131,7 @@ for (let back = 11; back >= 0; back--) {
     out(date, "13:00", "김밥천국", 8500, "식비", "현금", "점심"),
   );
   push(8, (date) =>
-    out(date, "14:32", "스타벅스", vary(6300), "식비", "신한카드", "카페"),
+    out(date, "14:32", "스타벅스", vary(6300), "카페", "신한카드", "카페"),
   );
   push(10, (date) =>
     out(
@@ -154,7 +154,7 @@ for (let back = 11; back >= 0; back--) {
     out(date, "19:30", "피자스쿨", vary(18900), "외식", "신한카드", ""),
   );
   push(20, (date) =>
-    out(date, "08:30", "스타벅스", 4900, "식비", "신한카드", "아메리카노"),
+    out(date, "08:30", "스타벅스", 4900, "카페", "신한카드", "아메리카노"),
   );
   push(22, (date) =>
     out(date, "12:00", "쿠우쿠우", vary(16800), "외식", "현대카드", "점심"),
@@ -204,13 +204,13 @@ for (let back = 11; back >= 0; back--) {
 
 // 최근 1주일 — 디테일하게 (오늘 기준 며칠 전)
 seeds.push(
-  out(seedYmd(0), "08:30", "스타벅스 강남R점", 5900, "식비", "신한카드", "아침"),
+  out(seedYmd(0), "08:30", "스타벅스 강남R점", 5900, "카페", "신한카드", "아침"),
 );
 seeds.push(
   out(seedYmd(0), "12:40", "샐러디", 11500, "식비", "현대카드", "점심"),
 );
 seeds.push(
-  out(seedYmd(-1), "14:32", "스타벅스", 12300, "식비", "신한카드", "팀원과 1:1"),
+  out(seedYmd(-1), "14:32", "스타벅스", 12300, "카페", "신한카드", "팀원과 1:1"),
 );
 seeds.push(
   out(seedYmd(-1), "21:20", "배달의민족", 23800, "외식", "현대카드", "저녁"),
@@ -240,6 +240,9 @@ export const TRANSACTION_SEEDS: Txn[] = seeds;
 // Derived display selectors
 // ─────────────────────────────────────────────
 const ICON_BY_CAT: Record<string, string> = {
+  이체: "repeat",
+  카페: "coffee",
+  유류비: "zap",
   식비: "wallet",
   외식: "wallet",
   주거: "home",

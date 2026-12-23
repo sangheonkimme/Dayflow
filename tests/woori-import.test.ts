@@ -19,7 +19,7 @@ test("파이프 헤더와 원본 줄 번호를 읽고 잔액 및 기관은 제�
 
   assert.deepEqual(parseWoori(text), {
     rows: [
-      { line: 5, txn: { date: "2026-12-16", time: "11:14", label: "샘플 카페", amount: -4500, type: "out", cat: "식비" }, transfer: false },
+      { line: 5, txn: { date: "2026-12-16", time: "11:14", label: "샘플 카페", amount: -4500, type: "out", cat: "카페" }, transfer: false },
       { line: 7, txn: { date: "2026-12-17", time: "09:05", label: "샘플 급여", amount: 3_200_000, type: "in", cat: "월급" }, transfer: false },
     ],
     errors: [],
@@ -37,11 +37,11 @@ test("헤더가 없는 탭 붙여넣기와 모바일 이체 추정을 지원한�
 
   assert.deepEqual(errors, []);
   assert.deepEqual(rows.map(({ txn, transfer }) => [txn.label, txn.amount, txn.cat, transfer]), [
-    ["가나다", -59_670, "기타", true],
-    ["라*마", 1200, "기타", true],
+    ["이체", -59_670, "이체", true],
+    ["이체", 1200, "이체", true],
     ["샘플 택시", -2000, "교통", false],
     ["샘플 입금", 10000, "기타", false],
-    ["계좌이체", -55000, "기타", true],
+    ["계좌이체", -55000, "이체", true],
   ]);
 });
 
@@ -109,6 +109,45 @@ test("CSV 열 제목이 없으면 천 단위 금액을 잘못 저장하지 않�
   assert.throws(() => parseWoori("1,2026.04.01 11:00,카드,주유,35,000,0,0,가상점"), /열 제목/);
 });
 
+test("은행 이름과 겹치는 짧은 이름과 카드 상호는 잘라내지 않는다", () => {
+  const { rows } = parseWoori([
+    pipeHeader,
+    `1|${sampleDate}|계좌이체|하나별|100|0`,
+    `2|${sampleDate}|카드|농협마트|500|0`,
+  ].join("\n"));
+  assert.equal(rows[0].txn.counterparty, "하나별");
+  assert.equal(rows[1].txn.label, "농협마트");
+  assert.equal(rows[1].transfer, false);
+});
+
+test("토스 이체 이름과 현금 입출금, 자동이체를 구분하고 이체 원문을 남긴다", () => {
+  const { rows } = parseWoori([
+    pipeHeader,
+    `1|${sampleDate}|오픈뱅킹|토스 최유나|45,000|0`,
+    `2|${sampleDate}|체크카드|토스페이먼츠|9,900|0`,
+    `3|${sampleDate}|ATM|현금인출|50,000|0`,
+    `4|${sampleDate}|자동이체|SKT통신요금|69,000|0`,
+    `5|${sampleDate}|카드|샘플 카페|4,500|0`,
+    `6|${sampleDate}|자동이체|우리카드대금|320,000|0`,
+    `7|${sampleDate}|자동이체|주택청약|100,000|0`,
+    `8|${sampleDate}|자동이체|한국전력|42,000|0`,
+    `9|${sampleDate}|자동이체|김지현|550,000|0`,
+  ].join("\n"));
+  assert.deepEqual(rows.map(({ txn, transfer, source, transferType }) =>
+    [txn.label, txn.counterparty, txn.cat, transfer, source, transferType]), [
+    ["이체", "최유나", "이체", true, "오픈뱅킹 · 토스 최유나", undefined],
+    ["토스페이먼츠", undefined, "기타", false, undefined, undefined],
+    ["현금인출", undefined, "이체", true, "ATM · 현금인출", "cash"],
+    // 요금 자동이체는 지출이라 '이체'로 분류하지 않는다.
+    ["SKT통신요금", undefined, "기타", true, "자동이체 · SKT통신요금", "bill"],
+    ["샘플 카페", undefined, "카페", false, undefined, undefined],
+    ["우리카드대금", undefined, "이체", true, "자동이체 · 우리카드대금", "autopay"],
+    ["주택청약", undefined, "이체", true, "자동이체 · 주택청약", "autopay"],
+    ["한국전력", undefined, "기타", true, "자동이체 · 한국전력", "bill"],
+    ["이체", "김지현", "이체", true, "자동이체 · 김지현", undefined],
+  ]);
+});
+
 test("분리된 시각과 다른 은행의 입출금 열을 인식한다", () => {
   const parsed = parseWoori("거래일자,거래시간,거래내용,출금액,입금액\n2026/12/18,14:30,점심,8000,0");
   assert.equal(parsed.rows[0].txn.amount, -8000);
@@ -127,4 +166,18 @@ test("단일 금액은 방향이 분명할 때만 가져온다", () => {
   ].join("\n"));
   assert.deepEqual(parsed.rows.map((r) => r.txn.amount), [-4500, 4500, -9000]);
   assert.equal(parsed.errors.length, 3);
+});
+
+test("적요 없이 받는분/보낸분 한 열만 있으면 사람 이름을 상대방으로 본다", () => {
+  const { rows } = parseWoori([
+    "거래일시,구분,받는분/보낸분,거래금액",
+    "2026-12-18,출금,김지현,-550000",
+    "2026-12-18,입금,박서준,30000",
+    "2026-12-18,출금,스타벅스,-4500",
+  ].join("\n"));
+  assert.deepEqual(rows.map(({ txn, transfer }) => [txn.label, txn.counterparty, transfer]), [
+    ["이체", "김지현", true],
+    ["이체", "박서준", true],
+    ["스타벅스", undefined, false],
+  ]);
 });

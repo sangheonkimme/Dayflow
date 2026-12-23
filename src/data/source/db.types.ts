@@ -417,6 +417,7 @@ export type Database = {
           account_id: string | null;
           amount: number;
           category_id: string | null;
+          counterparty: string | null;
           created_at: string;
           description: string | null;
           id: string;
@@ -429,6 +430,7 @@ export type Database = {
           account_id?: string | null;
           amount: number;
           category_id?: string | null;
+          counterparty?: string | null;
           created_at?: string;
           description?: string | null;
           id?: string;
@@ -441,6 +443,7 @@ export type Database = {
           account_id?: string | null;
           amount?: number;
           category_id?: string | null;
+          counterparty?: string | null;
           created_at?: string;
           description?: string | null;
           id?: string;

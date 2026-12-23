@@ -310,6 +310,11 @@
   font-weight: var(--weight-regular);
   color: var(--ink-3);
 }
+.counterparty {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .val {
   flex-shrink: 0;
   font-size: var(--text-base);

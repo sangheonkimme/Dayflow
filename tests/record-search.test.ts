@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matchesEvent, matchesMemo, matchesTransaction, searchGroup } from "@/data/recordSearch";
+import { matchesEvent, matchesMemo, matchesTransaction, searchGroup, transactionSummary } from "@/data/recordSearch";
 import type { MemoDoc, Txn } from "@/types";
 
 test("메모 미리보기 뒤의 본문과 태그를 찾고 HTML 속성은 제외한다", () => {
@@ -20,6 +20,14 @@ test("검색은 거래의 결제수단과 메모, 금액, 일정 장소를 포�
   };
   for (const q of ["카드", "회의비", "3200"]) assert.ok(matchesTransaction(q, txn));
   assert.ok(matchesEvent("회의실", { id: "1", title: "회의", place: "회의실 A", date: txn.date }));
+});
+
+test("통합 검색에서 거래 상대 이름 일부를 대소문자 구분 없이 찾는다", () => {
+  const txn: Txn = { id: 1, label: "이체", date: "2026-12-16", amount: -3200, type: "out" };
+  const transfer = { ...txn, counterparty: "Sample 상점" };
+  assert.ok(matchesTransaction("sample", transfer));
+  assert.equal(matchesTransaction("sample", txn), false);
+  assert.equal(transactionSummary(transfer), "−₩3,200 · Sample 상점");
 });
 
 test("검색 결과가 많아도 표시할 행만 만들고 더 보기로 끝까지 접근한다", () => {

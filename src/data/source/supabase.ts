@@ -161,6 +161,8 @@ export async function createSupabaseSource(
   const pinnedStore = createStore<PinnedInfo>([]);
   const dailyStore = createStore<DailyLog>([], (a, b) => b.date.localeCompare(a.date));
 
+  // 구 스키마에서는 빈 상대방 값에 컬럼을 보내지 않는다.
+  let hasCounterpartyColumn = false;
   // transactions — async FK resolve가 필요하므로 별도 처리
   const transactions: TransactionRepository = {
     store: txnStore,
@@ -175,6 +177,7 @@ export async function createSupabaseSource(
       await refreshStore(txnStore, async () => {
         const [rows] = await Promise.all([readAll(query, assertActive, signal), getCategories()]);
         assertActive();
+        hasCounterpartyColumn ||= rows.some((row) => "counterparty" in row);
         return rows.map(TxnMap.toDomain);
       });
     },
@@ -191,7 +194,7 @@ export async function createSupabaseSource(
         assertActive,
       );
       assertActive();
-      const row = TxnMap.toRow(input, { userId, categoryId });
+      const row = TxnMap.toRow(input, { userId, categoryId, canClearCounterparty: hasCounterpartyColumn });
       const { data, error } = await client
         .from("transactions")
         .upsert(row)
@@ -199,6 +202,7 @@ export async function createSupabaseSource(
         .single();
       assertActive();
       if (error) throw error;
+      hasCounterpartyColumn ||= "counterparty" in data;
       const item = TxnMap.toDomain(data);
       txnStore.upsert(item);
       return item;
@@ -236,6 +240,7 @@ export async function createSupabaseSource(
       const { error } = await client.from("transactions").insert(rows);
       assertActive();
       if (error) throw error;
+      hasCounterpartyColumn ||= rows.some((row) => "counterparty" in row);
       appendImportedTransactions(txnStore, saved);
       return saved;
     },

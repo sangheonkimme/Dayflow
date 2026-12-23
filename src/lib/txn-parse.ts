@@ -8,15 +8,18 @@ import type { Txn, TxnDraft, TxnType } from "@/types";
 
 export const OUT_CATS = [
   "식비",
+  "카페",
   "주거",
   "교통",
+  "유류비",
   "쇼핑",
   "여가",
   "건강",
   "구독",
+  "이체",
   "기타",
 ] as const;
-export const IN_CATS = ["월급", "보너스", "부수입", "환급", "기타"] as const;
+export const IN_CATS = ["월급", "보너스", "부수입", "환급", "이체", "기타"] as const;
 
 export const catsFor = (type: TxnType): readonly string[] =>
   type === "in" ? IN_CATS : OUT_CATS;
@@ -28,22 +31,27 @@ export const fallbackCat = (type: TxnType): string =>
 // 분류 이름이 없어도 흔한 낱말로 분류를 짐작한다.
 const CAT_HINTS: Record<TxnType, Array<{ test: RegExp; cat: string }>> = {
   out: [
+    { test: /주유|유류비|휘발유|경유비|경유차|디젤|기름값|기름비|GS칼텍스|에쓰오일|S-OIL|오일뱅크|LPG충전소/i, cat: "유류비" },
+    { test: /커피|카페|스타벅스|스벅|투썸|이디야|빽다방|아메리카노|라떼|starbucks|coffee|café/i, cat: "카페" },
     {
-      test: /점심|저녁|아침|밥|커피|카페|스타벅스|배달|편의점|GS25|세븐일레븐|간식|마트|장보기|식당/i,
+      test: /점심|저녁|아침|밥|배달|편의점|GS25|세븐일레븐|간식|마트|장보기|식당/i,
       cat: "식비",
     },
-    { test: /택시|버스|지하철|기차|ktx|srt|주유|주차|교통/i, cat: "교통" },
+    { test: /택시|버스|지하철|기차|ktx|srt|주차|교통/i, cat: "교통" },
     { test: /월세|관리비|전기|가스|수도|인터넷/, cat: "주거" },
     { test: /넷플릭스|유튜브|스포티파이|멜론|구독/, cat: "구독" },
-    { test: /병원|약국|약|헬스|운동/, cat: "건강" },
+    // "약"은 청약·예약·계약·약속 같은 낱말에 걸리지 않게 앞뒤를 본다.
+    { test: /병원|약국|(?<![청예계절요공])약(?!속|관)|헬스|운동/, cat: "건강" },
     { test: /영화|게임|여행|공연|전시/, cat: "여가" },
     { test: /쿠팡|옷|신발|다이소|쇼핑/, cat: "쇼핑" },
+    { test: /송금|이체/, cat: "이체" },
   ],
   in: [
     { test: /월급|급여/, cat: "월급" },
     { test: /보너스|상여|성과급/, cat: "보너스" },
     { test: /환급|환불/, cat: "환급" },
     { test: /용돈|알바|부업|이자|배당/, cat: "부수입" },
+    { test: /송금|이체/, cat: "이체" },
   ],
 };
 
@@ -107,10 +115,14 @@ export function parseQuickTxn(
 
   // 분류 이름을 그대로 적었으면 그 분류, 아니면 낱말로 짐작한다.
   const cats = catsFor(type);
-  const named = cats.find((c) => rest.includes(c));
+  // 카페는 상호에도 흔하다. "카페봄"과 "카페 봄"은 보존하고 "봄 카페"는 분류 지정으로 읽는다.
+  const named = cats.find((c) => {
+    if (c === "이체") return false; // 자동이체 등 거래명은 유지한다.
+    return c === "카페" ? /\s카페\s*$/.test(rest) : rest.includes(c);
+  });
   let cat = named;
   if (named) {
-    const stripped = rest.replace(named, " ");
+    const stripped = rest.replace(named === "카페" ? /카페\s*$/ : named, " ");
     // "식비" 만 적었다면 이름으로 남겨 둔다.
     if (stripped.trim()) rest = stripped;
   } else {

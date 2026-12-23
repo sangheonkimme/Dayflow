@@ -80,3 +80,24 @@ test("대량 거래에서 반복 검색과 추이는 이전 달 전체를 다시
   assert.equal(historicalReads, historical.length * 2);
   assert.equal(labelReads, 1);
 });
+
+test("월별 검색은 거래 상대 이름을 분류 필터와 함께 적용한다", () => {
+  const match = { ...txns[0], counterparty: "Sample 상점" };
+  const outsideMonth = { ...match, id: 4, date: "2026-02-01" };
+  const index = createTransactionIndex([match, txns[1], txns[2], outsideMonth]);
+  const filters = { type: "out", cat: "식비", pay: "all", query: "sample" } as const;
+  assert.deepEqual(index.filter("2026-01", filters), [match]);
+  assert.deepEqual(index.filter("2026-01", { ...filters, cat: "교통" }), []);
+});
+
+test("기존 식비·교통과 새 카페·유류비를 월별 지출에서 따로 합산한다", () => {
+  const categories = ["식비", "교통", "카페", "유류비"];
+  const index = createTransactionIndex(categories.map((cat, id) => ({
+    ...txns[0], id, cat, amount: -(id + 1) * 1000,
+  })));
+  const { rows, total } = index.spending("2026-01");
+  assert.equal(total, 10000);
+  assert.deepEqual(rows.map(({ name, amount }) => [name, amount]), [
+    ["유류비", 4000], ["카페", 3000], ["교통", 2000], ["식비", 1000],
+  ]);
+});
