@@ -1,6 +1,7 @@
 "use client";
 // 인증 확인과 데이터 소스 초기화가 끝난 뒤 대시보드 화면을 마운트한다.
 
+import { LedgerProvider } from "@/data/LedgerProvider";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -241,25 +242,27 @@ export default function AppLayout({
   // 하단에 고정. iOS Safari 주소창 토글에도 튀지 않음.
   if (isMobile) {
     return (
-      <Suspense fallback={<LoadingScreen />}>
-        <UpgradeReturnWatcher />
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            height: "100dvh",
-          }}
-        >
-          <DemoBanner />
-          <MobileApp initialTab="home" />
-        </div>
-        {devPanel}
-      </Suspense>
+      <LedgerProvider key={sourceKey} live={mode === "live" && !!userId}>
+        <Suspense fallback={<LoadingScreen />}>
+          <UpgradeReturnWatcher />
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              height: "100dvh",
+            }}
+          >
+            <DemoBanner />
+            <MobileApp initialTab="home" />
+          </div>
+          {devPanel}
+        </Suspense>
+      </LedgerProvider>
     );
   }
 
   return (
-    <>
+    <LedgerProvider key={sourceKey} live={mode === "live" && !!userId}>
       <UpgradeReturnWatcher />
       <AppFrame sidebar={<Sidebar active={active} />} top={<DemoBanner />}>
         <main className={styles.main} data-screen-label={active ?? undefined}>
@@ -280,7 +283,7 @@ export default function AppLayout({
       )}
 
       {devPanel}
-    </>
+    </LedgerProvider>
   );
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { MonthlyReport } from "./MonthlyReport";
+import { LedgerTools } from "@/screens/txns/LedgerTools";
 import { memo, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import {
@@ -239,6 +240,7 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
         </div>
       </Card>
 
+      <LedgerTools rows={all} />
       <Segmented
         aria-label="보기"
         className={styles.tabs}

@@ -1,3 +1,4 @@
+import type { LedgerRule, RuleInput } from "@/lib/ledger-rules";
 // ============================================================
 // Supabase 타입 스냅샷. 저장소 마이그레이션과 함께 갱신한다.
 // ============================================================
@@ -16,6 +17,12 @@ export type Database = {
   };
   public: {
     Tables: {
+      ledger_rules: {
+        Row: LedgerRule & { user_id: string; created_at: string };
+        Insert: RuleInput;
+        Update: Partial<Pick<RuleInput, "amount" | "next_month">>;
+        Relationships: [];
+      };
       accounts: {
         Row: {
           archived: boolean;
@@ -482,7 +489,7 @@ export type Database = {
       };
     };
     Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+    Functions: { post_due_ledger_rules: { Args: Record<never, never>; Returns: Json } };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };
   };
