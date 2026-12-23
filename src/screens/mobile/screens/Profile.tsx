@@ -1,3 +1,4 @@
+import { STICKY_LIMIT } from "@/data/plan/sticky-limit";
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
@@ -100,7 +101,7 @@ export const ProfileScreen = ({
         {(access === "free" || access === "pro") && (
           <span className={styles.plan}>
             <Icon name={access === "pro" ? "starFilled" : "tag"} size={12} />
-            {access === "pro" ? "Pro 플랜" : "무료 플랜"}
+            {access === "pro" ? "Pro 플랜" : "무료 플랜"} · 스티커 {STICKY_LIMIT[access]}장
           </span>
         )}
       </section>
@@ -133,7 +134,7 @@ export const ProfileScreen = ({
             <Icon name="sparkle" size={18} />
           </span>
           <span className={styles.rowText}>
-            <b>Pro로 업그레이드</b>
+            <b>Pro로 업그레이드 · 스티커 {STICKY_LIMIT.pro}장</b>
             <small>
               {TRIAL_DAYS > 0 ? `${TRIAL_DAYS}일 무료 체험 · ` : ""}
               {pricePerPeriodLabel("month")}부터

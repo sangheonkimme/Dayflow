@@ -66,3 +66,22 @@ test("모바일은 가로를 유지하고 세로만 늘리며 두 번 탭하면 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.close();
 });
+
+test("무료 스티커 3장에서는 추가만 막고 삭제하면 한 자리를 다시 쓸 수 있다", async ({ page }) => {
+  await page.goto("/dashboard");
+  const board = page.getByRole("region", { name: "내 보드" });
+  const add = board.getByRole("button", { name: "스티커", exact: true });
+  await expect(add).toBeDisabled();
+  const first = board.getByLabel("스티커 제목", { exact: true }).first();
+  await first.fill("수정한 제목");
+  await first.blur();
+  await board.getByRole("button", { name: /수정한 제목.*스티커 떼기/ }).click();
+  await expect(add).toBeEnabled();
+  await add.click();
+  await expect(add).toBeDisabled();
+  await expect(board.getByText("스티커 3 / 3")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard/memo");
+  await expect(page.getByText("3 / 3", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "스티커 붙이기" })).toHaveCount(0);
+});
