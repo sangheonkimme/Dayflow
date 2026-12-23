@@ -33,7 +33,6 @@ export function startPreferencesSync(
   const writes = storeWrites.get(store) ?? new Map<string, Promise<boolean>>();
   storeWrites.set(store, writes);
   let stopped = false;
-  let hydrated = false;
   let inFlight = false;
   let queued = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -55,12 +54,10 @@ export function startPreferencesSync(
         if (!active()) return;
       }
 
-      if (!hydrated) {
-        const values = await remote.read(userId);
-        if (!active() || values == null) return;
-        store.getState().applyRemote(userId, values);
-        hydrated = true;
-      }
+      // 저장은 설정 전체를 덮어쓴다. 다른 기기에서 바꾼 값을 지우지 않도록 매번 서버 값과 합친다.
+      const values = await remote.read(userId);
+      if (!active() || values == null) return;
+      store.getState().applyRemote(userId, values);
 
       const snapshot = store.getState().accounts[userId];
       if (!snapshot?.dirty.length) return;
@@ -69,7 +66,6 @@ export function startPreferencesSync(
       try {
         const saved = await write;
         if (saved) store.getState().markSaved(userId, snapshot);
-        if (!saved) hydrated = false;
       } finally {
         if (writes.get(userId) === write) writes.delete(userId);
       }
@@ -77,7 +73,7 @@ export function startPreferencesSync(
       inFlight = false;
       if (queued) {
         queued = false;
-        void sync();
+        if (store.getState().accounts[userId]?.dirty.length) void sync();
       }
     }
   };
